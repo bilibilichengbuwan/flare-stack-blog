@@ -1,5 +1,6 @@
+import { createIsomorphicFn } from "@tanstack/react-start";
 import { LayoutGrid, List, Palette, Sparkles, Square } from "lucide-react";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { Button } from "@/components/ui/button";
 import { RangeSlider } from "@/components/ui/range-slider";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -50,12 +51,45 @@ function readStoredStyle(): EtherealStyle {
   }
 }
 
-/** The visitor's style, read from the browser once it is there. */
+const getInitialStyle = createIsomorphicFn()
+  .server((): EtherealStyle => DEFAULT_ETHEREAL_STYLE)
+  .client((): EtherealStyle => readStoredStyle());
+
+/**
+ * Runs before first paint, as the colour scheme's script does, so a
+ * visitor who restyled the theme never sees the defaults flash: the hue
+ * and the card switches the stylesheet reads are on <html> from the
+ * first frame. The list form and the sakura are React's, and the style
+ * state above already reads the same storage on the client's first
+ * render. Built from the same storage key the panel writes.
+ */
+export const etherealStyleScript = (() => {
+  function etherealStyleFn(storageKey: string) {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (!raw) return;
+      const stored = JSON.parse(raw) as Partial<EtherealStyle>;
+      const root = document.documentElement;
+      if (
+        typeof stored.hue === "number" &&
+        stored.hue >= 0 &&
+        stored.hue <= 360
+      ) {
+        root.style.setProperty("--fuwari-hue", String(stored.hue));
+      }
+      root.dataset.etherealCards =
+        stored.cardBorder === false ? "flat" : "bordered";
+      root.dataset.etherealFollow = stored.cardFollow === false ? "off" : "on";
+    } catch {
+      // No stored style to apply; the defaults paint.
+    }
+  }
+  return `(${etherealStyleFn.toString()})(${JSON.stringify(STORAGE_KEY)});`;
+})();
+
+/** The visitor's style, the stored one from the client's first render. */
 export function useEtherealStyle() {
-  const [style, setStyle] = useState<EtherealStyle>(DEFAULT_ETHEREAL_STYLE);
-  useEffect(() => {
-    setStyle(readStoredStyle());
-  }, []);
+  const [style, setStyle] = useState<EtherealStyle>(getInitialStyle);
   const update = (patch: Partial<EtherealStyle>) => {
     setStyle((current) => {
       const next = { ...current, ...patch };

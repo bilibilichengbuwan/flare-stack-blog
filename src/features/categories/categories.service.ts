@@ -63,7 +63,7 @@ export async function getCategories(
 }
 
 export const createCategory = async (
-  context: DbContext,
+  context: DbContext & { executionCtx: ExecutionContext },
   data: CreateCategoryInput,
 ) => {
   const exists = await CategoryRepo.nameExists(context.db, data.name);
@@ -72,9 +72,16 @@ export const createCategory = async (
   }
 
   try {
-    return ok(
-      await CategoryRepo.insertCategory(context.db, { name: data.name }),
-    );
+    const category = await CategoryRepo.insertCategory(context.db, {
+      name: data.name,
+    });
+
+    // A new Category joins the public list as soon as a Post is published
+    // into it; drop the cached list now, as update and delete already do,
+    // so the public list never waits out its TTL for a Category change.
+    context.executionCtx.waitUntil(invalidateCategoryRelatedCache(context, []));
+
+    return ok(category);
   } catch (error) {
     // A concurrent create or rename took the name after the check.
     if (isUniqueViolation(error, CATEGORY_NAME)) {

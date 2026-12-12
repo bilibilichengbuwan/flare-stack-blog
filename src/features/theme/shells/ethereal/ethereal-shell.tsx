@@ -1,4 +1,4 @@
-import { useRouter, useRouteContext } from "@tanstack/react-router";
+import { ScriptOnce, useRouter, useRouteContext } from "@tanstack/react-router";
 import {
   useCallback,
   useEffect,
@@ -30,7 +30,7 @@ import {
   isWallpaper,
 } from "./options";
 import { Sakura } from "./sakura";
-import { useEtherealStyle } from "./style-panel";
+import { etherealStyleScript, useEtherealStyle } from "./style-panel";
 import { Announcement, CategoryChips, SiteStats } from "./widgets";
 
 /** The ticker comes in first; the cards after it, 50ms apart. */
@@ -132,11 +132,13 @@ function EtherealShell({
 
   return (
     <FirstScreenProvider height={firstScreenHeight}>
+      <ScriptOnce>{etherealStyleScript}</ScriptOnce>
       <div
         className="ethereal-shell"
         data-theme-shell="ethereal"
         data-wallpaper={wallpaper}
         data-layout={layout}
+        data-toc={tocPlace}
         data-home={pageKind === "home"}
         data-focused={pageKind === "focused" || undefined}
         data-instant={traversing}

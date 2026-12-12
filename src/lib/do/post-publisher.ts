@@ -1,4 +1,16 @@
 import { DurableObject } from "cloudflare:workers";
+// Publishing invalidates public cache entries by reason, and an entry only
+// takes part once its module has registered it. The fetch side registers
+// every entry through the oRPC router's imports, but this Durable Object's
+// module graph reaches only the Posts service, so the Categories and Tags
+// lists (both invalidated by post.published) were never invalidated here
+// and stayed stale until their TTL. Register every entry the way the
+// router does.
+import "@/features/categories/categories.cache";
+import "@/features/config/config.cache";
+import "@/features/friend-links/friend-links.cache";
+import "@/features/moments/moments.cache";
+import "@/features/tags/tags.cache";
 import * as PostService from "@/features/posts/services/posts.service";
 import { getDb } from "@/lib/db";
 

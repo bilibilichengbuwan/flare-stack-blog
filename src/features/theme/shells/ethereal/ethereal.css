@@ -284,6 +284,39 @@
   }
 }
 
+/* Between 64rem and 80rem the left column stands under the content, so a
+   table of contents placed in it would sit below the whole article and
+   its sticky box could never be reached. While a Post with headings is
+   on screen and the contents belong to the left, the box takes the
+   right column's place beside the article instead (the left column's
+   cards keep their row under the content, the right column follows
+   below), and its sticky range is the article's height. */
+@media (width >= 64rem) and (width < 80rem) {
+  .ethereal-shell[data-toc="left"]:has([data-table-of-contents])
+    .ethereal-grid {
+    grid-template-areas:
+      "ticker ticker"
+      "main toc"
+      "left toc"
+      "left right";
+  }
+  .ethereal-shell[data-toc="left"]:has([data-table-of-contents])
+    .ethereal-grid
+    > .ethereal-left {
+    display: contents;
+  }
+  .ethereal-shell[data-toc="left"]:has([data-table-of-contents])
+    .ethereal-left
+    > .ethereal-card {
+    grid-area: left;
+  }
+  .ethereal-shell[data-toc="left"]:has([data-table-of-contents])
+    .ethereal-left
+    > .ethereal-toc-box {
+    grid-area: toc;
+  }
+}
+
 @media (width >= 80rem) {
   .ethereal-grid {
     grid-template-columns:

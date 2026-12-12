@@ -95,6 +95,7 @@ describe("the Theme registry", () => {
       namecard: "row",
       immersive: "tile",
       sidebar: "tile",
+      ethereal: "card",
     });
   });
 
@@ -108,6 +109,7 @@ describe("the Theme registry", () => {
       namecard: "signature",
       immersive: "band",
       sidebar: "colophon",
+      ethereal: "band",
     });
   });
 

@@ -1,0 +1,174 @@
+/* 「Ethereal」's visitor style panel: the frost popover the navbar's palette
+   button opens, with the hue slider, the list/grid choice and the card and
+   effect switches. The sakura canvas lies over the page under the navbar. */
+
+.ethereal-style-panel {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  width: min(21rem, calc(100vw - 2 * var(--ethereal-gutter)));
+  max-height: calc(100svh - 6rem);
+  overflow-y: auto;
+  padding: 1rem 1.125rem 1.125rem;
+  border-radius: 1.25rem;
+  background-color: var(--ethereal-panel-bg);
+  box-shadow:
+    var(--ethereal-panel-shadow),
+    inset 0 1px 0 var(--ethereal-frost-edge);
+  -webkit-backdrop-filter: blur(22px) saturate(1.8);
+  backdrop-filter: blur(22px) saturate(1.8);
+  color: var(--fuwari-fg);
+}
+.ethereal-style-heading {
+  margin-bottom: 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--fuwari-fg-50);
+  text-transform: uppercase;
+}
+.ethereal-style-heading:not(:first-child) {
+  margin-top: 1.25rem;
+}
+.ethereal-style-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-block: 0.5rem;
+}
+.ethereal-style-label {
+  position: relative;
+  padding-left: 0.625rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.ethereal-style-label::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 0.1875rem;
+  height: 0.875rem;
+  border-radius: 0.25rem;
+  background-color: var(--theme-accent);
+  transform: translateY(-50%);
+}
+.ethereal-style-value {
+  margin-left: auto;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.375rem;
+  background-color: var(--theme-tonal-bg);
+  color: var(--theme-accent);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The hue slider: the spectrum as its track, a white thumb with a ring. */
+.ethereal-hue {
+  appearance: none;
+  width: 100%;
+  height: 0.875rem;
+  margin-block: 0.375rem 0.625rem;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    oklch(0.8 0.1 0),
+    oklch(0.8 0.1 30),
+    oklch(0.8 0.1 60),
+    oklch(0.8 0.1 90),
+    oklch(0.8 0.1 120),
+    oklch(0.8 0.1 150),
+    oklch(0.8 0.1 180),
+    oklch(0.8 0.1 210),
+    oklch(0.8 0.1 240),
+    oklch(0.8 0.1 270),
+    oklch(0.8 0.1 300),
+    oklch(0.8 0.1 330),
+    oklch(0.8 0.1 360)
+  );
+  cursor: pointer;
+}
+.ethereal-hue::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 2px solid white;
+  border-radius: 999px;
+  background-color: oklch(0.7 0.14 var(--ethereal-panel-hue, 250));
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.3);
+}
+.ethereal-hue::-moz-range-thumb {
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 2px solid white;
+  border-radius: 999px;
+  background-color: oklch(0.7 0.14 var(--ethereal-panel-hue, 250));
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.3);
+}
+.ethereal-hue:focus-visible {
+  outline: 2px solid var(--theme-accent);
+  outline-offset: 3px;
+}
+
+/* The list/grid choice: the shared segmented control, full width. */
+.ethereal-segmented {
+  margin-block: 0.375rem 0.625rem;
+}
+.ethereal-segmented .fuwari-segment {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4375rem;
+}
+
+/* A switch row: its label, a quiet word of what it does, the switch. */
+.ethereal-switch-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5625rem 0.75rem;
+  margin-block: 0.375rem;
+  border-radius: 0.75rem;
+  background-color: var(--theme-tonal-bg);
+}
+.ethereal-switch-row svg {
+  flex: none;
+  color: var(--theme-accent);
+}
+.ethereal-switch-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ethereal-switch-name {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.ethereal-switch-hint {
+  font-size: 0.8125rem;
+  color: var(--fuwari-fg-50);
+}
+.ethereal-switch-row .fuwari-switch {
+  margin-left: auto;
+  flex: none;
+}
+
+.ethereal-style-reset {
+  margin-top: 1rem;
+  width: 100%;
+}
+
+/* The sakura: petals over the page, under the navbar and its panels. */
+.ethereal-sakura {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ethereal-hue {
+    transition: none;
+  }
+}

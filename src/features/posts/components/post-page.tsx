@@ -14,6 +14,7 @@ import ZoomableImage from "./content/zoomable-image";
 import { PostAdjacentNav } from "./post-adjacent-nav";
 import { PostMeta } from "./post-meta";
 import { PostOutdatedNotice } from "./post-outdated-notice";
+import { PostPosterButton } from "./post-poster-button";
 import { PostShareButton } from "./post-share-button";
 import { PostSummary } from "./post-summary";
 import TableOfContents from "./table-of-contents";
@@ -171,8 +172,11 @@ export function PostPage({ post, canonicalHref }: PostPageProps) {
             </span>
             <div className="h-px w-full bg-linear-to-r from-(--theme-rule,var(--fuwari-meta-divider)) via-transparent to-transparent opacity-20" />
           </div>
-          <div className="mb-4 flex justify-center">
+          <div className="mb-4 flex flex-wrap justify-center gap-2">
             <PostShareButton title={post.title} url={canonicalHref} />
+            {recipe.poster === "on" ? (
+              <PostPosterButton post={post} url={canonicalHref} />
+            ) : null}
           </div>
         </div>
       </div>

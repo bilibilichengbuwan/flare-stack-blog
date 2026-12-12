@@ -63,6 +63,11 @@ export interface ThemeRecipe {
    * `components/layout/footer/`, whose `index.tsx` picks it by this value.
    */
   footer: "caption" | "band" | "signature" | "colophon";
+  /**
+   * A Post's share poster: a button beside the share button that draws the
+   * Post as a picture to save, or none.
+   */
+  poster: "on" | "off";
 }
 
 /** Today's look, which the classic Theme keeps. */
@@ -74,4 +79,5 @@ export const DEFAULT_THEME_RECIPE: ThemeRecipe = {
   summary: "box",
   archive: "timeline",
   footer: "caption",
+  poster: "off",
 };

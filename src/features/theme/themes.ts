@@ -5,6 +5,16 @@ import { m } from "@/paraglide/messages";
 import { classicShell } from "./shells/classic/classic-shell";
 import classicStylesheet from "./shells/classic/classic-shell.css?url";
 import {
+  DEFAULT_LAYOUT,
+  DEFAULT_TOC_PLACE as DEFAULT_ETHEREAL_TOC_PLACE,
+  DEFAULT_WALLPAPER,
+  LAYOUTS,
+  TOC_PLACES as ETHEREAL_TOC_PLACES,
+  WALLPAPERS,
+} from "./shells/ethereal/options";
+import { etherealShell } from "./shells/ethereal/ethereal-shell";
+import etherealStylesheet from "./shells/ethereal/ethereal.css?url";
+import {
   CARD_PLACEMENTS,
   DEFAULT_CARD_PLACEMENT,
 } from "./shells/immersive/card-placement";
@@ -95,6 +105,7 @@ const namecardTheme: Theme = {
     summary: "standfirst",
     archive: "index",
     footer: "signature",
+    poster: "off",
   },
   options: z.object({ frame: z.catch(z.enum(FRAMES), DEFAULT_FRAME) }),
   optionFields: [
@@ -125,6 +136,7 @@ const immersiveTheme: Theme = {
     summary: "standfirst",
     archive: "covers",
     footer: "band",
+    poster: "off",
   },
   options: z.object({
     cards: z.catch(z.enum(CARD_PLACEMENTS), DEFAULT_CARD_PLACEMENT),
@@ -165,6 +177,7 @@ const sidebarTheme: Theme = {
     summary: "standfirst",
     archive: "index",
     footer: "colophon",
+    poster: "off",
   },
   options: z.object({
     banner: z.catch(z.enum(INNER_BANNERS), DEFAULT_INNER_BANNER),
@@ -192,11 +205,79 @@ const sidebarTheme: Theme = {
   ],
 };
 
+const WALLPAPER_LABELS = {
+  fullscreen: m.theme_ethereal_wallpaper_fullscreen,
+  banner: m.theme_ethereal_wallpaper_banner,
+  off: m.theme_ethereal_wallpaper_off,
+} satisfies Record<(typeof WALLPAPERS)[number], () => string>;
+
+const LAYOUT_LABELS = {
+  three: m.theme_ethereal_layout_three,
+  two: m.theme_ethereal_layout_two,
+} satisfies Record<(typeof LAYOUTS)[number], () => string>;
+
+const ETHEREAL_TOC_LABELS = {
+  right: m.theme_ethereal_toc_right,
+  left: m.theme_ethereal_toc_left,
+} satisfies Record<(typeof ETHEREAL_TOC_PLACES)[number], () => string>;
+
+const etherealTheme: Theme = {
+  id: "ethereal",
+  name: m.theme_ethereal_name,
+  shell: etherealShell,
+  stylesheet: etherealStylesheet,
+  recipe: {
+    postCard: "card",
+    meta: "chips",
+    noCoverStrip: "keep",
+    headingAccent: "on",
+    summary: "box",
+    archive: "timeline",
+    footer: "band",
+    poster: "on",
+  },
+  options: z.object({
+    wallpaper: z.catch(z.enum(WALLPAPERS), DEFAULT_WALLPAPER),
+    layout: z.catch(z.enum(LAYOUTS), DEFAULT_LAYOUT),
+    toc: z.catch(z.enum(ETHEREAL_TOC_PLACES), DEFAULT_ETHEREAL_TOC_PLACE),
+  }),
+  optionFields: [
+    {
+      key: "wallpaper",
+      label: m.theme_ethereal_wallpaper,
+      hint: m.theme_ethereal_wallpaper_hint,
+      choices: WALLPAPERS.map((value) => ({
+        value,
+        label: WALLPAPER_LABELS[value],
+      })),
+    },
+    {
+      key: "layout",
+      label: m.theme_ethereal_layout,
+      hint: m.theme_ethereal_layout_hint,
+      choices: LAYOUTS.map((value) => ({
+        value,
+        label: LAYOUT_LABELS[value],
+      })),
+    },
+    {
+      key: "toc",
+      label: m.theme_ethereal_toc,
+      hint: m.theme_ethereal_toc_hint,
+      choices: ETHEREAL_TOC_PLACES.map((value) => ({
+        value,
+        label: ETHEREAL_TOC_LABELS[value],
+      })),
+    },
+  ],
+};
+
 const BUILT_IN_THEMES = {
   classic: classicTheme,
   namecard: namecardTheme,
   immersive: immersiveTheme,
   sidebar: sidebarTheme,
+  ethereal: etherealTheme,
 } satisfies Record<ThemeId, Theme>;
 
 /**

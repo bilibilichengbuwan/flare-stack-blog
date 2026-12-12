@@ -1,0 +1,530 @@
+/* 「Ethereal」's stylesheet (themes.ts links it only while 「Ethereal」 is the
+   selected Theme; the shell's modules import no CSS): its design-variable
+   values, then the shell's own styles. The design follows
+   AloneNanNan/Halo-Theme-Ethereal (MIT): a full-screen hero under a glass
+   navbar, a Moments ticker, three columns of soft cards whose edges and
+   shadows follow the hue, and frost for what floats. */
+@import "./navbar.css";
+@import "./hero.css";
+@import "./panel.css";
+
+/* What the values below and the shell share. The ink is a near-black tinted
+   with the hue, for shadows and edges; the frost is the surface of what
+   floats over the page. The surface a card sits on follows the hue in the
+   light scheme (a white with a breath of it, as Ethereal's card-follow
+   switch has it); the visitor panel can turn that off, and the card border
+   and shadow with it, through the data attributes on <html> the panel
+   sets. Only the private values change there and in the dark scheme: the
+   --theme-* values read them. */
+:root[data-theme="ethereal"] {
+  --ethereal-ink: 0.19 0.035 var(--fuwari-hue);
+  --ethereal-card-edge: oklch(var(--ethereal-ink) / 0.09);
+  --ethereal-card-shadow:
+    0 0 0 1px var(--ethereal-card-edge),
+    0 1px 2px oklch(var(--ethereal-ink) / 0.04),
+    0 12px 32px -20px oklch(var(--ethereal-ink) / 0.3);
+  --ethereal-card-shadow-hover:
+    0 0 0 1px var(--ethereal-card-edge),
+    0 2px 4px oklch(var(--ethereal-ink) / 0.05),
+    0 22px 44px -22px oklch(var(--ethereal-ink) / 0.42);
+  --ethereal-surface: oklch(1 0.01 var(--fuwari-hue));
+  --ethereal-frost-bg: color-mix(
+    in oklab,
+    var(--fuwari-card-bg) 72%,
+    transparent
+  );
+  --ethereal-frost-edge: rgb(255 255 255 / 0.55);
+  --ethereal-panel-bg: color-mix(
+    in oklab,
+    var(--fuwari-card-bg) 88%,
+    transparent
+  );
+  --ethereal-frost-shadow:
+    0 14px 40px -14px oklch(var(--ethereal-ink) / 0.32),
+    0 2px 8px oklch(var(--ethereal-ink) / 0.07),
+    inset 0 1px 0 rgb(255 255 255 / 0.6);
+  --ethereal-panel-shadow:
+    0 20px 56px -16px oklch(var(--ethereal-ink) / 0.4),
+    0 0 0 1px oklch(var(--ethereal-ink) / 0.06);
+  --ethereal-float-edge: oklch(var(--ethereal-ink) / 0.07);
+  --ethereal-page-width: 84.5rem;
+  --ethereal-column: 17.5rem;
+  --ethereal-gutter: 1rem;
+  --ethereal-gap: 1rem;
+  --ethereal-overlap: 3.5rem;
+  --ethereal-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --ethereal-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ethereal-resize: 700ms;
+}
+:root[data-theme="ethereal"].dark {
+  --ethereal-card-edge: rgb(255 255 255 / 0.07);
+  --ethereal-card-shadow:
+    0 0 0 1px var(--ethereal-card-edge), 0 16px 36px -22px rgb(0 0 0 / 0.7);
+  --ethereal-card-shadow-hover:
+    0 0 0 1px rgb(255 255 255 / 0.12), 0 24px 48px -22px rgb(0 0 0 / 0.85);
+  --ethereal-surface: var(--fuwari-card-bg);
+  --ethereal-frost-bg: color-mix(
+    in oklab,
+    var(--fuwari-card-bg) 68%,
+    transparent
+  );
+  --ethereal-frost-edge: rgb(255 255 255 / 0.09);
+  --ethereal-panel-bg: color-mix(
+    in oklab,
+    var(--fuwari-card-bg) 87%,
+    transparent
+  );
+  --ethereal-frost-shadow:
+    0 16px 44px -14px rgb(0 0 0 / 0.6), 0 2px 8px rgb(0 0 0 / 0.25),
+    inset 0 1px 0 rgb(255 255 255 / 0.07);
+  --ethereal-panel-shadow:
+    0 20px 56px -16px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.08);
+  --ethereal-float-edge: rgb(0 0 0 / 0.4);
+}
+/* The visitor panel's card switches (style-panel.tsx sets these on <html>):
+   flat cards keep only their edge, and a surface that does not follow the
+   hue is the plain card colour in either scheme. */
+:root[data-theme="ethereal"][data-ethereal-cards="flat"] {
+  --ethereal-card-shadow: 0 0 0 1px var(--ethereal-card-edge);
+  --ethereal-card-shadow-hover: 0 0 0 1px var(--ethereal-card-edge);
+}
+:root[data-theme="ethereal"][data-ethereal-follow="off"] {
+  --ethereal-surface: var(--fuwari-card-bg);
+}
+/* A reader who asked for less transparency gets what floats as a plain
+   surface. */
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-theme="ethereal"] {
+    --ethereal-frost-bg: var(--fuwari-card-bg);
+    --ethereal-panel-bg: var(--fuwari-card-bg);
+  }
+}
+
+:root[data-theme="ethereal"] {
+  /* Soft cards with generous corners and a hue-tinted edge and shadow;
+     pills for tags and counts, rounder buttons than the base. */
+  --theme-surface: var(--ethereal-surface);
+  --theme-card-radius: 1.25rem;
+  --theme-card-shadow: var(--ethereal-card-shadow);
+  --theme-card-shadow-hover: var(--ethereal-card-shadow-hover);
+  --theme-cover-radius: 1rem;
+  --theme-chip-radius: 999px;
+  --theme-chip-edge: var(--ethereal-card-edge);
+  --theme-button-radius: 0.75rem;
+  --theme-pager-radius: 0.75rem;
+  --theme-floating-radius: 999px;
+  --theme-standalone-radius: 1.25rem;
+  --theme-standalone-border: 1px solid var(--ethereal-card-edge);
+
+  --theme-heading-tracking: -0.005em;
+  --theme-list-title-size: 1.5rem;
+  --theme-page-title-size: clamp(1.875rem, 1.4rem + 1.6vw, 2.5rem);
+  --theme-meta-size: 0.8125rem;
+  --theme-kicker-size: 0.75rem;
+  --theme-kicker-tracking: 0.04em;
+  --theme-widget-title-size: 1.0625rem;
+  --theme-rule-style: solid;
+  --theme-link-underline-style: solid;
+
+  /* What floats is frost, as the navbar is: menus, popovers, toasts,
+     dialogs, sheets, back to top and the bar of a Theme preview blur the
+     page behind them. */
+  --theme-float-bg: var(--ethereal-frost-bg);
+  --theme-float-backdrop: blur(20px) saturate(1.8);
+  --theme-float-shadow:
+    var(--ethereal-frost-shadow), 0 0 0 1px var(--ethereal-float-edge);
+  --theme-float-radius: 1.125rem;
+  --theme-dialog-radius: 1.5rem;
+  --theme-dialog-shadow:
+    var(--ethereal-panel-shadow), inset 0 1px 0 var(--ethereal-frost-edge);
+  --theme-toast-pad: 0.875rem 1rem 0.875rem 1.25rem;
+
+  /* Back to top from lg: just right of the page column. The table of
+     contents of a Post stands in a slot in a column (ethereal-shell.tsx);
+     these place it only where the slot is hidden and the button opens it
+     instead, and say where it would stand fixed. */
+  --shell-floating-actions-left: min(
+    calc(50% + var(--ethereal-page-width) / 2 + 1.25rem),
+    calc(100% - 4.75rem)
+  );
+  --shell-toc-side: none;
+  --shell-toc-compact: flex;
+  --shell-toc-top: 5.5rem;
+  --shell-toc-left: calc(100% + 1rem);
+  --shell-toc-width: var(--ethereal-column);
+}
+@media (width >= 64rem) {
+  :root[data-theme="ethereal"] {
+    --shell-toc-side: block;
+    --shell-toc-compact: none;
+  }
+}
+
+/* The shell: the banner (hero.css) at the top, the body rising over its
+   lower edge, one centred column of --ethereal-page-width. The banner's
+   height is the shell's own variable, by page kind and the wallpaper
+   option; the gauge in hero.tsx mirrors it for the first screen. */
+.ethereal-shell {
+  --ethereal-banner-h: 38svh;
+  --ethereal-page-inset: max(
+    var(--ethereal-gutter),
+    calc(50% - var(--ethereal-page-width) / 2 + var(--ethereal-gutter))
+  );
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background-color: var(--theme-ground);
+}
+.ethereal-shell[data-wallpaper="fullscreen"][data-home="true"] {
+  --ethereal-banner-h: 100svh;
+}
+.ethereal-shell[data-wallpaper="banner"][data-home="true"] {
+  --ethereal-banner-h: 65vh;
+}
+.ethereal-shell[data-wallpaper="banner"] {
+  --ethereal-banner-h: 35vh;
+}
+.ethereal-shell[data-focused="true"] {
+  --ethereal-banner-h: 26svh;
+}
+.ethereal-shell[data-wallpaper="off"] {
+  --ethereal-banner-h: 0px;
+}
+
+.ethereal-body {
+  position: relative;
+  z-index: 30;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: var(--ethereal-gap);
+  width: 100%;
+  margin-top: calc(var(--ethereal-banner-h) - var(--ethereal-overlap));
+  padding-inline: var(--ethereal-page-inset);
+  padding-bottom: 2rem;
+}
+.ethereal-shell[data-wallpaper="off"] .ethereal-body {
+  margin-top: 5.5rem;
+}
+
+/* The columns. Below 64rem one column: the content first, then the ticker
+   and the columns of cards in the order they were given. From 64rem the
+   content and the right column stand side by side, the left column's cards
+   in a row under the content; from 80rem the three columns stand as the
+   layout option says (two puts the profile card in the right column, so
+   the left column is not there). */
+.ethereal-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ethereal-gap);
+  min-width: 0;
+}
+.ethereal-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ethereal-gap);
+  min-width: 0;
+  order: 1;
+}
+.ethereal-ticker {
+  order: 2;
+}
+.ethereal-left {
+  order: 3;
+}
+.ethereal-right {
+  order: 4;
+}
+.ethereal-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ethereal-gap);
+  min-width: 0;
+}
+.ethereal-card {
+  container: card / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.ethereal-card:empty {
+  display: none;
+}
+.ethereal-column:not(:has(> .ethereal-card:not(:empty), > .ethereal-widget)) {
+  display: none;
+}
+
+@media (width >= 64rem) {
+  .ethereal-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--ethereal-column);
+    grid-template-areas:
+      "ticker ticker"
+      "main right"
+      "left right";
+    align-items: start;
+  }
+  .ethereal-ticker {
+    grid-area: ticker;
+  }
+  .ethereal-main {
+    grid-area: main;
+  }
+  .ethereal-left {
+    grid-area: left;
+  }
+  .ethereal-right {
+    grid-area: right;
+  }
+  /* The profile card under the content lies on its side, as a card in a
+     wide slot does. */
+  .ethereal-left .ethereal-card {
+    flex: none;
+  }
+}
+
+@media (width >= 80rem) {
+  .ethereal-grid {
+    grid-template-columns:
+      var(--ethereal-column) minmax(0, 1fr)
+      var(--ethereal-column);
+    grid-template-areas:
+      "ticker ticker ticker"
+      "left main right";
+  }
+  .ethereal-shell[data-layout="two"] .ethereal-grid {
+    grid-template-columns: minmax(0, 1fr) var(--ethereal-column);
+    grid-template-areas:
+      "ticker ticker"
+      "main right";
+  }
+}
+
+/* A Post's page keeps the columns; the article column is the reading
+   column, and the table of contents stands in its box in a column. */
+.ethereal-toc-box {
+  display: none;
+}
+@media (width >= 64rem) {
+  .ethereal-shell:has([data-table-of-contents]) .ethereal-toc-box {
+    display: block;
+    position: sticky;
+    top: 5.5rem;
+    height: min(70svh, 42rem);
+  }
+  .ethereal-toc-box .ethereal-toc-slot {
+    height: 100%;
+  }
+}
+
+/* The Moments ticker: the feed card as one slim strip. Its title is the
+   badge, its entries one row that drifts (ethereal-shell.tsx moves the
+   scroll position; the row scrolls by hand too). The entries' thumbnails
+   and times give way to the text, one line each. */
+.ethereal-ticker .fuwari-card-widget {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0.75rem;
+}
+.ethereal-ticker .fuwari-widget-title {
+  margin: 0;
+  flex: none;
+}
+.ethereal-ticker .fuwari-widget-title > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.625rem;
+  background-color: var(--theme-tonal-bg);
+  color: var(--theme-tonal-fg);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+.ethereal-ticker .fuwari-widget-title > a:hover {
+  background-color: var(--theme-tonal-bg-hover);
+}
+.ethereal-ticker .fuwari-card-widget > div:last-of-type {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 2rem,
+    black calc(100% - 2rem),
+    transparent
+  );
+}
+.ethereal-ticker .fuwari-card-widget > div:last-of-type::-webkit-scrollbar {
+  display: none;
+}
+.ethereal-ticker .fuwari-widget-row {
+  flex: none;
+  align-items: center;
+  border-top: 0;
+  padding: 0.375rem 0.75rem;
+  white-space: nowrap;
+}
+.ethereal-ticker .fuwari-widget-row time,
+.ethereal-ticker .fuwari-widget-row > div:nth-child(2) {
+  display: none;
+}
+.ethereal-ticker .fuwari-widget-row p {
+  display: block;
+  max-width: 40ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ethereal-ticker .fuwari-widget-row::after {
+  content: "";
+  width: 0.25rem;
+  height: 0.25rem;
+  margin-left: 0.75rem;
+  border-radius: 999px;
+  background-color: var(--theme-accent);
+  opacity: 0.4;
+}
+
+/* The shell's own widgets in the right column (announcement, site
+   statistics): the card surface of the sidebar cards, their title with the
+   accent bar the recipe gives the cards. */
+.ethereal-widget {
+  padding: 1rem 1.25rem 1.125rem;
+}
+.ethereal-widget-title {
+  position: relative;
+  margin-bottom: 0.625rem;
+  font-size: var(--theme-widget-title-size);
+  font-weight: 700;
+  color: var(--theme-widget-title-color);
+}
+.ethereal-widget-title::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -0.75rem;
+  width: 0.25rem;
+  height: 1rem;
+  border-radius: 0.375rem;
+  background-color: var(--theme-accent);
+  transform: translateY(-50%);
+}
+.ethereal-widget {
+  padding-left: 1.75rem;
+}
+.ethereal-stats-row {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding-block: 0.4375rem;
+  font-size: 0.9375rem;
+}
+.ethereal-stats-row svg {
+  color: var(--theme-accent);
+  flex: none;
+}
+.ethereal-stats-value {
+  margin-left: auto;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The category chips over the home list: a glass bar of pills, the current
+   way in first. */
+.ethereal-chips {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--theme-card-radius);
+  background-color: var(--ethereal-frost-bg);
+  box-shadow: var(--ethereal-card-shadow);
+  -webkit-backdrop-filter: blur(20px) saturate(1.8);
+  backdrop-filter: blur(20px) saturate(1.8);
+}
+.ethereal-chips::-webkit-scrollbar {
+  display: none;
+}
+.ethereal-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.4375rem 0.8125rem;
+  border-radius: 999px;
+  background-color: var(--theme-tonal-bg);
+  color: var(--theme-tonal-fg);
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color 150ms,
+    color 150ms,
+    transform 150ms var(--ethereal-ease-out);
+}
+.ethereal-chip:hover {
+  background-color: var(--theme-tonal-bg-hover);
+  color: var(--theme-accent);
+}
+.ethereal-chip:active {
+  transform: scale(0.96);
+}
+.ethereal-chip[data-active="true"] {
+  background-color: var(--theme-solid-bg);
+  color: var(--theme-solid-fg, white);
+}
+.ethereal-chip-count {
+  font-size: 0.75rem;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+.ethereal-chips-more {
+  margin-left: auto;
+}
+
+/* Cards rise a little under the pointer, on the shadow the Theme gives
+   them; `translate` keeps the entrance animation's transform its own. */
+.ethereal-shell .fuwari-card-item {
+  transition:
+    box-shadow 300ms var(--ethereal-ease-out),
+    translate 300ms var(--ethereal-ease-out);
+}
+.ethereal-shell .fuwari-card-item:hover {
+  box-shadow: var(--theme-card-shadow-hover);
+  translate: 0 -2px;
+}
+
+/* The footer closes the page inside the page width; the band fills the
+   region it is given. */
+.ethereal-footer {
+  margin-top: 1.5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ethereal-shell,
+  .ethereal-footer {
+    transition: background-color 300ms;
+  }
+  .ethereal-body {
+    transition: margin-top var(--ethereal-resize) var(--ethereal-ease);
+  }
+  .ethereal-shell[data-instant="true"] .ethereal-body {
+    transition: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ethereal-shell .fuwari-card-item {
+    transition: none;
+  }
+  .ethereal-shell .fuwari-card-item:hover {
+    translate: none;
+  }
+}

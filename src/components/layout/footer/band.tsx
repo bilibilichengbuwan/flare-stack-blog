@@ -122,6 +122,9 @@ export function FooterBand({ navOptions }: FooterFormProps) {
             >
               Sitemap
             </a>
+            <Link to="/privacy" className={QUIET_LINK}>
+              {m.footer_privacy()}
+            </Link>
           </div>
         </div>
       </div>

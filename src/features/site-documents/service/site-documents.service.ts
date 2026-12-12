@@ -170,6 +170,11 @@ export async function buildSitemapXml(env: Env) {
     <loc>https://${DOMAIN}/friend-links</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://${DOMAIN}/privacy</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
   </url>${
     // The page is not there to readers until a Moment exists.
     moments.length > 0

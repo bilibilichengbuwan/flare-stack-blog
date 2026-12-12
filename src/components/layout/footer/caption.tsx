@@ -1,4 +1,4 @@
-import { useRouteContext } from "@tanstack/react-router";
+import { Link, useRouteContext } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages";
 import { FooterNotes } from "./footer-notes";
@@ -45,7 +45,14 @@ export function FooterCaption() {
             className="fuwari-expand-animation rounded-md px-1 -m-1 font-medium hover:text-(--theme-accent) text-(--theme-accent)"
           >
             Sitemap
-          </a>
+          </a>{" "}
+          /{" "}
+          <Link
+            to="/privacy"
+            className="fuwari-expand-animation rounded-md px-1 -m-1 font-medium hover:text-(--theme-accent) text-(--theme-accent)"
+          >
+            {m.footer_privacy()}
+          </Link>
           <br />
           {m.footer_powered_by()}{" "}
           <a

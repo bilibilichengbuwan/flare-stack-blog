@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 import type { ThemeId } from "../theme-ids";
 import type { Theme } from "../themes";
 import { ClassicThumbnail } from "./classic-thumbnail";
+import { EtherealThumbnail } from "./ethereal-thumbnail";
 import { ImmersiveThumbnail } from "./immersive-thumbnail";
 import { NamecardThumbnail } from "./namecard-thumbnail";
 import { SidebarThumbnail } from "./sidebar-thumbnail";
@@ -16,6 +17,7 @@ const BUILT_IN_THUMBNAILS = {
   namecard: NamecardThumbnail,
   immersive: ImmersiveThumbnail,
   sidebar: SidebarThumbnail,
+  ethereal: EtherealThumbnail,
 } satisfies Record<ThemeId, ComponentType>;
 
 /**

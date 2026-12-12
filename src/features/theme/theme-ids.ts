@@ -9,6 +9,7 @@ export const BUILT_IN_THEME_IDS = [
   "namecard",
   "immersive",
   "sidebar",
+  "ethereal",
 ] as const;
 export type ThemeId = (typeof BUILT_IN_THEME_IDS)[number];
 export const DEFAULT_THEME_ID: ThemeId = BUILT_IN_THEME_IDS[0];

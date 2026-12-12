@@ -1,0 +1,250 @@
+import { Link, useLocation, useRouteContext } from "@tanstack/react-router";
+import { Home, Menu, Palette, Search, UserIcon, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ColourSchemeToggle } from "@/components/common/colour-scheme-toggle";
+import { LanguageSwitcher } from "@/components/layout/language-switcher";
+import type { NavOption, UserInfo } from "@/components/layout/layout-props";
+import { MobileMenu } from "@/components/layout/mobile-menu";
+import { NavGroupMenu } from "@/components/layout/nav-group-menu";
+import { isNavGroup } from "@/components/layout/nav-options";
+import { PublicNavLink } from "@/components/layout/public-nav-link";
+import { useMenuPanel } from "@/components/layout/use-menu-panel";
+import { IconButton, iconButtonClass } from "@/components/ui/icon-button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { resolveBrandMarkImage } from "@/features/config/utils/brand-mark";
+import {
+  getPublicImageSrc,
+  PUBLIC_IMAGE_WIDTH,
+} from "@/features/media/utils/media.utils";
+import { m } from "@/paraglide/messages";
+import { StylePanel, type EtherealStyle } from "./style-panel";
+
+const BRAND_MARK_SIZE = 28;
+const PANEL_ID = "ethereal-navigation-panel";
+const STYLE_PANEL_ID = "ethereal-style-panel";
+/** The bar thickens once the page has scrolled this far. */
+const SCROLLED_PX = 24;
+
+/** The mark before the title: the built-in icon unless the Site Config picks another. */
+function BrandMark() {
+  const { siteConfig } = useRouteContext({ from: "__root__" });
+  if (siteConfig.brandMark === "none") return null;
+  const image = resolveBrandMarkImage(siteConfig.brandMark, siteConfig);
+  if (!image) {
+    return (
+      <span className="ethereal-brand-mark" data-mark="default">
+        <Home size={16} strokeWidth={2} />
+      </span>
+    );
+  }
+  return (
+    <img
+      src={
+        image.kind === "avatar"
+          ? getPublicImageSrc(image.src, PUBLIC_IMAGE_WIDTH.avatar)
+          : image.src
+      }
+      alt=""
+      width={BRAND_MARK_SIZE}
+      height={BRAND_MARK_SIZE}
+      className="ethereal-brand-mark"
+      data-mark={image.kind}
+    />
+  );
+}
+
+/**
+ * One glass bar floating over the banner and the page: the brand, the
+ * navigation as pills, then search, the style panel, the Colour Scheme
+ * and language switches and the account. Below 64rem the navigation and
+ * the switches move into the compact menu the burger opens.
+ */
+export function Navbar({
+  navOptions,
+  user,
+  isLoading,
+  logout,
+  style,
+  siteHue,
+  onStyleChange,
+  onStyleReset,
+}: {
+  navOptions: Array<NavOption>;
+  user?: UserInfo;
+  isLoading?: boolean;
+  logout: () => Promise<void>;
+  style: EtherealStyle;
+  siteHue: number;
+  onStyleChange: (patch: Partial<EtherealStyle>) => void;
+  onStyleReset: () => void;
+}) {
+  const { siteConfig } = useRouteContext({ from: "__root__" });
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const [scrolled, setScrolled] = useState(false);
+  const [styleOpen, setStyleOpen] = useState(false);
+  const styleTriggerRef = useRef<HTMLButtonElement>(null);
+  const stylePanelRef = useRef<HTMLDivElement>(null);
+  const { open, mobile, present, toggle, close, panelProps } =
+    useMenuPanel(pathname);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > SCROLLED_PX);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    setStyleOpen(false);
+  }, [pathname]);
+
+  // The style panel closes on a press beside it and on Escape, which gives
+  // focus back to its button.
+  useEffect(() => {
+    if (!styleOpen) return;
+    const pointer = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (
+        !stylePanelRef.current?.contains(target) &&
+        !styleTriggerRef.current?.contains(target)
+      ) {
+        setStyleOpen(false);
+      }
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setStyleOpen(false);
+      styleTriggerRef.current?.focus({ preventScroll: true });
+    };
+    document.addEventListener("pointerdown", pointer);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", pointer);
+      document.removeEventListener("keydown", key);
+    };
+  }, [styleOpen]);
+
+  return (
+    <header
+      className="ethereal-nav"
+      data-scrolled={scrolled}
+      data-brand={siteConfig.brandMark}
+    >
+      <div className="ethereal-bar">
+        <Link to="/" className="ethereal-brand" title={siteConfig.title}>
+          <BrandMark />
+          <span>{siteConfig.title}</span>
+        </Link>
+
+        <nav className="ethereal-links" aria-label={m.nav_main_label()}>
+          {navOptions.map((option) =>
+            isNavGroup(option) ? (
+              <NavGroupMenu
+                key={option.id}
+                group={option}
+                navOptions={navOptions}
+                placement="bottom"
+                className="ethereal-link ethereal-group"
+                activeClassName="ethereal-link-active"
+              />
+            ) : (
+              <PublicNavLink
+                key={option.id}
+                option={option}
+                className="ethereal-link"
+                activeClassName="ethereal-link-active"
+              />
+            ),
+          )}
+        </nav>
+
+        <div className="ethereal-tools">
+          <Link
+            to="/search"
+            className={iconButtonClass({
+              size: "lg",
+              className: "ethereal-tool",
+            })}
+            aria-label={m.nav_search()}
+            title={m.nav_search()}
+          >
+            <Search size={18} strokeWidth={1.75} />
+          </Link>
+          <IconButton
+            ref={styleTriggerRef}
+            size="lg"
+            className="ethereal-tool"
+            label={m.theme_ethereal_style_panel()}
+            aria-expanded={styleOpen}
+            aria-controls={STYLE_PANEL_ID}
+            onClick={() => setStyleOpen((openNow) => !openNow)}
+          >
+            <Palette size={18} strokeWidth={1.75} />
+          </IconButton>
+          <div className="ethereal-desktop-tools">
+            <ColourSchemeToggle className="ethereal-tool" />
+            <LanguageSwitcher className="ethereal-tool" />
+            <IconButton
+              size="lg"
+              className="ethereal-tool ethereal-account"
+              label={user ? m.profile_title() : m.nav_login_register()}
+              aria-expanded={open && !mobile}
+              aria-controls={PANEL_ID}
+              onClick={(event) => toggle(event.currentTarget, false)}
+            >
+              {isLoading ? (
+                <Skeleton className="ethereal-account-skeleton" />
+              ) : user?.image ? (
+                <img src={user.image} alt="" />
+              ) : (
+                <UserIcon size={18} strokeWidth={1.75} />
+              )}
+            </IconButton>
+          </div>
+          <IconButton
+            size="lg"
+            className="ethereal-tool ethereal-menu-trigger"
+            label={open && mobile ? m.common_close() : m.common_open_menu()}
+            aria-expanded={open && mobile}
+            aria-controls={PANEL_ID}
+            onClick={(event) => toggle(event.currentTarget, true)}
+          >
+            <span className="ethereal-burger" data-open={open && mobile}>
+              <Menu size={20} strokeWidth={1.75} />
+              <X size={20} strokeWidth={1.75} />
+            </span>
+          </IconButton>
+        </div>
+
+        {styleOpen ? (
+          <div ref={stylePanelRef} id={STYLE_PANEL_ID}>
+            <StylePanel
+              style={style}
+              siteHue={siteHue}
+              onChange={onStyleChange}
+              onReset={onStyleReset}
+            />
+          </div>
+        ) : null}
+
+        {present ? (
+          <div
+            {...panelProps}
+            id={PANEL_ID}
+            className="ethereal-panel fuwari-popover-motion"
+          >
+            <MobileMenu
+              navOptions={navOptions}
+              user={user}
+              isLoading={isLoading}
+              logout={logout}
+              mobile={mobile}
+              onClose={close}
+            />
+          </div>
+        ) : null}
+      </div>
+    </header>
+  );
+}

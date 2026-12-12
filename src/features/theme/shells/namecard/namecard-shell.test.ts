@@ -157,6 +157,7 @@ describe("the Theme", () => {
       summary: "standfirst",
       archive: "index",
       footer: "signature",
+      poster: "off",
     });
   });
 

@@ -13,20 +13,26 @@ afterEach(() => {
 });
 
 describe("the footer as a caption", () => {
-  it("shows the copyright, the feed and sitemap links and the credit, and nothing else", async () => {
+  it("shows the copyright, the feed, sitemap and privacy links and the credit, and nothing else", async () => {
     const host = await renderFooter({ form: "caption" });
 
     expect(host.textContent).toBe(
-      `${COPYRIGHT} / RSS / Sitemap${m.footer_powered_by()} Tanstack Start & Flare Stack Blog`,
+      `${COPYRIGHT} / RSS / Sitemap / ${m.footer_privacy()}${m.footer_powered_by()} Tanstack Start & Flare Stack Blog`,
     );
     const links = within(host).getAllByRole("link");
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/rss.xml",
       "/sitemap.xml",
+      "/privacy",
       "https://tanstack.com/start",
       "https://github.com/du2333/flare-stack-blog",
     ]);
-    expect(links.every(opensInNewTab)).toBe(true);
+    // The privacy page is this site's own, so it opens here, not in a tab.
+    expect(
+      links
+        .filter((link) => link.getAttribute("href") !== "/privacy")
+        .every(opensInNewTab),
+    ).toBe(true);
     // No band, no navigation, no brand: a rule, then the caption.
     expect(host.querySelector("footer, nav, img, svg")).toBeNull();
     expect(host.children).toHaveLength(2);

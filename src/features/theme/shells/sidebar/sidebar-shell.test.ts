@@ -79,6 +79,7 @@ describe("the Theme", () => {
       summary: "standfirst",
       archive: "index",
       footer: "colophon",
+      poster: "off",
     });
   });
 

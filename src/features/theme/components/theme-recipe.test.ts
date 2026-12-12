@@ -183,6 +183,7 @@ describe("Theme Recipe", () => {
       summary: "box",
       archive: "timeline",
       footer: "caption",
+      poster: "off",
     });
     const element = createElement(PostCard, { post: post() });
     const bare = document.createElement("div");

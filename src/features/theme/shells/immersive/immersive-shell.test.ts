@@ -199,6 +199,7 @@ describe("the Theme", () => {
       summary: "standfirst",
       archive: "covers",
       footer: "band",
+      poster: "off",
     });
   });
 

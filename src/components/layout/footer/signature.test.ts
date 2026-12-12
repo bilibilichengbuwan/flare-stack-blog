@@ -49,36 +49,48 @@ describe("the footer as a signature", () => {
     expect(signature.textContent).toBe("AdaSlow and exact");
   });
 
-  it("has the feed and sitemap links, each under an icon, over the copyright at the other end", async () => {
+  it("has the feed, sitemap and privacy links, each under an icon, over the copyright at the other end", async () => {
     const host = await renderFooter({ form: "signature" });
     const [, close] = ends(host);
     const links = within(close).getAllByRole("link");
 
-    expect(links.map((link) => link.textContent)).toEqual(["RSS", "Sitemap"]);
+    expect(links.map((link) => link.textContent)).toEqual([
+      "RSS",
+      "Sitemap",
+      m.footer_privacy(),
+    ]);
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/rss.xml",
       "/sitemap.xml",
+      "/privacy",
     ]);
-    expect(links.every(opensInNewTab)).toBe(true);
+    // The privacy page is this site's own, so it opens here, not in a tab.
     for (const link of links) {
+      expect(opensInNewTab(link)).toBe(
+        link.getAttribute("href") !== "/privacy",
+      );
       const icons = link.querySelectorAll("svg");
       expect(icons).toHaveLength(1);
       expect(icons[0]!.getAttribute("aria-hidden")).toBe("true");
     }
     // The links stand before the copyright, which is the last line.
     expect(close.lastElementChild!.textContent).toBe(COPYRIGHT);
-    expect(close.textContent).toBe(`RSSSitemap${COPYRIGHT}`);
+    expect(close.textContent).toBe(
+      `RSSSitemap${m.footer_privacy()}${COPYRIGHT}`,
+    );
   });
 
-  it("shows nothing else: three links, no brand mark, no social links, no credit", async () => {
+  it("shows nothing else: four links, no brand mark, no social links, no credit", async () => {
     const host = await renderFooter({ form: "signature" });
 
-    expect(host.textContent).toBe(`AdaSlow and exactRSSSitemap${COPYRIGHT}`);
+    expect(host.textContent).toBe(
+      `AdaSlow and exactRSSSitemap${m.footer_privacy()}${COPYRIGHT}`,
+    );
     expect(
       within(host)
         .getAllByRole("link")
         .map((link) => link.getAttribute("href")),
-    ).toEqual(["/", "/rss.xml", "/sitemap.xml"]);
+    ).toEqual(["/", "/rss.xml", "/sitemap.xml", "/privacy"]);
     expect(host.querySelector("img")).toBeNull();
     expect(host.textContent).not.toContain("Engine Notes");
     expect(host.textContent).not.toContain(m.footer_powered_by());
@@ -167,6 +179,6 @@ describe("the footer as a signature", () => {
     expect([...signature!.classList]).toEqual(
       expect.arrayContaining(["sm:grow", "sm:basis-0"]),
     );
-    expect(close!.textContent).toBe("RSSSitemap");
+    expect(close!.textContent).toBe(`RSSSitemap${m.footer_privacy()}`);
   });
 });

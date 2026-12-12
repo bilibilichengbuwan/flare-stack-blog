@@ -19,30 +19,41 @@ afterEach(() => {
 });
 
 describe("the footer as a colophon", () => {
-  it("is one footer: the feed and sitemap links, then the copyright", async () => {
+  it("is one footer: the feed, sitemap and privacy links, then the copyright", async () => {
     const host = await renderFooter({ form: "colophon" });
     const footer = host.firstElementChild!;
 
     expect(host.children).toHaveLength(1);
     expect(footer.tagName).toBe("FOOTER");
     expect(footer.children).toHaveLength(2);
-    expect(host.textContent).toBe(`RSSSitemap${COPYRIGHT}`);
+    expect(host.textContent).toBe(
+      `RSSSitemap${m.footer_privacy()}${COPYRIGHT}`,
+    );
     expect(footer.lastElementChild).toBe(within(host).getByRole("list"));
   });
 
-  it("names each link after an icon that says nothing, and opens it in a new tab", async () => {
+  it("names each link after an icon that says nothing, and opens the feed and sitemap in a new tab", async () => {
     const host = await renderFooter({ form: "colophon" });
     const links = within(host).getAllByRole("link");
 
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/rss.xml",
       "/sitemap.xml",
+      "/privacy",
     ]);
-    expect(links.map((link) => link.textContent)).toEqual(["RSS", "Sitemap"]);
+    expect(links.map((link) => link.textContent)).toEqual([
+      "RSS",
+      "Sitemap",
+      m.footer_privacy(),
+    ]);
     expect(linksTo(host, "/rss.xml")).toHaveLength(1);
     expect(linksTo(host, "/sitemap.xml")).toHaveLength(1);
+    expect(linksTo(host, "/privacy")).toHaveLength(1);
     for (const link of links) {
-      expect(opensInNewTab(link)).toBe(true);
+      // The privacy page is this site's own, so it opens here, not in a tab.
+      expect(opensInNewTab(link)).toBe(
+        link.getAttribute("href") !== "/privacy",
+      );
       const icon = link.firstElementChild!;
       expect(icon.tagName.toLowerCase()).toBe("svg");
       expect(icon.getAttribute("aria-hidden")).toBe("true");

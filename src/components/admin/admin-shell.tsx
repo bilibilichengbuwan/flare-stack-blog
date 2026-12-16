@@ -15,6 +15,7 @@ import {
   Sun,
   X,
 } from "lucide-react";
+import { firstGrapheme } from "@/lib/text-graphemes";
 import {
   type ReactNode,
   type Ref,
@@ -233,7 +234,7 @@ function Sidebar({
             {siteConfig.avatar ? (
               <img src={siteConfig.avatar} alt="" />
             ) : (
-              siteConfig.title.trim().slice(0, 1)
+              firstGrapheme(siteConfig.title.trim())
             )}
           </span>
           <span className="admin-brand-copy">
@@ -362,7 +363,7 @@ function AccountMenu() {
             {user.image ? (
               <img src={user.image} alt="" />
             ) : (
-              name.trim().slice(0, 1).toUpperCase()
+              firstGrapheme(name.trim()).toUpperCase()
             )}
           </span>
           <span className="admin-account-name">{name}</span>

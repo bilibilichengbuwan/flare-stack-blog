@@ -14,6 +14,13 @@ describe("momentTitle", () => {
     expect(momentTitle({ text: "一\n\n二" }, "x")).toBe("一 二");
   });
 
+  it("counts an emoji sequence as one character", () => {
+    const family = "👨‍👩‍👧‍👦";
+    expect(momentTitle({ text: family.repeat(50) }, "x")).toBe(
+      family.repeat(40),
+    );
+  });
+
   it("falls back when there is no text", () => {
     expect(momentTitle({ text: "" }, "视频动态")).toBe("视频动态");
     expect(momentTitle({ text: " \n " }, "视频动态")).toBe("视频动态");

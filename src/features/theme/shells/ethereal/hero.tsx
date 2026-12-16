@@ -19,13 +19,13 @@ import {
 } from "@/features/media/utils/media.utils";
 import { useBannerFocus } from "@/features/theme/utils/theme-preview-live";
 import { useMotionPresence, useReducedMotion } from "@/hooks/use-motion";
+import { splitGraphemes } from "@/lib/text-graphemes";
 import { m } from "@/paraglide/messages";
 import type { Wallpaper } from "./options";
 
 /** How long the introduction takes to fade once the home page is left. */
 const INTRO_FADE_MS = 260;
 
-const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 /** The tagline's typing: a short wait, then the whole line typed out. */
 const TYPE_DELAY_MS = 500;
 const TYPE_DURATION_MS = 2400;
@@ -40,10 +40,7 @@ const TYPE_DURATION_MS = 2400;
  */
 function Typewriter({ text }: { text: string }) {
   const reducedMotion = useReducedMotion();
-  const characters = useMemo(
-    () => [...graphemes.segment(text)].map((part) => part.segment),
-    [text],
-  );
+  const characters = useMemo(() => splitGraphemes(text), [text]);
   const [shown, setShown] = useState(0);
 
   useEffect(() => {

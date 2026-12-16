@@ -1,5 +1,6 @@
 import { UserRound } from "lucide-react";
 import { useState } from "react";
+import { firstGrapheme } from "@/lib/text-graphemes";
 export function CommentAvatar({
   name,
   image,
@@ -20,7 +21,7 @@ export function CommentAvatar({
           onError={() => setFailed(image)}
         />
       ) : !deleted && name ? (
-        <span>{name.slice(0, 1)}</span>
+        <span>{firstGrapheme(name)}</span>
       ) : (
         <UserRound size={18} strokeWidth={1.5} aria-hidden="true" />
       )}

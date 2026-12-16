@@ -7,6 +7,7 @@ import { generateUnsubscribeToken } from "@/features/email/email.utils";
 import type { CommentNotificationTarget } from "@/features/notification/notification.schema";
 import { publishNotificationEvent } from "@/features/notification/service/notification.publisher";
 import { serverEnv } from "@/lib/env/server.env";
+import { splitGraphemes } from "@/lib/text-graphemes";
 
 interface SendReplyNotificationParams {
   comment: {
@@ -73,7 +74,10 @@ export async function sendReplyNotification(
     comment.id,
   );
   const replierName = replier?.name ?? "有人";
-  const replyPreview = (comment.content ?? "").slice(0, 100);
+  // Cut by grapheme cluster: a code-unit slice can halve an emoji.
+  const replyPreview = splitGraphemes(comment.content ?? "")
+    .slice(0, 100)
+    .join("");
 
   const { DOMAIN, BETTER_AUTH_SECRET } = serverEnv(context.env);
   const unsubscribeType = "reply_notification" as const;

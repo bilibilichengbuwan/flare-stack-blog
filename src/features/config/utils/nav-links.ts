@@ -1,3 +1,5 @@
+import { splitGraphemes } from "@/lib/text-graphemes";
+
 export const NAV_LINKS_MAX = 5;
 /** How many links one group holds. */
 export const NAV_LINK_CHILDREN_MAX = 6;
@@ -63,7 +65,8 @@ export function canonicalizeNavHref(href: string): string {
 
 function readLabel(record: { label?: unknown }): string {
   const label = typeof record.label === "string" ? record.label.trim() : "";
-  return label.slice(0, NAV_LINK_LABEL_MAX);
+  // The cap counts characters as a reader does, so it never halves an emoji.
+  return splitGraphemes(label).slice(0, NAV_LINK_LABEL_MAX).join("");
 }
 
 /** A stored link with a name and a usable address, or null. */

@@ -21,6 +21,7 @@ import {
 import type { PostItem } from "@/features/posts/schema/posts.schema";
 import { formatPublicPostDate } from "@/features/posts/utils/format-public-post-date";
 import { useThemeRecipe } from "@/features/theme/components/theme-recipe";
+import { splitGraphemes } from "@/lib/text-graphemes";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages";
 import { MetaItem } from "./post-meta";
@@ -341,17 +342,12 @@ function PostRow({ post, pinned, popular, index }: PostCardProps) {
   );
 }
 
-const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-
 /**
  * What a plate shows: the first letter or digit of the title, so not an
  * opening bracket or an emoji; without one, its first character.
  */
 export function plateCharacter(title: string) {
-  const characters = Array.from(
-    graphemes.segment(title.trim()),
-    (part) => part.segment,
-  );
+  const characters = splitGraphemes(title.trim());
   return (
     characters.find((character) => /[\p{L}\p{N}]/u.test(character)) ??
     characters[0] ??

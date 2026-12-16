@@ -115,6 +115,13 @@ describe("commentSnippet", () => {
     expect(snippet.length).toBe(81);
   });
 
+  it("never cuts an emoji sequence in two", () => {
+    const family = "👨‍👩‍👧‍👦";
+    const snippet = commentSnippet(`${"a".repeat(79)}${family}bb`, 80);
+    expect(snippet).toBe(`${"a".repeat(79)}${family}…`);
+    expect(snippet).not.toContain("�");
+  });
+
   it("flattens leftover json comments", () => {
     expect(
       commentSnippet({

@@ -34,6 +34,7 @@ import * as PostRepo from "@/features/posts/data/posts.data";
 import * as PostService from "@/features/posts/services/posts.service";
 import { serverEnv } from "@/lib/env/server.env";
 import { err, ok } from "@/lib/errors";
+import { splitGraphemes } from "@/lib/text-graphemes";
 
 /**
  * The Post or Moment a public read is about, while it takes Comments: a Post
@@ -340,7 +341,9 @@ export async function createComment(
   const isRootComment = rootId === null;
   if (!isAdmin && isRootComment) {
     const { DOMAIN } = serverEnv(context.env);
-    const commentPreview = data.content.slice(0, 100);
+    // Cut by grapheme cluster: a code-unit slice can halve an emoji.
+    const clusters = splitGraphemes(data.content);
+    const commentPreview = clusters.slice(0, 100).join("");
     const commenterName = context.session.user.name;
     await publishNotificationEvent(context, {
       type: "comment.admin_root_created",
@@ -348,7 +351,7 @@ export async function createComment(
         target: targetPage.data.target,
         postTitle: title,
         commenterName,
-        commentPreview: `${commentPreview}${commentPreview.length >= 100 ? "..." : ""}`,
+        commentPreview: `${commentPreview}${clusters.length > 100 ? "..." : ""}`,
         commentUrl: publicCommentUrl(DOMAIN, page, comment.id),
       },
     });

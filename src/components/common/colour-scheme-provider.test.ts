@@ -2,6 +2,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { getStoredItem } from "@/lib/safe-storage";
 import {
   ColourSchemeProvider,
   colourSchemeScript,
@@ -34,11 +35,19 @@ function fakeColorScheme(initiallyDark: boolean) {
 }
 
 function ColourSchemeProbe() {
-  const { colourScheme } = useColourScheme();
+  const { colourScheme, setColourScheme } = useColourScheme();
   return createElement(
     "span",
-    { "data-testid": "colour-scheme" },
-    colourScheme,
+    null,
+    createElement("span", { "data-testid": "colour-scheme" }, colourScheme),
+    createElement(
+      "button",
+      {
+        "data-testid": "choose-dark",
+        onClick: () => setColourScheme("dark"),
+      },
+      "dark",
+    ),
   );
 }
 
@@ -82,4 +91,38 @@ it("applies the saved choice before first paint through the same key", () => {
   const classes = document.documentElement.classList;
   expect(classes.contains("dark")).toBe(true);
   expect(classes.contains("system")).toBe(false);
+});
+
+it("still works where the browser refuses storage", () => {
+  const colorScheme = fakeColorScheme(false);
+  const descriptor = Object.getOwnPropertyDescriptor(window, "localStorage");
+  Object.defineProperty(window, "localStorage", {
+    configurable: true,
+    get() {
+      throw new Error("storage is disabled");
+    },
+  });
+  try {
+    // Rendering and following the OS scheme need no storage.
+    const colourScheme = renderWithColourScheme();
+    expect(colourScheme()).toBe("light");
+    act(() => colorScheme.change(true));
+    expect(colourScheme()).toBe("dark");
+
+    // Choosing a scheme applies for the page, and the choice is kept
+    // in the memory fallback instead of throwing.
+    act(() => screen.getByTestId("choose-dark").click());
+    expect(colourScheme()).toBe("dark");
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    expect(getStoredItem(colourSchemeStorageKey)).toBe("dark");
+
+    // The pre-paint script falls back to the OS scheme too.
+    document.documentElement.className = "";
+    // oxlint-disable-next-line typescript/no-implied-eval
+    new Function(colourSchemeScript)();
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    expect(document.documentElement.classList.contains("system")).toBe(true);
+  } finally {
+    if (descriptor) Object.defineProperty(window, "localStorage", descriptor);
+  }
 });

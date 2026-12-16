@@ -3,6 +3,7 @@ import { createClientOnlyFn, createIsomorphicFn } from "@tanstack/react-start";
 import type { ReactNode } from "react";
 import { createContext, use, useEffect, useState } from "react";
 import { z } from "zod/mini";
+import { getStoredItem, setStoredItem } from "@/lib/safe-storage";
 
 const ColourSchemePreferenceSchema = z.catch(
   z.enum(["light", "dark", "system"]),
@@ -25,14 +26,15 @@ export const colourSchemeStorageKey = "ui-theme";
 const getStoredPreference = createIsomorphicFn()
   .server((): ColourSchemePreference => "system")
   .client((): ColourSchemePreference => {
-    const stored = localStorage.getItem(colourSchemeStorageKey);
+    // Storage that refuses reads as no saved choice, never as a crash.
+    const stored = getStoredItem(colourSchemeStorageKey);
     return ColourSchemePreferenceSchema.parse(stored);
   });
 
 const setStoredPreference = createClientOnlyFn(
   (preference: ColourSchemePreference) => {
     const validated = ColourSchemePreferenceSchema.parse(preference);
-    localStorage.setItem(colourSchemeStorageKey, validated);
+    setStoredItem(colourSchemeStorageKey, validated);
   },
 );
 
@@ -70,6 +72,8 @@ const setupPreferredListener = createClientOnlyFn(
 
 /** Runs before first paint so the page never flashes the wrong scheme. */
 export const colourSchemeScript = (() => {
+  // Stringified into the page, so it cannot import the safe storage;
+  // it probes storage itself and falls back to the OS scheme.
   function colourSchemeFn(storageKey: string) {
     try {
       const stored = localStorage.getItem(storageKey) || "system";

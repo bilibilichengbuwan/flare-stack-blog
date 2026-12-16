@@ -1,5 +1,10 @@
 import { z } from "zod";
 import { MOMENT_ATTACHMENTS_MAX } from "@/features/moments/utils/moment-rules";
+import {
+  getStoredItem,
+  removeStoredItem,
+  setStoredItem,
+} from "@/lib/safe-storage";
 import type { MomentDraft } from "./moment-draft";
 import { draftIsEmpty } from "./moment-draft";
 
@@ -79,14 +84,17 @@ const AnyStoredDraftSchema = z.union([
   EarlierStoredDraftSchema,
 ]);
 
-/** The browser's storage, or `null` where it is missing or refuses access. */
-function browserStorage(): Storage | null {
-  try {
-    return typeof window === "undefined" ? null : window.localStorage;
-  } catch {
-    return null;
-  }
-}
+/**
+ * The draft's storage: the browser's, reached through the safe
+ * storage, so a browser that refuses storage keeps the draft in
+ * memory for the page instead of losing it to a throw. Tests pass
+ * their own.
+ */
+const draftStorage = {
+  getItem: getStoredItem,
+  setItem: setStoredItem,
+  removeItem: removeStoredItem,
+};
 
 /**
  * The draft left behind by the last unsent Moment, or `null` when there is
@@ -95,7 +103,7 @@ function browserStorage(): Storage | null {
  * images and a video loads as one list, the video first.
  */
 export function loadStoredDraft(
-  storage: Pick<Storage, "getItem"> | null = browserStorage(),
+  storage: Pick<Storage, "getItem"> | null = draftStorage,
 ): MomentDraft | null {
   try {
     const raw = storage?.getItem(MOMENT_DRAFT_STORAGE_KEY);
@@ -111,7 +119,7 @@ export function loadStoredDraft(
 /** Keeps the draft for the next visit; an empty one removes what was kept. */
 export function saveStoredDraft(
   draft: MomentDraft,
-  storage: Pick<Storage, "setItem" | "removeItem"> | null = browserStorage(),
+  storage: Pick<Storage, "setItem" | "removeItem"> | null = draftStorage,
 ) {
   try {
     if (draftIsEmpty(draft)) {
@@ -120,13 +128,13 @@ export function saveStoredDraft(
       storage?.setItem(MOMENT_DRAFT_STORAGE_KEY, JSON.stringify(draft));
     }
   } catch {
-    // Storage that is full or blocked only costs the Admin the restore.
+    // A storage passed in that refuses only costs the Admin the restore.
   }
 }
 
 /** Forgets the draft, once its Moment is posted. */
 export function clearStoredDraft(
-  storage: Pick<Storage, "removeItem"> | null = browserStorage(),
+  storage: Pick<Storage, "removeItem"> | null = draftStorage,
 ) {
   try {
     storage?.removeItem(MOMENT_DRAFT_STORAGE_KEY);

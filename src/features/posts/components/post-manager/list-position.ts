@@ -1,3 +1,4 @@
+import { getSessionItem, setSessionItem } from "@/lib/safe-storage";
 import {
   SORT_FIELDS,
   STATUS_FILTERS,
@@ -25,7 +26,7 @@ export const DEFAULT_POST_LIST_LOCATION: PostListLocation = {
 };
 export function readPostListLocation(): PostListLocation {
   try {
-    const value = JSON.parse(sessionStorage.getItem(LOCATION_KEY) ?? "null");
+    const value = JSON.parse(getSessionItem(LOCATION_KEY) ?? "null");
     if (
       value &&
       Number.isInteger(value.page) &&
@@ -45,18 +46,12 @@ export function readPostListLocation(): PostListLocation {
   return DEFAULT_POST_LIST_LOCATION;
 }
 export function savePostListLocation(value: PostListLocation) {
-  try {
-    sessionStorage.setItem(LOCATION_KEY, JSON.stringify(value));
-  } catch {
-    /* optional */
-  }
+  setSessionItem(LOCATION_KEY, JSON.stringify(value));
 }
 export type ListScrollPosition = { top: number; left: number };
 export function readPostListPosition(key: string): ListScrollPosition {
   try {
-    const position = JSON.parse(sessionStorage.getItem(POSITIONS_KEY) ?? "{}")[
-      key
-    ];
+    const position = JSON.parse(getSessionItem(POSITIONS_KEY) ?? "{}")[key];
     if (
       position &&
       Number.isFinite(position.top) &&
@@ -75,10 +70,10 @@ export function savePostListPosition(
   position: ListScrollPosition,
 ) {
   try {
-    const positions = JSON.parse(sessionStorage.getItem(POSITIONS_KEY) ?? "{}");
+    const positions = JSON.parse(getSessionItem(POSITIONS_KEY) ?? "{}");
     delete positions[key];
     const entries = Object.entries(positions).slice(-19);
-    sessionStorage.setItem(
+    setSessionItem(
       POSITIONS_KEY,
       JSON.stringify(Object.fromEntries([...entries, [key, position]])),
     );

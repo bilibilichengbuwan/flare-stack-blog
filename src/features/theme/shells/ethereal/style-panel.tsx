@@ -5,6 +5,11 @@ import { Button } from "@/components/ui/button";
 import { RangeSlider } from "@/components/ui/range-slider";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
+import {
+  getStoredItem,
+  removeStoredItem,
+  setStoredItem,
+} from "@/lib/safe-storage";
 import { m } from "@/paraglide/messages";
 
 /**
@@ -33,7 +38,7 @@ const STORAGE_KEY = "ethereal-style";
 
 function readStoredStyle(): EtherealStyle {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = getStoredItem(STORAGE_KEY);
     if (!raw) return DEFAULT_ETHEREAL_STYLE;
     const stored = JSON.parse(raw) as Partial<EtherealStyle>;
     return {
@@ -64,6 +69,8 @@ const getInitialStyle = createIsomorphicFn()
  * render. Built from the same storage key the panel writes.
  */
 export const etherealStyleScript = (() => {
+  // Stringified into the page, so it cannot import the safe storage;
+  // it probes storage itself and lets the defaults paint on refusal.
   function etherealStyleFn(storageKey: string) {
     try {
       const raw = localStorage.getItem(storageKey);
@@ -93,20 +100,13 @@ export function useEtherealStyle() {
   const update = (patch: Partial<EtherealStyle>) => {
     setStyle((current) => {
       const next = { ...current, ...patch };
-      try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // The choice still holds for this page.
-      }
+      // Storage that refuses keeps the choice in memory for the page.
+      setStoredItem(STORAGE_KEY, JSON.stringify(next));
       return next;
     });
   };
   const reset = () => {
-    try {
-      window.localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // Nothing stored to clear.
-    }
+    removeStoredItem(STORAGE_KEY);
     setStyle(DEFAULT_ETHEREAL_STYLE);
   };
   return { style, update, reset };

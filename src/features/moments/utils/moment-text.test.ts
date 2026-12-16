@@ -106,14 +106,22 @@ describe("momentTextTitle", () => {
     );
   });
 
-  it("keeps 40 code points whole", () => {
+  it("keeps 40 characters whole", () => {
     expect(momentTextTitle("字".repeat(40))).toBe("字".repeat(40));
     expect(momentTextTitle("😀".repeat(40))).toBe("😀".repeat(40));
   });
 
-  it("cuts after 40 code points with an ellipsis, never inside an emoji", () => {
+  it("cuts after 40 characters with an ellipsis, never inside an emoji", () => {
     expect(momentTextTitle("字".repeat(41))).toBe(`${"字".repeat(40)}…`);
     expect(momentTextTitle("😀".repeat(45))).toBe(`${"😀".repeat(40)}…`);
+  });
+
+  it("counts an emoji sequence as one character and keeps it whole", () => {
+    const family = "👨‍👩‍👧‍👦";
+    expect(momentTextTitle(family.repeat(41))).toBe(`${family.repeat(40)}…`);
+    expect(momentTextTitle(`${"字".repeat(39)}${family}字`)).toBe(
+      `${"字".repeat(39)}${family}…`,
+    );
   });
 
   it("drops the space before the ellipsis", () => {

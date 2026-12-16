@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { toast } from "@/lib/toast";
+import { firstGrapheme } from "@/lib/text-graphemes";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Textarea } from "@/components/ui/input";
@@ -111,7 +112,7 @@ function Face({
       {image && !broken ? (
         <img src={image} alt="" onError={() => setBroken(true)} />
       ) : (
-        name.trim().slice(0, 1).toUpperCase()
+        firstGrapheme(name.trim()).toUpperCase()
       )}
     </span>
   );

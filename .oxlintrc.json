@@ -19,6 +19,30 @@
           }
         ]
       }
+    ],
+    "eslint/no-restricted-globals": [
+      "error",
+      {
+        "name": "localStorage",
+        "message": "Reach storage through \"@/lib/safe-storage\": a bare localStorage throws where the browser disables site data."
+      },
+      {
+        "name": "sessionStorage",
+        "message": "Reach storage through \"@/lib/safe-storage\": a bare sessionStorage throws where the browser disables site data."
+      }
+    ],
+    "eslint/no-restricted-properties": [
+      "error",
+      {
+        "object": "window",
+        "property": "localStorage",
+        "message": "Reach storage through \"@/lib/safe-storage\": window.localStorage throws where the browser disables site data."
+      },
+      {
+        "object": "window",
+        "property": "sessionStorage",
+        "message": "Reach storage through \"@/lib/safe-storage\": window.sessionStorage throws where the browser disables site data."
+      }
     ]
   },
   "ignorePatterns": [
@@ -39,6 +63,19 @@
       "files": ["src/components/layout/toaster.tsx", "src/lib/toast.ts"],
       "rules": {
         "eslint/no-restricted-imports": "off"
+      }
+    },
+    {
+      "files": [
+        "src/lib/safe-storage.ts",
+        "src/components/common/colour-scheme-provider.tsx",
+        "src/features/theme/shells/ethereal/style-panel.tsx",
+        ".agents/**",
+        ".claude/**"
+      ],
+      "rules": {
+        "eslint/no-restricted-globals": "off",
+        "eslint/no-restricted-properties": "off"
       }
     },
     {
@@ -69,7 +106,9 @@
         "tests/**"
       ],
       "rules": {
-        "typescript/unbound-method": "off"
+        "typescript/unbound-method": "off",
+        "eslint/no-restricted-globals": "off",
+        "eslint/no-restricted-properties": "off"
       }
     }
   ]

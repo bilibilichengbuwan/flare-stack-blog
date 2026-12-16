@@ -3,6 +3,7 @@ import { jsonCommentToPlainText } from "@/features/comments/comment-body";
 import type { SystemConfig } from "@/features/config/config.schema";
 import { isEmailConfigured } from "@/features/email/service/email.service";
 import { DASHBOARD_WRITING_WEEKS } from "@/features/dashboard/writing-calendar";
+import { splitGraphemes } from "@/lib/text-graphemes";
 
 export const DASHBOARD_PENDING_FRIEND_LINKS_LIMIT = 5;
 export const DASHBOARD_TOP_POSTS_LIMIT = 5;
@@ -46,8 +47,9 @@ export function commentSnippet(
   maxLength = DASHBOARD_COMMENT_SNIPPET_LENGTH,
 ): string {
   const plain = jsonCommentToPlainText(content).replace(/\s+/g, " ").trim();
-  if (plain.length <= maxLength) return plain;
-  return `${plain.slice(0, maxLength).trimEnd()}…`;
+  const clusters = splitGraphemes(plain);
+  if (clusters.length <= maxLength) return plain;
+  return `${clusters.slice(0, maxLength).join("").trimEnd()}…`;
 }
 
 /**

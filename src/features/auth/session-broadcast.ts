@@ -1,7 +1,12 @@
 // Tabs tell each other that the session changed through a localStorage key,
 // whose `storage` event reaches every other tab of the site. The key and the
 // message are Better Auth's own, so a tab still running an older build, whose
-// Better Auth client listens there, hears it too.
+// Better Auth client listens there, hears it too. The write goes through the
+// safe storage: with storage on it lands in localStorage and the event
+// fires as before; with storage off it lands in memory, no event fires, and
+// other tabs catch up when they regain focus.
+import { setStoredItem } from "@/lib/safe-storage";
+
 const SESSION_MESSAGE_KEY = "better-auth.message";
 
 // Better Auth's client looks again on focus at most this often.
@@ -11,19 +16,15 @@ export type SessionTrigger = "signed-in" | "signed-out" | "updateUser";
 
 /** Tells the site's other tabs that the session changed in this one. */
 export function announceSessionChange(trigger: SessionTrigger) {
-  try {
-    localStorage.setItem(
-      SESSION_MESSAGE_KEY,
-      JSON.stringify({
-        event: "session",
-        data: { trigger },
-        clientId: Math.random().toString(36).slice(2),
-        timestamp: Math.floor(Date.now() / 1000),
-      }),
-    );
-  } catch {
-    // Storage is off: other tabs catch up when they regain focus.
-  }
+  setStoredItem(
+    SESSION_MESSAGE_KEY,
+    JSON.stringify({
+      event: "session",
+      data: { trigger },
+      clientId: Math.random().toString(36).slice(2),
+      timestamp: Math.floor(Date.now() / 1000),
+    }),
+  );
 }
 
 /**

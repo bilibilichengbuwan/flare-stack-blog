@@ -1,12 +1,13 @@
 import type { PublicMoment } from "@/features/moments/schema/moments.schema";
+import { splitGraphemes } from "@/lib/text-graphemes";
 
 /** Characters of a Moment's text a page title uses. */
 export const MOMENT_TITLE_LENGTH = 40;
 const MOMENT_DESCRIPTION_LENGTH = 160;
 
 function firstCharacters(text: string, length: number) {
-  // Code points, so an emoji is not cut in two.
-  return Array.from(text.replace(/\s+/gu, " ").trim())
+  // Grapheme clusters, so an emoji sequence is not cut in two.
+  return splitGraphemes(text.replace(/\s+/gu, " ").trim())
     .slice(0, length)
     .join("");
 }

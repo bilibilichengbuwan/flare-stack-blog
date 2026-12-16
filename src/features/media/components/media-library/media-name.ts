@@ -1,14 +1,9 @@
+import { splitGraphemes } from "@/lib/text-graphemes";
+
 /** Characters kept at the end of a long name, besides the extension. */
 const TAIL_LENGTH = 4;
 
 const EXTENSION = /\.[A-Za-z0-9]{1,8}$/;
-
-function graphemes(text: string) {
-  return Array.from(
-    new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text),
-    (part) => part.segment,
-  );
-}
 
 /**
  * Splits a file name where a long one is cut in the middle: `head` is what
@@ -21,7 +16,7 @@ export function splitMediaName(name: string): { head: string; tail: string } {
   const stem = extension ? name.slice(0, -extension.length) : name;
   // `.png` alone is a name, not an extension.
   if (!stem) return { head: "", tail: name };
-  const characters = graphemes(stem);
+  const characters = splitGraphemes(stem);
   const keep = Math.max(0, characters.length - TAIL_LENGTH);
   return {
     head: characters.slice(0, keep).join(""),

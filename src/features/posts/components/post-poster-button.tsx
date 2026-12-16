@@ -8,6 +8,7 @@ import {
 } from "@/features/media/utils/media.utils";
 import type { PostWithToc } from "@/features/posts/schema/posts.schema";
 import { formatPublicPostDate } from "@/features/posts/utils/format-public-post-date";
+import { splitGraphemes } from "@/lib/text-graphemes";
 import { plateCharacter } from "./post-card";
 import { m } from "@/paraglide/messages";
 
@@ -16,7 +17,11 @@ const HEIGHT = 1440;
 const PAD = 72;
 const FONT = `"Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif`;
 
-/** Wraps text to a width, character by character, at most `maxLines` lines. */
+/**
+ * Wraps text to a width, character by character, at most `maxLines`
+ * lines. Characters are grapheme clusters, so an emoji sequence is
+ * never split across lines or cut in half by the ellipsis.
+ */
 function wrapLines(
   context: CanvasRenderingContext2D,
   text: string,
@@ -25,19 +30,32 @@ function wrapLines(
 ): Array<string> {
   const lines: Array<string> = [];
   let line = "";
-  for (const char of text.replace(/\s+/g, " ").trim()) {
+  let overflowed = false;
+  for (const char of splitGraphemes(text.replace(/\s+/g, " ").trim())) {
     if (context.measureText(line + char).width > maxWidth && line) {
       lines.push(line);
       line = char.trimStart();
-      if (lines.length === maxLines) break;
+      if (lines.length === maxLines) {
+        overflowed = true;
+        break;
+      }
     } else {
       line += char;
     }
   }
-  if (lines.length < maxLines && line) lines.push(line);
-  if (lines.length === maxLines) {
-    const last = lines[maxLines - 1]!;
-    lines[maxLines - 1] = `${last.slice(0, -1)}…`;
+  if (!overflowed && line) {
+    if (lines.length < maxLines) lines.push(line);
+    else overflowed = true;
+  }
+  if (overflowed) {
+    const clusters = splitGraphemes(lines[maxLines - 1]!);
+    while (
+      clusters.length &&
+      context.measureText(`${clusters.join("")}…`).width > maxWidth
+    ) {
+      clusters.pop();
+    }
+    lines[maxLines - 1] = `${clusters.join("")}…`;
   }
   return lines;
 }

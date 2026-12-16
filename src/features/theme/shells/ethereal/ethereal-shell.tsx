@@ -199,7 +199,10 @@ function EtherealShell({
                   data-shell-region="sidebar"
                 >
                   {tocInLeft ? null : tocBox}
-                  <Announcement navOptions={navOptions} />
+                  <Announcement
+                    navOptions={navOptions}
+                    profileShown={identity.length > 0}
+                  />
                   <SiteStats />
                   <CardSlots cards={rightCards} />
                 </aside>
@@ -288,12 +291,20 @@ function TickerSlot({ children }: { children: ReactNode }) {
     frame = requestAnimationFrame(drift);
     row.addEventListener("pointerenter", pause);
     row.addEventListener("pointerleave", resume);
+    // A finger dragging the row by hand must not fight the drift: the
+    // drift stands down from the press until the hand lets go.
+    row.addEventListener("pointerdown", pause);
+    row.addEventListener("pointerup", resume);
+    row.addEventListener("pointercancel", resume);
     row.addEventListener("focusin", pause);
     row.addEventListener("focusout", resume);
     return () => {
       cancelAnimationFrame(frame);
       row.removeEventListener("pointerenter", pause);
       row.removeEventListener("pointerleave", resume);
+      row.removeEventListener("pointerdown", pause);
+      row.removeEventListener("pointerup", resume);
+      row.removeEventListener("pointercancel", resume);
       row.removeEventListener("focusin", pause);
       row.removeEventListener("focusout", resume);
     };

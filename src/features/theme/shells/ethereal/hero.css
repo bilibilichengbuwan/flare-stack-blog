@@ -84,14 +84,23 @@
   line-height: 1.6;
   text-shadow: 0 1px 16px oklch(var(--ethereal-ink) / 0.5);
 }
-/* The tagline is typed: the line is clipped in steps while a caret walks
-   its edge, then keeps blinking at its end. The text itself never
-   changes, so what is read is always the whole line. */
+/* The tagline is typed a character at a time (hero.tsx), in reading
+   order across however many lines it wraps to. An invisible copy of
+   the whole line holds its height while it types, and a caret walks
+   the typed edge, then keeps blinking at its end. */
 .ethereal-typewriter {
-  --ethereal-type-steps: 24;
-  clip-path: inset(0 0 0 0);
+  display: inline-grid;
+  text-align: center;
 }
-.ethereal-typewriter::after {
+.ethereal-typewriter-sizer,
+.ethereal-typewriter-line {
+  grid-area: 1 / 1;
+}
+.ethereal-typewriter-sizer {
+  visibility: hidden;
+  white-space: pre-wrap;
+}
+.ethereal-typewriter-line::after {
   content: "";
   display: inline-block;
   width: 2px;
@@ -101,23 +110,11 @@
   background-color: currentColor;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .ethereal-typewriter {
-    animation: ethereal-type 2.4s steps(var(--ethereal-type-steps), end) 0.5s
-      both;
-  }
-  .ethereal-typewriter::after {
+  .ethereal-typewriter-line::after {
     animation: ethereal-caret 1.06s steps(1, end) infinite;
   }
   .ethereal-hero-banner img {
     animation: ethereal-drift 24s ease-in-out infinite alternate;
-  }
-}
-@keyframes ethereal-type {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
   }
 }
 @keyframes ethereal-caret {

@@ -86,7 +86,23 @@ function roundedRect(
   radius: number,
 ) {
   context.beginPath();
-  context.roundRect(x, y, width, height, radius);
+  // Older Safari has no roundRect; the same corners drawn with arcs
+  // keep the poster working there instead of failing outright.
+  if (typeof context.roundRect === "function") {
+    context.roundRect(x, y, width, height, radius);
+    return;
+  }
+  const r = Math.min(radius, width / 2, height / 2);
+  context.moveTo(x + r, y);
+  context.lineTo(x + width - r, y);
+  context.arcTo(x + width, y, x + width, y + r, r);
+  context.lineTo(x + width, y + height - r);
+  context.arcTo(x + width, y + height, x + width - r, y + height, r);
+  context.lineTo(x + r, y + height);
+  context.arcTo(x, y + height, x, y + height - r, r);
+  context.lineTo(x, y + r);
+  context.arcTo(x, y, x + r, y, r);
+  context.closePath();
 }
 
 /**

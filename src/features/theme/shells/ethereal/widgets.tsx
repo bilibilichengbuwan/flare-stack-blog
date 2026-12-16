@@ -1,6 +1,7 @@
 import { Link, useRouteContext } from "@tanstack/react-router";
 import { ChevronRight, Eye, FileText, Home, Type } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { NavOption } from "@/components/layout/layout-props";
 import { flattenNavOptions } from "@/components/layout/nav-options";
 import { PublicNavLink } from "@/components/layout/public-nav-link";
@@ -57,7 +58,20 @@ export function CategoryChips() {
     };
   }, []);
 
-  if (!categories || categories.length === 0) return null;
+  // While the categories are on their way the bar's place is held with
+  // quiet pills of its own height, so the Post list under it does not
+  // jump down when the answer lands. An empty answer leaves no bar.
+  if (!categories) {
+    return (
+      <div className="ethereal-chips" aria-hidden="true">
+        <Skeleton className="h-[2.125rem] w-20 rounded-full" />
+        <Skeleton className="h-[2.125rem] w-28 rounded-full" />
+        <Skeleton className="h-[2.125rem] w-24 rounded-full" />
+        <Skeleton className="h-[2.125rem] w-16 rounded-full" />
+      </div>
+    );
+  }
+  if (categories.length === 0) return null;
   const shown = categories.slice(0, CHIP_CATEGORIES);
   return (
     <nav
@@ -92,11 +106,19 @@ export function CategoryChips() {
 /**
  * The announcement: the site's description under its own title, with a way
  * to the about page where the navigation has one, else to the friend
- * links. Nothing when the site has no description.
+ * links. Nothing when the site has no description, and nothing while the
+ * profile card stands on the page: it already carries the same
+ * description, and the two side by side read as a repeat.
  */
-export function Announcement({ navOptions }: { navOptions: Array<NavOption> }) {
+export function Announcement({
+  navOptions,
+  profileShown,
+}: {
+  navOptions: Array<NavOption>;
+  profileShown: boolean;
+}) {
   const { siteConfig } = useRouteContext({ from: "__root__" });
-  if (!siteConfig.description) return null;
+  if (!siteConfig.description || profileShown) return null;
   const about = flattenNavOptions(navOptions).find(
     (option) => option.href === "/about",
   );
@@ -165,6 +187,7 @@ function loadSiteStats(): Promise<SiteStatsData> {
 /** The site's numbers: Posts, words, and views where they are counted. */
 export function SiteStats() {
   const [data, setData] = useState<SiteStatsData | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -172,13 +195,34 @@ export function SiteStats() {
       .then((loaded) => {
         if (live) setData(loaded);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (live) setFailed(true);
+      });
     return () => {
       live = false;
     };
   }, []);
 
-  if (!data) return null;
+  if (failed) return null;
+  // The card's place is held while the numbers are counted, so the
+  // column under it does not jump when they land.
+  if (!data) {
+    return (
+      <section
+        className="ethereal-widget fuwari-card-base fuwari-card-widget"
+        aria-hidden="true"
+      >
+        <h2 className="ethereal-widget-title">{m.theme_ethereal_stats()}</h2>
+        {[0, 1, 2].map((row) => (
+          <div key={row} className="ethereal-stats-row">
+            <Skeleton className="h-[1.0625rem] w-[1.0625rem] rounded" />
+            <Skeleton className="h-[1.375rem] w-16" />
+            <Skeleton className="ml-auto h-[1.375rem] w-10" />
+          </div>
+        ))}
+      </section>
+    );
+  }
   const format = new Intl.NumberFormat(getLocale(), {
     notation: "compact",
     maximumFractionDigits: 1,

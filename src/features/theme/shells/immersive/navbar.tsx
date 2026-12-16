@@ -82,7 +82,7 @@ function BrandMark() {
       src={
         image.kind === "avatar"
           ? getPublicImageSrc(image.src, PUBLIC_IMAGE_WIDTH.avatar)
-          : image.src
+          : getPublicImageSrc(image.src, PUBLIC_IMAGE_WIDTH.thumbnail)
       }
       alt=""
       width={BRAND_MARK_SIZE}

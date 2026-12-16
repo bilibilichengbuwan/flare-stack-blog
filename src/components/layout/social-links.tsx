@@ -4,6 +4,10 @@ import {
   resolveSocialHref,
   SOCIAL_PLATFORMS,
 } from "@/features/config/utils/social-platforms";
+import {
+  getPublicImageSrc,
+  PUBLIC_IMAGE_WIDTH,
+} from "@/features/media/utils/media.utils";
 
 /** The Site Config social links that have an address, as icon buttons in a row. */
 export function SocialLinks({ className }: { className?: string }) {
@@ -32,7 +36,18 @@ export function SocialLinks({ className }: { className?: string }) {
               {Icon ? (
                 <Icon size={20} strokeWidth={1.5} />
               ) : (
-                <img src={link.icon} alt={label} className="w-5 h-5" />
+                <img
+                  src={
+                    link.icon
+                      ? getPublicImageSrc(
+                          link.icon,
+                          PUBLIC_IMAGE_WIDTH.thumbnail,
+                        )
+                      : link.icon
+                  }
+                  alt={label}
+                  className="w-5 h-5"
+                />
               )}
             </a>
           );

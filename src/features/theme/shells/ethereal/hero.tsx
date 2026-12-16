@@ -1,6 +1,12 @@
 import { useRouteContext } from "@tanstack/react-router";
 import { ArrowDown } from "lucide-react";
-import type { CSSProperties, Ref } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type Ref,
+} from "react";
 import { SocialLinks } from "@/components/layout/social-links";
 import {
   focalObjectPosition,
@@ -20,6 +26,68 @@ import type { Wallpaper } from "./options";
 const INTRO_FADE_MS = 260;
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+/** The tagline's typing: a short wait, then the whole line typed out. */
+const TYPE_DELAY_MS = 500;
+const TYPE_DURATION_MS = 2400;
+
+/**
+ * The tagline typed out a character at a time, in reading order — a
+ * line that wraps types its first line before its second, where a
+ * clipped reveal would show both at once. The whole line is in the
+ * markup for a screen reader, and an invisible copy holds the typed
+ * one's height so the links under it do not shift as it grows. A
+ * reader who asked for less motion gets the line whole.
+ */
+function Typewriter({ text }: { text: string }) {
+  const reducedMotion = useReducedMotion();
+  const characters = useMemo(
+    () => [...graphemes.segment(text)].map((part) => part.segment),
+    [text],
+  );
+  const [shown, setShown] = useState(0);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      setShown(characters.length);
+      return;
+    }
+    setShown(0);
+    const step = Math.max(
+      16,
+      TYPE_DURATION_MS / Math.max(1, characters.length),
+    );
+    let timer = 0;
+    const start = window.setTimeout(() => {
+      timer = window.setInterval(() => {
+        setShown((count) => {
+          if (count >= characters.length) {
+            window.clearInterval(timer);
+            return count;
+          }
+          return count + 1;
+        });
+      }, step);
+    }, TYPE_DELAY_MS);
+    return () => {
+      window.clearTimeout(start);
+      window.clearInterval(timer);
+    };
+  }, [characters, reducedMotion]);
+
+  return (
+    <span className="ethereal-typewriter">
+      <span className="sr-only">{text}</span>
+      <span className="ethereal-typewriter-sizer" aria-hidden="true">
+        {characters.map((character, index) => (
+          <span key={index}>{character}</span>
+        ))}
+      </span>
+      <span className="ethereal-typewriter-line" aria-hidden="true">
+        {characters.slice(0, shown).join("")}
+      </span>
+    </span>
+  );
+}
 /** Where the scroll cue leaves the top of the body: under the navbar. */
 const CUE_REST_PX = 84;
 
@@ -50,10 +118,6 @@ export function Hero({
   const bannerFocus = useBannerFocus();
   const bannerCentred = isFocalPointCentred(bannerFocus);
   const typedLine = siteConfig.tagline || siteConfig.description;
-  const typeSteps = Math.min(
-    60,
-    Math.max(8, [...graphemes.segment(typedLine)].length),
-  );
 
   if (wallpaper === "off" && !home) {
     return (
@@ -97,14 +161,7 @@ export function Hero({
                 className="ethereal-intro-tagline ethereal-rise"
                 style={step(1)}
               >
-                <span
-                  className="ethereal-typewriter"
-                  style={
-                    { "--ethereal-type-steps": typeSteps } as CSSProperties
-                  }
-                >
-                  {typedLine}
-                </span>
+                <Typewriter text={typedLine} />
               </p>
             ) : null}
             <div

@@ -159,11 +159,13 @@
   width: 100%;
 }
 
-/* The sakura: petals over the page, under the navbar and its panels. */
+/* The sakura: petals over the page, under the navbar, its panels and
+   the floating actions (z-40), so a petal never drifts across the
+   back-to-top button. */
 .ethereal-sakura {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: 35;
   pointer-events: none;
 }
 

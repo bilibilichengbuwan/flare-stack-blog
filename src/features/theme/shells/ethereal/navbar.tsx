@@ -42,7 +42,7 @@ function BrandMark() {
       src={
         image.kind === "avatar"
           ? getPublicImageSrc(image.src, PUBLIC_IMAGE_WIDTH.avatar)
-          : image.src
+          : getPublicImageSrc(image.src, PUBLIC_IMAGE_WIDTH.thumbnail)
       }
       alt=""
       width={BRAND_MARK_SIZE}
@@ -56,7 +56,7 @@ function BrandMark() {
 /**
  * One glass bar floating over the banner and the page: the brand, the
  * navigation as pills, then search, the style panel, the Colour Scheme
- * and language switches and the account. Below 64rem the navigation and
+ * and language switches and the account. Below 80rem the navigation and
  * the switches move into the compact menu the burger opens.
  */
 export function Navbar({
@@ -178,7 +178,12 @@ export function Navbar({
             label={m.theme_ethereal_style_panel()}
             aria-expanded={styleOpen}
             aria-controls={STYLE_PANEL_ID}
-            onClick={() => setStyleOpen((openNow) => !openNow)}
+            onClick={() => {
+              // One panel at a time: opening the style panel puts the
+              // menu away, so the two never overlap under the bar.
+              if (!styleOpen) close();
+              setStyleOpen((openNow) => !openNow);
+            }}
           >
             <Palette size={18} strokeWidth={1.75} />
           </IconButton>
@@ -191,7 +196,10 @@ export function Navbar({
               label={user ? m.profile_title() : m.nav_login_register()}
               aria-expanded={open && !mobile}
               aria-controls={PANEL_ID}
-              onClick={(event) => toggle(event.currentTarget, false)}
+              onClick={(event) => {
+                setStyleOpen(false);
+                toggle(event.currentTarget, false);
+              }}
             >
               {isLoading ? (
                 <Skeleton className="ethereal-account-skeleton" />
@@ -208,7 +216,10 @@ export function Navbar({
             label={open && mobile ? m.common_close() : m.common_open_menu()}
             aria-expanded={open && mobile}
             aria-controls={PANEL_ID}
-            onClick={(event) => toggle(event.currentTarget, true)}
+            onClick={(event) => {
+              setStyleOpen(false);
+              toggle(event.currentTarget, true);
+            }}
           >
             <span className="ethereal-burger" data-open={open && mobile}>
               <Menu size={20} strokeWidth={1.75} />

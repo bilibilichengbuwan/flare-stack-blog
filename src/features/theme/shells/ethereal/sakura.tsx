@@ -60,10 +60,17 @@ export function Sakura() {
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      // The petals already falling keep falling: a resize (the mobile
+      // address bar folding away resizes the window constantly) only
+      // clamps them into the new bounds and tops the count up or down,
+      // instead of scattering a fresh set across the screen.
       const count = Math.min(MAX_PETALS, Math.round(width / 60));
-      petals = Array.from({ length: count }, () =>
-        newPetal(width, height, true),
-      );
+      for (const petal of petals) {
+        petal.x = Math.min(Math.max(petal.x, 0), width);
+        petal.y = Math.min(Math.max(petal.y, -20), height + 20);
+      }
+      while (petals.length < count) petals.push(newPetal(width, height, true));
+      petals.length = count;
     };
     resize();
     window.addEventListener("resize", resize);

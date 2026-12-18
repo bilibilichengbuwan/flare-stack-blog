@@ -246,12 +246,12 @@ button.namecard-link {
     opacity 200ms,
     transform 320ms var(--namecard-ease);
 }
-.namecard-burger svg:last-child,
+.namecard-burger svg:last-of-type,
 .namecard-burger[data-open="true"] svg:first-child {
   opacity: 0;
   transform: rotate(-90deg) scale(0.6);
 }
-.namecard-burger[data-open="true"] svg:last-child {
+.namecard-burger[data-open="true"] svg:last-of-type {
   opacity: 1;
   transform: none;
 }

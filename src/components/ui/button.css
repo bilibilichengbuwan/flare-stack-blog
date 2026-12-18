@@ -406,4 +406,50 @@
   .fuwari-icon-button-lg.qg-host.qg-button {
     --qg-radius: 12px;
   }
+
+  /* Before the lens attaches (first paint, JS still loading), persistent
+     variants already read as glass so the handoff does not flash. */
+  :is(
+      .fuwari-button-regular,
+      .fuwari-button-plain,
+      .fuwari-button-quiet,
+      .fuwari-button-overlay,
+      .fuwari-button-glass,
+      .fuwari-button-outline,
+      .fuwari-icon-button
+    ):not(.qg-host) {
+    backdrop-filter: blur(8px) saturate(145%);
+    -webkit-backdrop-filter: blur(8px) saturate(145%);
+    background-image: linear-gradient(
+      145deg,
+      rgb(255 255 255 / 0.28),
+      rgb(255 255 255 / 0.08) 55%,
+      rgb(255 255 255 / 0.16)
+    );
+  }
+  .dark
+    :is(
+      .fuwari-button-regular,
+      .fuwari-button-plain,
+      .fuwari-button-quiet,
+      .fuwari-button-overlay,
+      .fuwari-button-glass,
+      .fuwari-button-outline,
+      .fuwari-icon-button
+    ):not(.qg-host) {
+    background-image: linear-gradient(
+      145deg,
+      rgb(255 255 255 / 0.12),
+      rgb(255 255 255 / 0.03) 55%,
+      rgb(255 255 255 / 0.07)
+    );
+  }
+
+  /* The lens shadow stays inside the gap between neighbouring tools. */
+  .qg-host .qg-lens {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.65),
+      inset 0 -1px 0 rgb(255 255 255 / 0.28),
+      0 2px 8px rgb(8 14 34 / 0.1);
+  }
 }

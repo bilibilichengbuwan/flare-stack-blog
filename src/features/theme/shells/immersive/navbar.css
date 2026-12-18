@@ -443,7 +443,7 @@
   height: 18px;
 }
 /* Round tools carry no dropdown chevron. */
-.immersive-language > svg:last-child {
+.immersive-language > svg:last-of-type {
   display: none;
 }
 .immersive-account img {
@@ -472,12 +472,12 @@
 .immersive-burger svg {
   grid-area: 1 / 1;
 }
-.immersive-burger svg:last-child,
+.immersive-burger svg:last-of-type,
 .immersive-burger[data-open="true"] svg:first-child {
   opacity: 0;
   transform: rotate(-90deg) scale(0.6);
 }
-.immersive-burger[data-open="true"] svg:last-child {
+.immersive-burger[data-open="true"] svg:last-of-type {
   opacity: 1;
   transform: none;
 }

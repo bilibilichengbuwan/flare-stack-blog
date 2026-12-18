@@ -153,6 +153,7 @@
   }
 }
 .ethereal-tool {
+  flex-shrink: 0;
   color: var(--fuwari-fg-75);
 }
 .ethereal-tool:hover {
@@ -191,7 +192,7 @@
     opacity 150ms,
     transform 150ms var(--ethereal-ease-out);
 }
-.ethereal-burger svg:last-child {
+.ethereal-burger svg:last-of-type {
   position: absolute;
   inset: 0;
   opacity: 0;
@@ -201,7 +202,7 @@
   opacity: 0;
   transform: rotate(45deg) scale(0.8);
 }
-.ethereal-burger[data-open="true"] svg:last-child {
+.ethereal-burger[data-open="true"] svg:last-of-type {
   opacity: 1;
   transform: none;
 }

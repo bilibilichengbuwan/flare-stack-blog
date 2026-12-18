@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./lib/liquid-glass/glass.css";
 @import "./styles/motion.css";
 @import "./styles/theme-variables.css";
 @import "./styles/admin-variables.css";

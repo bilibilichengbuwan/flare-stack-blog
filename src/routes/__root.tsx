@@ -10,6 +10,7 @@ import {
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { lazy, Suspense, type ComponentType } from "react";
 import { ColourSchemeProvider } from "@/components/common/colour-scheme-provider";
+import { LiquidGlass } from "@/components/common/liquid-glass";
 import { getFuwariThemeStyle } from "@/components/layout/document-style";
 import { siteConfigQuery } from "@/features/config/queries";
 import {
@@ -158,6 +159,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         <ColourSchemeProvider>{children}</ColourSchemeProvider>
+        <LiquidGlass />
         <ClientOnly>
           <Suspense fallback={null}>
             <AppDevtools />

@@ -116,6 +116,7 @@ const EditorToolbar: React.FC<EditorToolbarProps> = ({
 
   return (
     <div
+      data-no-glass
       className={clsx(
         "sticky top-0 z-30 mb-6 flex flex-wrap items-center gap-1 border-b border-(--fuwari-input-border) bg-(--fuwari-card-bg) py-2",
         className,

@@ -369,4 +369,41 @@
     outline: 2px solid var(--theme-accent);
     outline-offset: 2px;
   }
+
+  /* Liquid glass (Qyin): the lens follows each button's own radius. */
+  .fuwari-button {
+    --qg-radius: var(--theme-button-radius);
+  }
+  .fuwari-button-sm,
+  .fuwari-button-xs {
+    --qg-radius: calc(var(--theme-button-radius) - 2px);
+  }
+  .fuwari-icon-button {
+    --qg-radius: 8px;
+  }
+  .fuwari-icon-button-md {
+    --qg-radius: 10px;
+  }
+  .fuwari-icon-button-lg {
+    --qg-radius: 12px;
+  }
+  .qg-host.qg-button {
+    --qg-radius: 12px;
+  }
+  .fuwari-button.qg-host.qg-button {
+    --qg-radius: var(--theme-button-radius);
+  }
+  .fuwari-button-sm.qg-host.qg-button,
+  .fuwari-button-xs.qg-host.qg-button {
+    --qg-radius: calc(var(--theme-button-radius) - 2px);
+  }
+  .fuwari-icon-button.qg-host.qg-button {
+    --qg-radius: 8px;
+  }
+  .fuwari-icon-button-md.qg-host.qg-button {
+    --qg-radius: 10px;
+  }
+  .fuwari-icon-button-lg.qg-host.qg-button {
+    --qg-radius: 12px;
+  }
 }

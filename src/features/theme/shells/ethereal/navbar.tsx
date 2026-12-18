@@ -222,8 +222,8 @@ export function Navbar({
             }}
           >
             <span className="ethereal-burger" data-open={open && mobile}>
-              <Menu size={20} strokeWidth={1.75} />
-              <X size={20} strokeWidth={1.75} />
+              <Menu size={18} strokeWidth={1.75} />
+              <X size={18} strokeWidth={1.75} />
             </span>
           </IconButton>
         </div>

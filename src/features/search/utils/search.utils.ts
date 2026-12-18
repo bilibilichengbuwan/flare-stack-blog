@@ -52,11 +52,23 @@ export function buildSnippet({
 
   const { idx, len, token } = match;
 
-  const start = idx === -1 ? 0 : Math.max(0, idx - SNIPPET_CONTEXT);
-  const end =
+  let start = idx === -1 ? 0 : Math.max(0, idx - SNIPPET_CONTEXT);
+  let end =
     idx === -1
       ? Math.min(source.length, SNIPPET_SLICE)
       : Math.min(source.length, idx + len + SNIPPET_CONTEXT);
+
+  // The window edges land on word boundaries, so an excerpt never opens
+  // or closes mid-word ("wn Blog" for "Own Blog").
+  const isWord = (ch: string) => /\w/.test(ch);
+  while (
+    start > 0 &&
+    isWord(source[start - 1] ?? "") &&
+    isWord(source[start] ?? "")
+  )
+    start--;
+  while (end < source.length && end > idx + len && isWord(source[end] ?? ""))
+    end--;
 
   return markTerms(source.slice(start, end), [token, ...activeTerms]);
 }

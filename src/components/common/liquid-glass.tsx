@@ -63,6 +63,12 @@ export function LiquidGlass() {
         }
       }
       try {
+        // The lens takes the button's own corner radius, so a round
+        // button gets a round lens and a square one keeps its corners.
+        const radius = getComputedStyle(el).borderTopLeftRadius;
+        if (radius) {
+          (el as HTMLElement).style.setProperty("--qg-radius", radius);
+        }
         glass.button(el, {
           appearance: el.matches(SOLID_SELECTOR) ? "interaction" : "persistent",
         });

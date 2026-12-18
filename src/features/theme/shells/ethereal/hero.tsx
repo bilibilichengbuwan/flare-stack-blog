@@ -165,7 +165,7 @@ export function Hero({
               className="ethereal-intro-socials ethereal-rise"
               style={step(2)}
             >
-              <SocialLinks />
+              <SocialLinks className="flex items-center gap-2" />
             </div>
             <IconButton
               size="lg"

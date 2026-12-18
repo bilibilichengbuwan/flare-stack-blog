@@ -46,6 +46,16 @@ describe("buildSnippet", () => {
   });
 });
 
+describe("the excerpt window", () => {
+  it("opens and closes on word boundaries, never mid-word", () => {
+    const text = `${"word ".repeat(30)}needle ${"tail ".repeat(30)}`;
+    const html = snippet(text, ["needle"]) ?? "";
+    expect(html).toContain("<mark>needle</mark>");
+    expect(html.startsWith("word")).toBe(true);
+    expect(html.endsWith("tail")).toBe(true);
+  });
+});
+
 describe("the public search page's excerpt", () => {
   it.each([
     ["Tom & Jerry", ["tom"], "<mark>Tom</mark> &amp; Jerry"],

@@ -439,8 +439,8 @@ async function nvidiaImage(
       prompt,
       width,
       height,
-      cfg_scale: 1,
-      seed: Math.floor(Math.random() * 1e9),
+      cfg_scale: 3.5,
+      steps: 4,
     }),
   });
   if (!response.ok) throw new Error(`nvidia http ${response.status}`);

@@ -182,6 +182,55 @@ export function aiTierLabel(tier: string, lang: "zh" | "en"): string {
   return AI_MODELS.find((m) => m.tier === tier)?.tierLabel[lang] ?? tier;
 }
 
-/** Daily free token quota per account; images charge a fixed amount. */
+/**
+ * Free-tier token quota: three rolling windows counted together
+ * (5h / day / week); any window exhausted means 429. Images charge a
+ * fixed amount into the same quota.
+ */
+export type AiPlan = "free" | "plus" | "pro";
+
+export interface AiQuotaWindow {
+  name: string;
+  label: { zh: string; en: string };
+  limit: number;
+  windowMs: number;
+}
+
+/**
+ * Plan quota table. Only free is open; plus/pro are reserved for later
+ * (no purchase, no prices yet) — fill their windows when they launch.
+ */
+export const AI_PLANS: Record<
+  AiPlan,
+  { label: { zh: string; en: string }; windows: AiQuotaWindow[] | null }
+> = {
+  free: {
+    label: { zh: "免费版", en: "Free" },
+    windows: [
+      {
+        name: "5h",
+        label: { zh: "5 小时", en: "5 hours" },
+        limit: 30_000,
+        windowMs: 5 * 3600_000,
+      },
+      {
+        name: "day",
+        label: { zh: "一天", en: "1 day" },
+        limit: 100_000,
+        windowMs: 24 * 3600_000,
+      },
+      {
+        name: "week",
+        label: { zh: "一周", en: "1 week" },
+        limit: 300_000,
+        windowMs: 7 * 24 * 3600_000,
+      },
+    ],
+  },
+  plus: { label: { zh: "Plus", en: "Plus" }, windows: null },
+  pro: { label: { zh: "Pro", en: "Pro" }, windows: null },
+};
+
+export const AI_QUOTA_WINDOWS = AI_PLANS.free.windows!;
 export const AI_DAILY_TOKEN_QUOTA = 100_000;
 export const AI_IMAGE_TOKEN_COST = 5_000;

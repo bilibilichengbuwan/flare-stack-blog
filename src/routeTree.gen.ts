@@ -65,10 +65,15 @@ import { Route as AdminSettingsMaintenanceRouteImport } from './routes/admin/set
 import { Route as AdminSettingsNotificationsRouteImport } from './routes/admin/settings/notifications'
 import { Route as AdminSettingsSiteRouteImport } from './routes/admin/settings/site'
 import { Route as ApiAiChatRouteImport } from './routes/api.ai.chat'
+import { Route as ApiAiChatsRouteImport } from './routes/api.ai.chats'
+import { Route as ApiAiFilesRouteImport } from './routes/api.ai.files'
 import { Route as ApiAiImageRouteImport } from './routes/api.ai.image'
 import { Route as ApiAiQuotaRouteImport } from './routes/api.ai.quota'
+import { Route as ApiAiRelayRouteImport } from './routes/api.ai.relay'
 import { Route as ApiAuthSplatRouteImport } from './routes/api.auth.$'
 import { Route as AdminPostsEditIdRouteRouteImport } from './routes/admin/posts/edit.$id/route'
+import { Route as ApiAiChatsIdRouteImport } from './routes/api.ai.chats.$id'
+import { Route as ApiAiFilesIdRouteImport } from './routes/api.ai.files.$id'
 import { Route as AdminPostsEditIdIndexRouteImport } from './routes/admin/posts/edit.$id/index'
 import { Route as AdminPostsEditIdHistoryRouteImport } from './routes/admin/posts/edit.$id/history'
 import { Route as AdminPostsEditIdHistoryRevisionIdRouteImport } from './routes/admin/posts/edit.$id/history_.$revisionId'
@@ -354,6 +359,16 @@ const ApiAiChatRoute = ApiAiChatRouteImport.update({
   path: '/api/ai/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAiChatsRoute = ApiAiChatsRouteImport.update({
+  id: '/api/ai/chats',
+  path: '/api/ai/chats',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAiFilesRoute = ApiAiFilesRouteImport.update({
+  id: '/api/ai/files',
+  path: '/api/ai/files',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAiImageRoute = ApiAiImageRouteImport.update({
   id: '/api/ai/image',
   path: '/api/ai/image',
@@ -362,6 +377,11 @@ const ApiAiImageRoute = ApiAiImageRouteImport.update({
 const ApiAiQuotaRoute = ApiAiQuotaRouteImport.update({
   id: '/api/ai/quota',
   path: '/api/ai/quota',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAiRelayRoute = ApiAiRelayRouteImport.update({
+  id: '/api/ai/relay',
+  path: '/api/ai/relay',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
@@ -373,6 +393,16 @@ const AdminPostsEditIdRouteRoute = AdminPostsEditIdRouteRouteImport.update({
   id: '/edit/$id',
   path: '/edit/$id',
   getParentRoute: () => AdminPostsRouteRoute,
+} as any)
+const ApiAiChatsIdRoute = ApiAiChatsIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => ApiAiChatsRoute,
+} as any)
+const ApiAiFilesIdRoute = ApiAiFilesIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => ApiAiFilesRoute,
 } as any)
 const AdminPostsEditIdIndexRoute = AdminPostsEditIdIndexRouteImport.update({
   id: '/',
@@ -439,8 +469,11 @@ export interface FileRoutesByFullPath {
   '/admin/settings/notifications': typeof AdminSettingsNotificationsRoute
   '/admin/settings/site': typeof AdminSettingsSiteRoute
   '/api/ai/chat': typeof ApiAiChatRoute
+  '/api/ai/chats': typeof ApiAiChatsRouteWithChildren
+  '/api/ai/files': typeof ApiAiFilesRouteWithChildren
   '/api/ai/image': typeof ApiAiImageRoute
   '/api/ai/quota': typeof ApiAiQuotaRoute
+  '/api/ai/relay': typeof ApiAiRelayRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/moments/': typeof PublicMomentsIndexRoute
   '/admin/access/': typeof AdminAccessIndexRoute
@@ -449,6 +482,8 @@ export interface FileRoutesByFullPath {
   '/admin/posts/': typeof AdminPostsIndexRoute
   '/admin/settings/': typeof AdminSettingsIndexRoute
   '/admin/posts/edit/$id': typeof AdminPostsEditIdRouteRouteWithChildren
+  '/api/ai/chats/$id': typeof ApiAiChatsIdRoute
+  '/api/ai/files/$id': typeof ApiAiFilesIdRoute
   '/admin/posts/edit/$id/history': typeof AdminPostsEditIdHistoryRoute
   '/admin/posts/edit/$id/': typeof AdminPostsEditIdIndexRoute
   '/admin/posts/edit/$id/history/$revisionId': typeof AdminPostsEditIdHistoryRevisionIdRoute
@@ -497,8 +532,11 @@ export interface FileRoutesByTo {
   '/admin/settings/notifications': typeof AdminSettingsNotificationsRoute
   '/admin/settings/site': typeof AdminSettingsSiteRoute
   '/api/ai/chat': typeof ApiAiChatRoute
+  '/api/ai/chats': typeof ApiAiChatsRouteWithChildren
+  '/api/ai/files': typeof ApiAiFilesRouteWithChildren
   '/api/ai/image': typeof ApiAiImageRoute
   '/api/ai/quota': typeof ApiAiQuotaRoute
+  '/api/ai/relay': typeof ApiAiRelayRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/moments': typeof PublicMomentsIndexRoute
   '/admin/access': typeof AdminAccessIndexRoute
@@ -506,6 +544,8 @@ export interface FileRoutesByTo {
   '/admin/media': typeof AdminMediaIndexRoute
   '/admin/posts': typeof AdminPostsIndexRoute
   '/admin/settings': typeof AdminSettingsIndexRoute
+  '/api/ai/chats/$id': typeof ApiAiChatsIdRoute
+  '/api/ai/files/$id': typeof ApiAiFilesIdRoute
   '/admin/posts/edit/$id/history': typeof AdminPostsEditIdHistoryRoute
   '/admin/posts/edit/$id': typeof AdminPostsEditIdIndexRoute
   '/admin/posts/edit/$id/history/$revisionId': typeof AdminPostsEditIdHistoryRevisionIdRoute
@@ -562,8 +602,11 @@ export interface FileRoutesById {
   '/admin/settings/notifications': typeof AdminSettingsNotificationsRoute
   '/admin/settings/site': typeof AdminSettingsSiteRoute
   '/api/ai/chat': typeof ApiAiChatRoute
+  '/api/ai/chats': typeof ApiAiChatsRouteWithChildren
+  '/api/ai/files': typeof ApiAiFilesRouteWithChildren
   '/api/ai/image': typeof ApiAiImageRoute
   '/api/ai/quota': typeof ApiAiQuotaRoute
+  '/api/ai/relay': typeof ApiAiRelayRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/_public/moments/': typeof PublicMomentsIndexRoute
   '/admin/access/': typeof AdminAccessIndexRoute
@@ -572,6 +615,8 @@ export interface FileRoutesById {
   '/admin/posts/': typeof AdminPostsIndexRoute
   '/admin/settings/': typeof AdminSettingsIndexRoute
   '/admin/posts/edit/$id': typeof AdminPostsEditIdRouteRouteWithChildren
+  '/api/ai/chats/$id': typeof ApiAiChatsIdRoute
+  '/api/ai/files/$id': typeof ApiAiFilesIdRoute
   '/admin/posts/edit/$id/history': typeof AdminPostsEditIdHistoryRoute
   '/admin/posts/edit/$id/': typeof AdminPostsEditIdIndexRoute
   '/admin/posts/edit/$id/history_/$revisionId': typeof AdminPostsEditIdHistoryRevisionIdRoute
@@ -626,8 +671,11 @@ export interface FileRouteTypes {
     | '/admin/settings/notifications'
     | '/admin/settings/site'
     | '/api/ai/chat'
+    | '/api/ai/chats'
+    | '/api/ai/files'
     | '/api/ai/image'
     | '/api/ai/quota'
+    | '/api/ai/relay'
     | '/api/auth/$'
     | '/moments/'
     | '/admin/access/'
@@ -636,6 +684,8 @@ export interface FileRouteTypes {
     | '/admin/posts/'
     | '/admin/settings/'
     | '/admin/posts/edit/$id'
+    | '/api/ai/chats/$id'
+    | '/api/ai/files/$id'
     | '/admin/posts/edit/$id/history'
     | '/admin/posts/edit/$id/'
     | '/admin/posts/edit/$id/history/$revisionId'
@@ -684,8 +734,11 @@ export interface FileRouteTypes {
     | '/admin/settings/notifications'
     | '/admin/settings/site'
     | '/api/ai/chat'
+    | '/api/ai/chats'
+    | '/api/ai/files'
     | '/api/ai/image'
     | '/api/ai/quota'
+    | '/api/ai/relay'
     | '/api/auth/$'
     | '/moments'
     | '/admin/access'
@@ -693,6 +746,8 @@ export interface FileRouteTypes {
     | '/admin/media'
     | '/admin/posts'
     | '/admin/settings'
+    | '/api/ai/chats/$id'
+    | '/api/ai/files/$id'
     | '/admin/posts/edit/$id/history'
     | '/admin/posts/edit/$id'
     | '/admin/posts/edit/$id/history/$revisionId'
@@ -748,8 +803,11 @@ export interface FileRouteTypes {
     | '/admin/settings/notifications'
     | '/admin/settings/site'
     | '/api/ai/chat'
+    | '/api/ai/chats'
+    | '/api/ai/files'
     | '/api/ai/image'
     | '/api/ai/quota'
+    | '/api/ai/relay'
     | '/api/auth/$'
     | '/_public/moments/'
     | '/admin/access/'
@@ -758,6 +816,8 @@ export interface FileRouteTypes {
     | '/admin/posts/'
     | '/admin/settings/'
     | '/admin/posts/edit/$id'
+    | '/api/ai/chats/$id'
+    | '/api/ai/files/$id'
     | '/admin/posts/edit/$id/history'
     | '/admin/posts/edit/$id/'
     | '/admin/posts/edit/$id/history_/$revisionId'
@@ -781,8 +841,11 @@ export interface RootRouteChildren {
   MomentsFeedDotjsonRoute: typeof MomentsFeedDotjsonRoute
   MomentsRssDotxmlRoute: typeof MomentsRssDotxmlRoute
   ApiAiChatRoute: typeof ApiAiChatRoute
+  ApiAiChatsRoute: typeof ApiAiChatsRouteWithChildren
+  ApiAiFilesRoute: typeof ApiAiFilesRouteWithChildren
   ApiAiImageRoute: typeof ApiAiImageRoute
   ApiAiQuotaRoute: typeof ApiAiQuotaRoute
+  ApiAiRelayRoute: typeof ApiAiRelayRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1179,6 +1242,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAiChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ai/chats': {
+      id: '/api/ai/chats'
+      path: '/api/ai/chats'
+      fullPath: '/api/ai/chats'
+      preLoaderRoute: typeof ApiAiChatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai/files': {
+      id: '/api/ai/files'
+      path: '/api/ai/files'
+      fullPath: '/api/ai/files'
+      preLoaderRoute: typeof ApiAiFilesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/ai/image': {
       id: '/api/ai/image'
       path: '/api/ai/image'
@@ -1191,6 +1268,13 @@ declare module '@tanstack/react-router' {
       path: '/api/ai/quota'
       fullPath: '/api/ai/quota'
       preLoaderRoute: typeof ApiAiQuotaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai/relay': {
+      id: '/api/ai/relay'
+      path: '/api/ai/relay'
+      fullPath: '/api/ai/relay'
+      preLoaderRoute: typeof ApiAiRelayRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/$': {
@@ -1206,6 +1290,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/posts/edit/$id'
       preLoaderRoute: typeof AdminPostsEditIdRouteRouteImport
       parentRoute: typeof AdminPostsRouteRoute
+    }
+    '/api/ai/chats/$id': {
+      id: '/api/ai/chats/$id'
+      path: '/$id'
+      fullPath: '/api/ai/chats/$id'
+      preLoaderRoute: typeof ApiAiChatsIdRouteImport
+      parentRoute: typeof ApiAiChatsRoute
+    }
+    '/api/ai/files/$id': {
+      id: '/api/ai/files/$id'
+      path: '/$id'
+      fullPath: '/api/ai/files/$id'
+      preLoaderRoute: typeof ApiAiFilesIdRouteImport
+      parentRoute: typeof ApiAiFilesRoute
     }
     '/admin/posts/edit/$id/': {
       id: '/admin/posts/edit/$id/'
@@ -1408,6 +1506,30 @@ const ApiAuthRouteChildren: ApiAuthRouteChildren = {
 const ApiAuthRouteWithChildren =
   ApiAuthRoute._addFileChildren(ApiAuthRouteChildren)
 
+interface ApiAiChatsRouteChildren {
+  ApiAiChatsIdRoute: typeof ApiAiChatsIdRoute
+}
+
+const ApiAiChatsRouteChildren: ApiAiChatsRouteChildren = {
+  ApiAiChatsIdRoute: ApiAiChatsIdRoute,
+}
+
+const ApiAiChatsRouteWithChildren = ApiAiChatsRoute._addFileChildren(
+  ApiAiChatsRouteChildren,
+)
+
+interface ApiAiFilesRouteChildren {
+  ApiAiFilesIdRoute: typeof ApiAiFilesIdRoute
+}
+
+const ApiAiFilesRouteChildren: ApiAiFilesRouteChildren = {
+  ApiAiFilesIdRoute: ApiAiFilesIdRoute,
+}
+
+const ApiAiFilesRouteWithChildren = ApiAiFilesRoute._addFileChildren(
+  ApiAiFilesRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   PublicRouteRoute: PublicRouteRouteWithChildren,
   AdminRouteRoute: AdminRouteRouteWithChildren,
@@ -1426,8 +1548,11 @@ const rootRouteChildren: RootRouteChildren = {
   MomentsFeedDotjsonRoute: MomentsFeedDotjsonRoute,
   MomentsRssDotxmlRoute: MomentsRssDotxmlRoute,
   ApiAiChatRoute: ApiAiChatRoute,
+  ApiAiChatsRoute: ApiAiChatsRouteWithChildren,
+  ApiAiFilesRoute: ApiAiFilesRouteWithChildren,
   ApiAiImageRoute: ApiAiImageRoute,
   ApiAiQuotaRoute: ApiAiQuotaRoute,
+  ApiAiRelayRoute: ApiAiRelayRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

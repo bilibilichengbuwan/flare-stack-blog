@@ -70,6 +70,7 @@ export default defineConfig((ctx) => {
         default: exports.worker({ cache: { enabled: false } }),
         App: exports.worker({ cache: { enabled: true } }),
         RateLimiter: exports.durableObject({ storage: "sqlite" }),
+        AiStoreRelay: exports.durableObject({ storage: "sqlite" }),
         PostPublisher: exports.durableObject({ storage: "sqlite" }),
       },
     },

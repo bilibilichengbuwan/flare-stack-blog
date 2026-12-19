@@ -25,6 +25,7 @@ const serverEnvSchema = z.object({
   NVIDIA_API_KEY: z.string().optional(),
   // Google AI Studio (Gemini) free-tier key for /ai; unset = pending.
   GOOGLE_AI_API_KEY: z.string().optional(),
+  AI_STORE_TOKEN: z.string().optional(),
   // Checked where it is used: a value that is not https is ignored there.
   UPDATE_SOURCE_URL: z.string().optional(),
 });

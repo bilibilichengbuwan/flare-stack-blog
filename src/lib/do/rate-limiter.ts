@@ -87,64 +87,72 @@ export class RateLimiter extends DurableObject {
   }
 
   /**
-   * Fixed daily quota counter (e.g. AI tokens per account per day), kept
-   * beside the token bucket. `day` is the caller's calendar day string;
-   * a new day resets the count.
+   * Rolling-window quota (e.g. AI tokens: 30k/5h, 100k/day, 300k/week).
+   * Charge events are kept for the longest window and pruned after.
    */
-  private quotaState: { day: string; used: number } | null = null;
+  private quotaEvents: Array<{ at: number; cost: number }> | null = null;
 
-  private async loadQuota(day: string) {
-    if (!this.quotaState) {
-      this.quotaState = (await this.ctx.storage.get<{
-        day: string;
-        used: number;
-      }>("quota")) ?? { day, used: 0 };
+  private async loadQuotaEvents() {
+    if (!this.quotaEvents) {
+      this.quotaEvents =
+        (await this.ctx.storage.get<Array<{ at: number; cost: number }>>(
+          "quota-events",
+        )) ?? [];
     }
-    if (this.quotaState.day !== day) {
-      this.quotaState = { day, used: 0 };
-    }
-    return this.quotaState;
+    return this.quotaEvents;
   }
 
-  async peekQuota({
-    capacity,
-    day,
+  private windowState(
+    events: Array<{ at: number; cost: number }>,
+    windows: Array<{ name: string; limit: number; windowMs: number }>,
+    now: number,
+  ) {
+    return windows.map((w) => {
+      const inWindow = events.filter((e) => e.at > now - w.windowMs);
+      const used = inWindow.reduce((sum, e) => sum + e.cost, 0);
+      const oldest = inWindow.length
+        ? Math.min(...inWindow.map((e) => e.at))
+        : null;
+      return {
+        name: w.name,
+        limit: w.limit,
+        used,
+        remaining: Math.max(0, w.limit - used),
+        // When enough usage ages out to free space again (approx: oldest
+        // event leaving the window).
+        resetAt: used >= w.limit && oldest ? oldest + w.windowMs : null,
+      };
+    });
+  }
+
+  async peekQuotaWindows({
+    windows,
   }: {
-    capacity: number;
-    day: string;
-  }): Promise<{ used: number; remaining: number }> {
-    const quota = await this.loadQuota(day);
-    return {
-      used: quota.used,
-      remaining: Math.max(0, capacity - quota.used),
-    };
+    windows: Array<{ name: string; limit: number; windowMs: number }>;
+  }) {
+    const events = await this.loadQuotaEvents();
+    return this.windowState(events, windows, Date.now());
   }
 
-  async chargeQuota({
-    capacity,
-    day,
+  async chargeQuotaWindows({
+    windows,
     cost,
   }: {
-    capacity: number;
-    day: string;
+    windows: Array<{ name: string; limit: number; windowMs: number }>;
     cost: number;
-  }): Promise<{ allowed: boolean; used: number; remaining: number }> {
-    const quota = await this.loadQuota(day);
-    if (quota.used >= capacity) {
-      return { allowed: false, used: quota.used, remaining: 0 };
-    }
-    quota.used += Math.max(0, Math.ceil(cost));
+  }) {
+    const now = Date.now();
+    const events = await this.loadQuotaEvents();
+    const maxWindow = Math.max(...windows.map((w) => w.windowMs));
+    this.quotaEvents = events.filter((e) => e.at > now - maxWindow);
+    this.quotaEvents.push({ at: now, cost: Math.max(0, Math.ceil(cost)) });
     this.ctx.waitUntil(
       Promise.all([
-        this.ctx.storage.put("quota", quota),
-        this.ctx.storage.setAlarm(Date.now() + this.CLEANUP_INTERVAL),
+        this.ctx.storage.put("quota-events", this.quotaEvents),
+        this.ctx.storage.setAlarm(now + this.CLEANUP_INTERVAL),
       ]),
     );
-    return {
-      allowed: true,
-      used: quota.used,
-      remaining: Math.max(0, capacity - quota.used),
-    };
+    return this.windowState(this.quotaEvents, windows, now);
   }
 
   // 清理不活跃的数据

@@ -19,7 +19,7 @@ export function aiCopy(locale: string) {
       download: "Download",
       imageEmpty: "No image yet. Describe one and generate it.",
       limits:
-        "Free quota: 100,000 tokens per account per day (chat by actual usage, each image 5,000). History stays in your browser only.",
+        "Free quota (rolling windows, counted together): 30,000 tokens / 5 hours, 100,000 / day, 300,000 / week. Chat by actual usage, each image 5,000. Plus / Pro coming later.",
       failed: "That failed. Try again in a bit.",
       plazaTab: "Models",
       modelLabel: "Model",
@@ -28,7 +28,7 @@ export function aiCopy(locale: string) {
       available: "Available",
       history: "History",
       historyNote:
-        "History is stored only in this browser; clearing site data removes it.",
+        "Signed-in chats sync to our Europe server (Amsterdam) and can be deleted here anytime; this browser keeps a local cache. Generated file packages expire 5 hours after creation.",
       historyEmpty: "No history yet.",
       newChat: "New chat",
       restore: "Open",
@@ -46,7 +46,9 @@ export function aiCopy(locale: string) {
       plazaUse: "Use this model",
       imagePending: "Image generation is unavailable right now.",
       croppedNote: "FLUX returns a square; cropped to the chosen ratio.",
-      quotaToday: "Free quota today",
+      quotaToday: "Free quota left",
+      downloadFiles: "Download files",
+      filesNote: "Package expires in 5 hours",
       quotaLeft: "left",
       loginRequired:
         "Sign in to use chat and image generation. The model plaza stays public.",
@@ -73,7 +75,7 @@ export function aiCopy(locale: string) {
     download: "下载图片",
     imageEmpty: "还没生成。描述一下，点生成。",
     limits:
-      "免费额度：每账号每天 100,000 token（对话按实际用量扣，生图每张扣 5,000）。历史只存本地浏览器。",
+      "免费额度（滚动窗口，同时计）：5 小时 30,000、一天 100,000、一周 300,000 token。对话按实际用量扣，生图每张扣 5,000。Plus / Pro 后续开放。",
     failed: "没成功，过会儿再试。",
     plazaTab: "模型广场",
     modelLabel: "模型",
@@ -82,7 +84,7 @@ export function aiCopy(locale: string) {
     available: "可用",
     history: "历史记录",
     historyNote:
-      "历史只存在这台设备的浏览器里，清缓存/站点数据会丢，服务器上没有。",
+      "登录后对话同步存欧洲服务器（阿姆斯特丹），可在这里删除；本机留一份缓存。生成的文件包 5 小时后自动删除。",
     historyEmpty: "还没有历史。",
     newChat: "新对话",
     restore: "打开",
@@ -100,7 +102,9 @@ export function aiCopy(locale: string) {
     plazaUse: "用这个模型",
     imagePending: "生图暂时用不了。",
     croppedNote: "FLUX 只出方图，已按所选比例裁切。",
-    quotaToday: "今日免费额度",
+    quotaToday: "免费额度剩余",
+    downloadFiles: "下载文件",
+    filesNote: "文件包 5 小时后过期",
     quotaLeft: "剩余",
     loginRequired: "登录后才能用对话和生图，模型广场可以先逛。",
     loginCta: "去登录（邮箱验证码或 GitHub）",

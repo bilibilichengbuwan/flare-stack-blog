@@ -17,7 +17,7 @@ import {
   type ImageRecord,
 } from "../ai-history";
 import {
-  AI_DAILY_TOKEN_QUOTA,
+  AI_PLANS,
   AI_IMAGE_SIZES,
   AI_IMAGE_TOKEN_COST,
   AI_MODELS,
@@ -97,9 +97,14 @@ export function AiPage() {
   const [imageRecords, setImageRecords] = useState<ImageRecord[]>([]);
 
   const [quota, setQuota] = useState<{
-    limit: number;
-    used: number;
-    remaining: number;
+    plan: string;
+    windows: Array<{
+      name: string;
+      limit: number;
+      used: number;
+      remaining: number;
+      resetAt: number | null;
+    }>;
   } | null>(null);
   const [plazaQuery, setPlazaQuery] = useState("");
   const [plazaKind, setPlazaKind] = useState<"all" | "chat" | "image">("all");
@@ -111,6 +116,26 @@ export function AiPage() {
 
   useEffect(() => {
     if (!signedIn) return;
+    // Cloud chats (Europe server) merge over the local cache by updatedAt.
+    fetch("/api/ai/chats")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((raw) => {
+        const data = raw as { chats?: ChatSession[] } | null;
+        if (!data?.chats?.length) return;
+        setSessions((prev) => {
+          const byId = new Map(prev.map((s) => [s.id, s]));
+          for (const cloud of data.chats!) {
+            const local = byId.get(cloud.id);
+            if (!local || cloud.updatedAt >= local.updatedAt) {
+              byId.set(cloud.id, cloud);
+            }
+          }
+          return saveChatSessions(
+            [...byId.values()].sort((a, b) => b.updatedAt - a.updatedAt),
+          );
+        });
+      })
+      .catch(() => {});
     fetch("/api/ai/quota")
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -121,9 +146,7 @@ export function AiPage() {
   }, [signedIn]);
 
   const applyQuota = (data: Record<string, unknown>) => {
-    const q = data.quota as
-      | { limit: number; used: number; remaining: number }
-      | undefined;
+    const q = data.quota as typeof quota;
     if (q) setQuota(q);
   };
 
@@ -147,6 +170,13 @@ export function AiPage() {
     setSessions((prev) =>
       saveChatSessions([session, ...prev.filter((s) => s.id !== sessionId)]),
     );
+    if (signedIn) {
+      void fetch("/api/ai/chats", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(session),
+      }).catch(() => {});
+    }
   };
 
   const sendChat = async () => {
@@ -202,7 +232,30 @@ export function AiPage() {
 
   const deleteSession = (id: string) => {
     setSessions((prev) => saveChatSessions(prev.filter((s) => s.id !== id)));
+    if (signedIn) {
+      void fetch(`/api/ai/chats/${id}`, { method: "DELETE" }).catch(() => {});
+    }
     if (id === sessionId) startNewChat();
+  };
+
+  const [filesBusy, setFilesBusy] = useState(false);
+  const downloadFiles = async (content: string) => {
+    const files = extractCodeFiles(content);
+    if (!files.length || filesBusy) return;
+    setFilesBusy(true);
+    try {
+      const data = await postJson("/api/ai/files", { files });
+      if (typeof data.id === "string") {
+        const a = document.createElement("a");
+        a.href = `/api/ai/files/${data.id}`;
+        a.download = "";
+        a.click();
+      }
+    } catch (error) {
+      setChatError(error instanceof Error ? error.message : copy.failed);
+    } finally {
+      setFilesBusy(false);
+    }
   };
 
   const generateImage = async () => {
@@ -369,6 +422,19 @@ export function AiPage() {
                       {aiTierLabel(turn.model, lang)}
                     </span>
                   ) : null}
+                  {turn.role === "assistant" &&
+                  extractCodeFiles(turn.content).length > 0 ? (
+                    <span className="ai-model">
+                      <button
+                        type="button"
+                        disabled={filesBusy}
+                        onClick={() => void downloadFiles(turn.content)}
+                      >
+                        {copy.downloadFiles}
+                      </button>{" "}
+                      {copy.filesNote}
+                    </span>
+                  ) : null}
                 </div>
               ))
             )}
@@ -418,6 +484,13 @@ export function AiPage() {
                   type="button"
                   className="ai-link-btn"
                   onClick={() => {
+                    if (signedIn) {
+                      for (const session of sessions) {
+                        void fetch(`/api/ai/chats/${session.id}`, {
+                          method: "DELETE",
+                        }).catch(() => {});
+                      }
+                    }
                     setSessions(saveChatSessions([]));
                     startNewChat();
                   }}
@@ -674,8 +747,8 @@ export function AiPage() {
                     <span className="ai-model">
                       {model.kind === "chat"
                         ? lang === "en"
-                          ? `By usage · ${AI_DAILY_TOKEN_QUOTA.toLocaleString()} tokens/day`
-                          : `按用量扣 · 每天 ${AI_DAILY_TOKEN_QUOTA.toLocaleString()} token`
+                          ? "By usage · 30k/5h, 100k/day, 300k/week"
+                          : "按用量扣 · 5 小时 3 万 / 天 10 万 / 周 30 万"
                         : lang === "en"
                           ? `${AI_IMAGE_TOKEN_COST.toLocaleString()} tokens each`
                           : `每张扣 ${AI_IMAGE_TOKEN_COST.toLocaleString()} token`}
@@ -698,12 +771,71 @@ export function AiPage() {
 
       {signedIn && quota ? (
         <p className="ai-limits">
-          {copy.quotaToday}: {quota.used.toLocaleString()} /{" "}
-          {quota.limit.toLocaleString()} token · {copy.quotaLeft}{" "}
-          {quota.remaining.toLocaleString()}
+          {copy.quotaToday}:{" "}
+          {quota.windows
+            .map(
+              (w) =>
+                `${
+                  AI_PLANS.free.windows?.find((x) => x.name === w.name)?.label[
+                    lang
+                  ] ?? w.name
+                } ${w.remaining.toLocaleString()}/${w.limit.toLocaleString()}`,
+            )
+            .join(" · ")}{" "}
+          token
         </p>
       ) : null}
       <p className="ai-limits">{copy.limits}</p>
     </section>
   );
+}
+
+const CODE_EXT: Record<string, string> = {
+  php: "php",
+  html: "html",
+  css: "css",
+  js: "js",
+  javascript: "js",
+  ts: "ts",
+  typescript: "ts",
+  jsx: "jsx",
+  tsx: "tsx",
+  py: "py",
+  python: "py",
+  json: "json",
+  sql: "sql",
+  sh: "sh",
+  bash: "sh",
+  md: "md",
+  vue: "vue",
+};
+
+/** Pull fenced code blocks out of a reply as downloadable files. A fence
+ * like ```php index.php names the file; otherwise index.<ext> by language.
+ * Files are only downloaded — nothing runs them on the server. */
+export function extractCodeFiles(
+  content: string,
+): Array<{ name: string; content: string }> {
+  const files: Array<{ name: string; content: string }> = [];
+  const seen = new Set<string>();
+  const re = /```([A-Za-z0-9#+.-]*)(?:[ \t]+([^\n`]+))?\n([\s\S]*?)```/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(content)) !== null) {
+    const lang = (match[1] || "").toLowerCase();
+    const named = (match[2] || "").trim();
+    let name = /^[A-Za-z0-9._/-]+\.[A-Za-z0-9]+$/.test(named)
+      ? named.replace(/^\/+/, "")
+      : "";
+    if (!name) {
+      const ext = CODE_EXT[lang];
+      if (!ext) continue;
+      name =
+        files.length === 0 ? `index.${ext}` : `file${files.length + 1}.${ext}`;
+    }
+    if (seen.has(name)) continue;
+    seen.add(name);
+    files.push({ name, content: match[3] });
+    if (files.length >= 50) break;
+  }
+  return files;
 }

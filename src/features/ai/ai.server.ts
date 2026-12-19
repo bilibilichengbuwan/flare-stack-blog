@@ -4,7 +4,9 @@ import { serverEnv } from "@/lib/env/server.env";
 import { enforceIpRateLimit } from "@/lib/http/rate-limit";
 import { getRateLimiter } from "@/lib/do/rate-limiter-binding";
 import {
-  AI_DAILY_TOKEN_QUOTA,
+  AI_PLANS,
+  AI_QUOTA_WINDOWS,
+  type AiPlan,
   AI_IMAGE_TOKEN_COST,
   AI_MODELS,
   aiImageSize,
@@ -214,34 +216,78 @@ async function requireUserId(
   }
 }
 
-/** Calendar day in Asia/Shanghai, the quota reset boundary. */
-function quotaDay(): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Shanghai",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-}
+type QuotaWindowState = {
+  name: string;
+  limit: number;
+  used: number;
+  remaining: number;
+  resetAt: number | null;
+};
 
 async function quotaLimiter(userId: string) {
   return getRateLimiter(`ai-quota:${userId}`);
 }
 
-async function peekQuota(userId: string) {
-  const limiter = await quotaLimiter(userId);
-  return limiter.peekQuota({
-    capacity: AI_DAILY_TOKEN_QUOTA,
-    day: quotaDay(),
-  });
+/** Plan lookup: everyone is free until Plus/Pro launch (then read the
+ * account's plan from the DB here). */
+function userPlan(_userId: string): AiPlan {
+  return "free";
 }
 
-function quotaExceeded(): Response {
+function planWindows(userId: string) {
+  return (AI_PLANS[userPlan(userId)].windows ?? AI_QUOTA_WINDOWS).map((w) => ({
+    ...w,
+  }));
+}
+
+async function peekQuota(userId: string): Promise<QuotaWindowState[]> {
+  const limiter = await quotaLimiter(userId);
+  return limiter.peekQuotaWindows({ windows: planWindows(userId) });
+}
+
+async function chargeQuota(
+  userId: string,
+  cost: number,
+): Promise<QuotaWindowState[]> {
+  const limiter = await quotaLimiter(userId);
+  return limiter.chargeQuotaWindows({ windows: planWindows(userId), cost });
+}
+
+function quotaPayload(
+  windows: QuotaWindowState[],
+  charged?: number,
+  plan: AiPlan = "free",
+) {
+  return {
+    plan,
+    windows: windows.map((w) => ({
+      name: w.name,
+      limit: w.limit,
+      used: w.used,
+      remaining: w.remaining,
+      resetAt: w.resetAt,
+    })),
+    ...(charged === undefined ? {} : { charged }),
+  };
+}
+
+/** 429 naming the exhausted window and when it frees up. */
+function quotaExceeded(windows: QuotaWindowState[]): Response {
+  const hit = windows.find((w) => w.remaining <= 0) ?? windows[0];
+  const label =
+    AI_QUOTA_WINDOWS.find((w) => w.name === hit.name)?.label.zh ?? hit.name;
+  const wait = hit.resetAt
+    ? Math.max(1, Math.ceil((hit.resetAt - Date.now()) / 60_000))
+    : null;
   return json(
     {
-      error: "今日免费额度已用完，明天再来。",
+      error: `免费额度用完了（${label}窗口 ${hit.limit.toLocaleString()} token）${
+        wait ? `，约 ${wait} 分钟后恢复` : "，过会儿再来"
+      }。`,
       code: "QUOTA_EXCEEDED",
-      quota: { limit: AI_DAILY_TOKEN_QUOTA, remaining: 0 },
+      window: hit.name,
+      resetAt: hit.resetAt,
+      quota: quotaPayload(windows),
     },
     429,
   );
@@ -260,9 +306,9 @@ export async function handleAiQuota(
 ): Promise<Response> {
   const userId = await requireUserId(request, env);
   if (!userId) return loginRequired();
-  const { used, remaining } = await peekQuota(userId);
+  const windows = await peekQuota(userId);
   return json({
-    quota: { limit: AI_DAILY_TOKEN_QUOTA, used, remaining },
+    quota: quotaPayload(windows, undefined, userPlan(userId)),
     imageCost: AI_IMAGE_TOKEN_COST,
   });
 }
@@ -284,7 +330,10 @@ export async function handleAiChat(
     key: `ai-chat-minute:${userId}`,
   });
   if (minute) return fail("问得太快了，歇一分钟再试。", 429);
-  if ((await peekQuota(userId)).remaining <= 0) return quotaExceeded();
+  const quotaBefore = await peekQuota(userId);
+  if (quotaBefore.some((w) => w.remaining <= 0)) {
+    return quotaExceeded(quotaBefore);
+  }
 
   const body = await readJsonBody(request, CHAT_LIMITS.bodyBytes);
   if (body === null) return fail("请求格式不对，或内容太长。", 400);
@@ -339,21 +388,11 @@ export async function handleAiChat(
         `ai chat tier=${candidate.tier} model=${result.model} provider=${candidate.provider}`,
       );
       const charged = result.usage ?? estimateTokens(messages, text);
-      const limiter = await quotaLimiter(userId);
-      const quota = await limiter.chargeQuota({
-        capacity: AI_DAILY_TOKEN_QUOTA,
-        day: quotaDay(),
-        cost: charged,
-      });
+      const windows = await chargeQuota(userId, charged);
       return json({
         reply: text,
         tier: candidate.tier,
-        quota: {
-          limit: AI_DAILY_TOKEN_QUOTA,
-          used: quota.used,
-          remaining: quota.remaining,
-          charged,
-        },
+        quota: quotaPayload(windows, charged, userPlan(userId)),
       });
     } catch {
       // Busy / rate-limited channel: try the next one.
@@ -416,8 +455,9 @@ export async function handleAiImage(
     key: `ai-image-minute:${userId}`,
   });
   if (minute) return fail("生图太频繁了，歇一分钟再试。", 429);
-  if ((await peekQuota(userId)).remaining < AI_IMAGE_TOKEN_COST) {
-    return quotaExceeded();
+  const quotaBefore = await peekQuota(userId);
+  if (quotaBefore.some((w) => w.remaining < AI_IMAGE_TOKEN_COST)) {
+    return quotaExceeded(quotaBefore);
   }
 
   const body = await readJsonBody(request, 8 * 1024);
@@ -456,12 +496,7 @@ export async function handleAiImage(
       size.height,
     );
     console.log(`ai image tier=${picked.tier} model=${NVIDIA_IMAGE_MODEL}`);
-    const limiter = await quotaLimiter(userId);
-    const quota = await limiter.chargeQuota({
-      capacity: AI_DAILY_TOKEN_QUOTA,
-      day: quotaDay(),
-      cost: AI_IMAGE_TOKEN_COST,
-    });
+    const windows = await chargeQuota(userId, AI_IMAGE_TOKEN_COST);
     return json({
       image,
       tier: picked.tier,
@@ -469,12 +504,7 @@ export async function handleAiImage(
       width: size.width,
       height: size.height,
       nativeSize: true,
-      quota: {
-        limit: AI_DAILY_TOKEN_QUOTA,
-        used: quota.used,
-        remaining: quota.remaining,
-        charged: AI_IMAGE_TOKEN_COST,
-      },
+      quota: quotaPayload(windows, AI_IMAGE_TOKEN_COST, userPlan(userId)),
     });
   } catch (error) {
     if (error instanceof Error && error.message === "nvidia content filtered") {
@@ -485,4 +515,133 @@ export async function handleAiImage(
     }
     return fail("生图暂时用不了，过会儿再试。", 502);
   }
+}
+
+/**
+ * Cloud storage on the Europe server (Altare, Amsterdam): chat sync and
+ * generated-file downloads. The store agent there long-polls the relay
+ * Durable Object; records live only on Altare, scoped per account.
+ * Generated packages expire 5 hours after creation (downloaded or not)
+ * and are only ever served as attachments — never executed anywhere.
+ */
+async function getAiStoreRelay() {
+  const { exports } = await import("cloudflare:workers");
+  return exports.AiStoreRelay.getByName("altare");
+}
+
+async function storeCall(
+  userId: string,
+  method: string,
+  path: string,
+  body?: unknown,
+) {
+  const relay = await getAiStoreRelay();
+  return relay.submit({ method, path, uid: userId, body }) as Promise<{
+    status: number;
+    json?: unknown;
+    blob?: string;
+    contentType?: string;
+    fileName?: string;
+  }>;
+}
+
+export async function handleAiChats(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const userId = await requireUserId(request, env);
+  if (!userId) return loginRequired();
+  if (request.method === "GET") {
+    const res = await storeCall(userId, "GET", "/chats");
+    return json(res.json ?? { chats: [] }, res.status);
+  }
+  if (request.method === "POST") {
+    const body = await readJsonBody(request, 512 * 1024);
+    if (body === null) return fail("请求格式不对，或内容太长。", 400);
+    const res = await storeCall(userId, "POST", "/chats", body);
+    return json(res.json ?? {}, res.status);
+  }
+  return fail("只允许 GET/POST。", 405);
+}
+
+export async function handleAiChatDelete(
+  request: Request,
+  env: Env,
+  chatId: string,
+): Promise<Response> {
+  const userId = await requireUserId(request, env);
+  if (!userId) return loginRequired();
+  const res = await storeCall(userId, "DELETE", `/chats/${chatId}`);
+  return json(res.json ?? {}, res.status);
+}
+
+export async function handleAiFiles(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const userId = await requireUserId(request, env);
+  if (!userId) return loginRequired();
+  const body = await readJsonBody(request, 2 * 1024 * 1024 + 65536);
+  if (body === null) return fail("文件包太大或格式不对。", 400);
+  const res = await storeCall(userId, "POST", "/files", body);
+  return json(res.json ?? {}, res.status);
+}
+
+export async function handleAiFileDownload(
+  request: Request,
+  env: Env,
+  fileId: string,
+): Promise<Response> {
+  const userId = await requireUserId(request, env);
+  if (!userId) return loginRequired();
+  const res = await storeCall(userId, "GET", `/files/${fileId}`);
+  if (res.status !== 200 || !res.blob) {
+    return json(
+      res.json ?? { error: "文件已过期或不存在。" },
+      res.status === 200 ? 410 : res.status,
+    );
+  }
+  const bytes = Uint8Array.from(atob(res.blob), (c) => c.charCodeAt(0));
+  const safeName = (res.fileName ?? "download").replace(
+    /[^A-Za-z0-9._-]/g,
+    "_",
+  );
+  return new Response(bytes, {
+    headers: {
+      "content-type": res.contentType ?? "application/octet-stream",
+      "content-disposition": `attachment; filename="${safeName}"`,
+      "x-content-type-options": "nosniff",
+      "cache-control": "no-store",
+    },
+  });
+}
+
+/** Long-poll + respond endpoints for the Altare store agent (token auth). */
+export async function handleAiStoreRelay(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const token = serverEnv(env).AI_STORE_TOKEN;
+  const auth = request.headers.get("authorization") ?? "";
+  if (!token || auth !== `Bearer ${token}`) {
+    return fail("unauthorized", 401);
+  }
+  const relay = await getAiStoreRelay();
+  if (request.method === "GET") {
+    const req = await relay.poll();
+    return json({ request: req });
+  }
+  if (request.method === "POST") {
+    const body = (await readJsonBody(request, 4 * 1024 * 1024)) as {
+      id?: string;
+      response?: unknown;
+    } | null;
+    if (!body?.id) return fail("bad response", 400);
+    const result = await relay.respond(
+      body.id,
+      body.response as Parameters<typeof relay.respond>[1],
+    );
+    return json(result);
+  }
+  return fail("只允许 GET/POST。", 405);
 }

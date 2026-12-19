@@ -24,11 +24,16 @@ export interface AiModel {
   nativeSize?: boolean;
   /** Provider may log prompts and use them for training (Kilo free tier). */
   trainWarning?: boolean;
+  /** Neutral public tier slug/label; real model + channel stay server-side. */
+  tier: string;
+  tierLabel: { zh: string; en: string };
 }
 
 export const AI_MODELS: AiModel[] = [
   {
     id: "nvidia-qwen4-35b",
+    tier: "standard",
+    tierLabel: { zh: "标准", en: "Standard" },
     kind: "chat",
     name: "Qwen4 35B（NVIDIA）",
     provider: "nvidia",
@@ -41,6 +46,8 @@ export const AI_MODELS: AiModel[] = [
   },
   {
     id: "kilo-auto-free",
+    tier: "fast",
+    tierLabel: { zh: "快速", en: "Fast" },
     kind: "chat",
     name: "Kilo Auto Free",
     provider: "kilo",
@@ -54,6 +61,8 @@ export const AI_MODELS: AiModel[] = [
   },
   {
     id: "kilo-solar-mini",
+    tier: "long",
+    tierLabel: { zh: "长文", en: "Long context" },
     kind: "chat",
     name: "Solar Mini 4.5（Kilo 免费）",
     provider: "kilo",
@@ -67,6 +76,8 @@ export const AI_MODELS: AiModel[] = [
   },
   {
     id: "kilo-intellect-4",
+    tier: "reasoning",
+    tierLabel: { zh: "推理", en: "Reasoning" },
     kind: "chat",
     name: "INTELLECT-4（Kilo 免费）",
     provider: "kilo",
@@ -80,6 +91,8 @@ export const AI_MODELS: AiModel[] = [
   },
   {
     id: "google-gemini-flash",
+    tier: "balanced",
+    tierLabel: { zh: "均衡", en: "Balanced" },
     kind: "chat",
     name: "Gemini Flash（Google）",
     provider: "google",
@@ -92,6 +105,8 @@ export const AI_MODELS: AiModel[] = [
   },
   {
     id: "google-gemini-flash-lite",
+    tier: "lite",
+    tierLabel: { zh: "轻量", en: "Lite" },
     kind: "chat",
     name: "Gemini Flash-Lite（Google）",
     provider: "google",
@@ -104,6 +119,8 @@ export const AI_MODELS: AiModel[] = [
   },
   {
     id: "nvidia-flux2-klein",
+    tier: "image",
+    tierLabel: { zh: "生图", en: "Image" },
     kind: "image",
     name: "FLUX.2 Klein 4B（NVIDIA）",
     provider: "nvidia",
@@ -160,3 +177,11 @@ export function aiImageSize(id: unknown) {
     AI_IMAGE_SIZES[1] /* square */
   );
 }
+
+export function aiTierLabel(tier: string, lang: "zh" | "en"): string {
+  return AI_MODELS.find((m) => m.tier === tier)?.tierLabel[lang] ?? tier;
+}
+
+/** Daily free token quota per account; images charge a fixed amount. */
+export const AI_DAILY_TOKEN_QUOTA = 100_000;
+export const AI_IMAGE_TOKEN_COST = 5_000;

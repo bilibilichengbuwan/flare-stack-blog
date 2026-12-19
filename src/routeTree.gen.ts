@@ -66,6 +66,7 @@ import { Route as AdminSettingsNotificationsRouteImport } from './routes/admin/s
 import { Route as AdminSettingsSiteRouteImport } from './routes/admin/settings/site'
 import { Route as ApiAiChatRouteImport } from './routes/api.ai.chat'
 import { Route as ApiAiImageRouteImport } from './routes/api.ai.image'
+import { Route as ApiAiQuotaRouteImport } from './routes/api.ai.quota'
 import { Route as ApiAuthSplatRouteImport } from './routes/api.auth.$'
 import { Route as AdminPostsEditIdRouteRouteImport } from './routes/admin/posts/edit.$id/route'
 import { Route as AdminPostsEditIdIndexRouteImport } from './routes/admin/posts/edit.$id/index'
@@ -358,6 +359,11 @@ const ApiAiImageRoute = ApiAiImageRouteImport.update({
   path: '/api/ai/image',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAiQuotaRoute = ApiAiQuotaRouteImport.update({
+  id: '/api/ai/quota',
+  path: '/api/ai/quota',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/$',
   path: '/$',
@@ -434,6 +440,7 @@ export interface FileRoutesByFullPath {
   '/admin/settings/site': typeof AdminSettingsSiteRoute
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/ai/image': typeof ApiAiImageRoute
+  '/api/ai/quota': typeof ApiAiQuotaRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/moments/': typeof PublicMomentsIndexRoute
   '/admin/access/': typeof AdminAccessIndexRoute
@@ -491,6 +498,7 @@ export interface FileRoutesByTo {
   '/admin/settings/site': typeof AdminSettingsSiteRoute
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/ai/image': typeof ApiAiImageRoute
+  '/api/ai/quota': typeof ApiAiQuotaRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/moments': typeof PublicMomentsIndexRoute
   '/admin/access': typeof AdminAccessIndexRoute
@@ -555,6 +563,7 @@ export interface FileRoutesById {
   '/admin/settings/site': typeof AdminSettingsSiteRoute
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/ai/image': typeof ApiAiImageRoute
+  '/api/ai/quota': typeof ApiAiQuotaRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/_public/moments/': typeof PublicMomentsIndexRoute
   '/admin/access/': typeof AdminAccessIndexRoute
@@ -618,6 +627,7 @@ export interface FileRouteTypes {
     | '/admin/settings/site'
     | '/api/ai/chat'
     | '/api/ai/image'
+    | '/api/ai/quota'
     | '/api/auth/$'
     | '/moments/'
     | '/admin/access/'
@@ -675,6 +685,7 @@ export interface FileRouteTypes {
     | '/admin/settings/site'
     | '/api/ai/chat'
     | '/api/ai/image'
+    | '/api/ai/quota'
     | '/api/auth/$'
     | '/moments'
     | '/admin/access'
@@ -738,6 +749,7 @@ export interface FileRouteTypes {
     | '/admin/settings/site'
     | '/api/ai/chat'
     | '/api/ai/image'
+    | '/api/ai/quota'
     | '/api/auth/$'
     | '/_public/moments/'
     | '/admin/access/'
@@ -770,6 +782,7 @@ export interface RootRouteChildren {
   MomentsRssDotxmlRoute: typeof MomentsRssDotxmlRoute
   ApiAiChatRoute: typeof ApiAiChatRoute
   ApiAiImageRoute: typeof ApiAiImageRoute
+  ApiAiQuotaRoute: typeof ApiAiQuotaRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1173,6 +1186,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAiImageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ai/quota': {
+      id: '/api/ai/quota'
+      path: '/api/ai/quota'
+      fullPath: '/api/ai/quota'
+      preLoaderRoute: typeof ApiAiQuotaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/$'
@@ -1407,6 +1427,7 @@ const rootRouteChildren: RootRouteChildren = {
   MomentsRssDotxmlRoute: MomentsRssDotxmlRoute,
   ApiAiChatRoute: ApiAiChatRoute,
   ApiAiImageRoute: ApiAiImageRoute,
+  ApiAiQuotaRoute: ApiAiQuotaRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -2,7 +2,10 @@ import { getAuth } from "@/lib/auth/auth.server";
 import { getDb } from "@/lib/db";
 import { serverEnv } from "@/lib/env/server.env";
 import { enforceIpRateLimit } from "@/lib/http/rate-limit";
+import { getRateLimiter } from "@/lib/do/rate-limiter-binding";
 import {
+  AI_DAILY_TOKEN_QUOTA,
+  AI_IMAGE_TOKEN_COST,
   AI_MODELS,
   aiImageSize,
   aiModelById,
@@ -113,7 +116,7 @@ function cleanMessages(body: unknown): ChatMessage[] | Response {
 async function nvidiaChat(
   apiKey: string,
   messages: ChatMessage[],
-): Promise<string> {
+): Promise<{ reply: string; usage?: number }> {
   const response = await fetch(NVIDIA_CHAT_URL, {
     method: "POST",
     signal: AbortSignal.timeout(60_000),
@@ -132,12 +135,19 @@ async function nvidiaChat(
   if (!response.ok) throw new Error(`nvidia http ${response.status}`);
   const data = (await response.json()) as {
     choices?: Array<{ message?: { content?: unknown } }>;
+    usage?: { total_tokens?: unknown };
   };
   const text = data.choices?.[0]?.message?.content;
   if (typeof text !== "string" || !text.trim()) {
     throw new Error("nvidia empty reply");
   }
-  return text;
+  return {
+    reply: text,
+    usage:
+      typeof data.usage?.total_tokens === "number"
+        ? data.usage.total_tokens
+        : undefined,
+  };
 }
 
 const KILO_CHAT_URL = "https://ai-gateway.kilo.ai/api/v1/chat/completions";
@@ -154,7 +164,7 @@ async function openAiChat(
   model: string,
   messages: ChatMessage[],
   apiKey?: string,
-): Promise<{ reply: string; model: string }> {
+): Promise<{ reply: string; model: string; usage?: number }> {
   const response = await fetch(url, {
     method: "POST",
     signal: AbortSignal.timeout(60_000),
@@ -174,6 +184,7 @@ async function openAiChat(
   const data = (await response.json()) as {
     model?: unknown;
     choices?: Array<{ message?: { content?: unknown } }>;
+    usage?: { total_tokens?: unknown };
   };
   const text = data.choices?.[0]?.message?.content;
   if (typeof text !== "string" || !text.trim()) {
@@ -182,6 +193,10 @@ async function openAiChat(
   return {
     reply: text,
     model: typeof data.model === "string" && data.model ? data.model : model,
+    usage:
+      typeof data.usage?.total_tokens === "number"
+        ? data.usage.total_tokens
+        : undefined,
   };
 }
 
@@ -197,6 +212,59 @@ async function requireUserId(
   } catch {
     return null;
   }
+}
+
+/** Calendar day in Asia/Shanghai, the quota reset boundary. */
+function quotaDay(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+async function quotaLimiter(userId: string) {
+  return getRateLimiter(`ai-quota:${userId}`);
+}
+
+async function peekQuota(userId: string) {
+  const limiter = await quotaLimiter(userId);
+  return limiter.peekQuota({
+    capacity: AI_DAILY_TOKEN_QUOTA,
+    day: quotaDay(),
+  });
+}
+
+function quotaExceeded(): Response {
+  return json(
+    {
+      error: "今日免费额度已用完，明天再来。",
+      code: "QUOTA_EXCEEDED",
+      quota: { limit: AI_DAILY_TOKEN_QUOTA, remaining: 0 },
+    },
+    429,
+  );
+}
+
+/** Rough token estimate when a channel returns no usage: ~2 chars/token. */
+function estimateTokens(messages: ChatMessage[], reply: string): number {
+  const chars =
+    messages.reduce((sum, m) => sum + m.content.length, 0) + reply.length;
+  return Math.max(1, Math.ceil(chars / 2));
+}
+
+export async function handleAiQuota(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const userId = await requireUserId(request, env);
+  if (!userId) return loginRequired();
+  const { used, remaining } = await peekQuota(userId);
+  return json({
+    quota: { limit: AI_DAILY_TOKEN_QUOTA, used, remaining },
+    imageCost: AI_IMAGE_TOKEN_COST,
+  });
 }
 
 function loginRequired(): Response {
@@ -216,12 +284,7 @@ export async function handleAiChat(
     key: `ai-chat-minute:${userId}`,
   });
   if (minute) return fail("问得太快了，歇一分钟再试。", 429);
-  const day = await enforceIpRateLimit(request, {
-    capacity: 30,
-    interval: "1d",
-    key: `ai-chat-day:${userId}`,
-  });
-  if (day) return fail("今天问得够多了，明天再来。", 429);
+  if ((await peekQuota(userId)).remaining <= 0) return quotaExceeded();
 
   const body = await readJsonBody(request, CHAT_LIMITS.bodyBytes);
   if (body === null) return fail("请求格式不对，或内容太长。", 400);
@@ -264,19 +327,33 @@ export async function handleAiChat(
                 envVars.GOOGLE_AI_API_KEY,
               )
             : candidate.provider === "nvidia" && envVars.NVIDIA_API_KEY
-              ? {
-                  reply: await nvidiaChat(envVars.NVIDIA_API_KEY, messages),
-                  model: NVIDIA_CHAT_MODEL,
-                }
+              ? await nvidiaChat(envVars.NVIDIA_API_KEY, messages).then(
+                  (r) => ({ ...r, model: NVIDIA_CHAT_MODEL }),
+                )
               : null;
       if (!result) continue;
       const text = stripThink(result.reply);
       if (!text) continue;
+      // Real model/channel stay in server logs only; the page sees a tier.
+      console.log(
+        `ai chat tier=${candidate.tier} model=${result.model} provider=${candidate.provider}`,
+      );
+      const charged = result.usage ?? estimateTokens(messages, text);
+      const limiter = await quotaLimiter(userId);
+      const quota = await limiter.chargeQuota({
+        capacity: AI_DAILY_TOKEN_QUOTA,
+        day: quotaDay(),
+        cost: charged,
+      });
       return json({
         reply: text,
-        model: result.model,
-        provider: candidate.provider,
-        requestedModel: picked.id,
+        tier: candidate.tier,
+        quota: {
+          limit: AI_DAILY_TOKEN_QUOTA,
+          used: quota.used,
+          remaining: quota.remaining,
+          charged,
+        },
       });
     } catch {
       // Busy / rate-limited channel: try the next one.
@@ -339,12 +416,9 @@ export async function handleAiImage(
     key: `ai-image-minute:${userId}`,
   });
   if (minute) return fail("生图太频繁了，歇一分钟再试。", 429);
-  const day = await enforceIpRateLimit(request, {
-    capacity: 10,
-    interval: "1d",
-    key: `ai-image-day:${userId}`,
-  });
-  if (day) return fail("今天的生图额度用完了，明天再来。", 429);
+  if ((await peekQuota(userId)).remaining < AI_IMAGE_TOKEN_COST) {
+    return quotaExceeded();
+  }
 
   const body = await readJsonBody(request, 8 * 1024);
   const prompt =
@@ -381,15 +455,26 @@ export async function handleAiImage(
       size.width,
       size.height,
     );
+    console.log(`ai image tier=${picked.tier} model=${NVIDIA_IMAGE_MODEL}`);
+    const limiter = await quotaLimiter(userId);
+    const quota = await limiter.chargeQuota({
+      capacity: AI_DAILY_TOKEN_QUOTA,
+      day: quotaDay(),
+      cost: AI_IMAGE_TOKEN_COST,
+    });
     return json({
       image,
-      model: NVIDIA_IMAGE_MODEL,
-      provider: "nvidia",
-      requestedModel: picked.id,
+      tier: picked.tier,
       size: size.id,
       width: size.width,
       height: size.height,
       nativeSize: true,
+      quota: {
+        limit: AI_DAILY_TOKEN_QUOTA,
+        used: quota.used,
+        remaining: quota.remaining,
+        charged: AI_IMAGE_TOKEN_COST,
+      },
     });
   } catch (error) {
     if (error instanceof Error && error.message === "nvidia content filtered") {

@@ -17,8 +17,11 @@ import {
   type ImageRecord,
 } from "../ai-history";
 import {
+  AI_DAILY_TOKEN_QUOTA,
   AI_IMAGE_SIZES,
+  AI_IMAGE_TOKEN_COST,
   AI_MODELS,
+  aiTierLabel,
   aiModelById,
   DEFAULT_CHAT_MODEL_ID,
   DEFAULT_IMAGE_MODEL_ID,
@@ -93,6 +96,11 @@ export function AiPage() {
   const [imageError, setImageError] = useState("");
   const [imageRecords, setImageRecords] = useState<ImageRecord[]>([]);
 
+  const [quota, setQuota] = useState<{
+    limit: number;
+    used: number;
+    remaining: number;
+  } | null>(null);
   const [plazaQuery, setPlazaQuery] = useState("");
   const [plazaKind, setPlazaKind] = useState<"all" | "chat" | "image">("all");
 
@@ -100,6 +108,24 @@ export function AiPage() {
     setSessions(loadChatSessions());
     setImageRecords(loadImageRecords());
   }, []);
+
+  useEffect(() => {
+    if (!signedIn) return;
+    fetch("/api/ai/quota")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const q = (data as { quota?: typeof quota } | null)?.quota;
+        if (q) setQuota(q);
+      })
+      .catch(() => {});
+  }, [signedIn]);
+
+  const applyQuota = (data: Record<string, unknown>) => {
+    const q = data.quota as
+      | { limit: number; used: number; remaining: number }
+      | undefined;
+    if (q) setQuota(q);
+  };
 
   const scrollLog = () => {
     requestAnimationFrame(() => {
@@ -142,9 +168,10 @@ export function AiPage() {
         {
           role: "assistant",
           content: typeof data.reply === "string" ? data.reply : "",
-          model: typeof data.model === "string" ? data.model : undefined,
+          model: typeof data.tier === "string" ? data.tier : undefined,
         },
       ];
+      applyQuota(data);
       setTurns(done);
       persistSession(done, chatModelId);
     } catch (error) {
@@ -201,8 +228,9 @@ export function AiPage() {
           ? await cropToRatio(raw, width, height)
           : raw;
       if (!native && width !== height) setImageNote(copy.croppedNote);
+      applyQuota(data);
       setImage(final);
-      const modelName = typeof data.model === "string" ? data.model : "";
+      const modelName = typeof data.tier === "string" ? data.tier : "";
       setImageModel(modelName);
       const thumb = await compressImage(final);
       const record: ImageRecord = {
@@ -265,11 +293,7 @@ export function AiPage() {
     if (plazaKind !== "all" && m.kind !== plazaKind) return false;
     const q = plazaQuery.trim().toLowerCase();
     if (!q) return true;
-    return (
-      m.name.toLowerCase().includes(q) ||
-      m.model.toLowerCase().includes(q) ||
-      m.blurb[lang].toLowerCase().includes(q)
-    );
+    return m.tierLabel[lang].toLowerCase().includes(q);
   });
 
   const modelSelect = (
@@ -282,7 +306,7 @@ export function AiPage() {
       <select value={value} onChange={(e) => onChange(e.target.value)}>
         {models.map((m) => (
           <option key={m.id} value={m.id} disabled={m.status !== "available"}>
-            {m.name}
+            {m.tierLabel[lang]}
             {m.status !== "available" ? `（${copy.pending}）` : ""}
           </option>
         ))}
@@ -332,9 +356,6 @@ export function AiPage() {
         <div className="ai-panel">
           <div className="ai-controls">
             {modelSelect(chatModels, chatModelId, setChatModelId)}
-            <span className="ai-blurb">
-              {aiModelById(chatModelId)?.blurb[lang]}
-            </span>
           </div>
           <div className="ai-log" ref={logRef} aria-live="polite">
             {turns.length === 0 ? (
@@ -343,8 +364,10 @@ export function AiPage() {
               turns.map((turn, index) => (
                 <div key={index} className="ai-turn" data-role={turn.role}>
                   <p>{turn.content}</p>
-                  {turn.model ? (
-                    <span className="ai-model">{turn.model}</span>
+                  {turn.model && !turn.model.includes("/") ? (
+                    <span className="ai-model">
+                      {aiTierLabel(turn.model, lang)}
+                    </span>
                   ) : null}
                 </div>
               ))
@@ -419,7 +442,7 @@ export function AiPage() {
                         {session.title || copy.chatTab}
                       </span>
                       <span className="ai-history-meta">
-                        {aiModelById(session.modelId)?.name ?? session.modelId}
+                        {aiModelById(session.modelId)?.tierLabel[lang] ?? ""}
                         {" · "}
                         {formatTime(session.updatedAt, locale)}
                         {" · "}
@@ -443,9 +466,6 @@ export function AiPage() {
         <div className="ai-panel">
           <div className="ai-controls">
             {modelSelect(imageModels, imageModelId, setImageModelId)}
-            <span className="ai-blurb">
-              {aiModelById(imageModelId)?.blurb[lang]}
-            </span>
           </div>
           <div
             className="ai-controls"
@@ -478,7 +498,9 @@ export function AiPage() {
           {aiModelById(imageModelId)?.status !== "available" ? (
             <p className="ai-history-note">{copy.imagePending}</p>
           ) : null}
-          {imageModel ? <span className="ai-model">{imageModel}</span> : null}
+          {imageModel && !imageModel.includes("/") ? (
+            <span className="ai-model">{aiTierLabel(imageModel, lang)}</span>
+          ) : null}
           {imageNote ? <p className="ai-history-note">{imageNote}</p> : null}
           {imageError ? <p className="ai-error">{imageError}</p> : null}
           <div className="ai-compose">
@@ -561,7 +583,9 @@ export function AiPage() {
                     <div className="ai-image-meta">
                       <span className="ai-history-title">{record.prompt}</span>
                       <span className="ai-history-meta">
-                        {record.model}
+                        {record.model.includes("/")
+                          ? ""
+                          : aiTierLabel(record.model, lang)}
                         {" · "}
                         {formatTime(record.createdAt, locale)}
                       </span>
@@ -630,7 +654,9 @@ export function AiPage() {
                 <li key={model.id}>
                   <div className="ai-plaza-main">
                     <div className="ai-plaza-head">
-                      <span className="ai-plaza-name">{model.name}</span>
+                      <span className="ai-plaza-name">
+                        {model.tierLabel[lang]}
+                      </span>
                       <span className="ai-badge" data-status={model.status}>
                         {model.status === "available"
                           ? copy.available
@@ -645,17 +671,14 @@ export function AiPage() {
                         <span className="ai-badge">{copy.trainWarning}</span>
                       ) : null}
                     </div>
-                    <p className="ai-plaza-blurb">{model.blurb[lang]}</p>
                     <span className="ai-model">
-                      {model.model}
-                      {" · "}
                       {model.kind === "chat"
                         ? lang === "en"
-                          ? "6/min, 30/day"
-                          : "每分钟 6 条，每天 30 条"
+                          ? `By usage · ${AI_DAILY_TOKEN_QUOTA.toLocaleString()} tokens/day`
+                          : `按用量扣 · 每天 ${AI_DAILY_TOKEN_QUOTA.toLocaleString()} token`
                         : lang === "en"
-                          ? "2/min, 10/day"
-                          : "每分钟 2 张，每天 10 张"}
+                          ? `${AI_IMAGE_TOKEN_COST.toLocaleString()} tokens each`
+                          : `每张扣 ${AI_IMAGE_TOKEN_COST.toLocaleString()} token`}
                     </span>
                   </div>
                   <Button
@@ -673,6 +696,13 @@ export function AiPage() {
         </div>
       )}
 
+      {signedIn && quota ? (
+        <p className="ai-limits">
+          {copy.quotaToday}: {quota.used.toLocaleString()} /{" "}
+          {quota.limit.toLocaleString()} token · {copy.quotaLeft}{" "}
+          {quota.remaining.toLocaleString()}
+        </p>
+      ) : null}
       <p className="ai-limits">{copy.limits}</p>
     </section>
   );

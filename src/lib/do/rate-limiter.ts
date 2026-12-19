@@ -86,6 +86,67 @@ export class RateLimiter extends DurableObject {
     };
   }
 
+  /**
+   * Fixed daily quota counter (e.g. AI tokens per account per day), kept
+   * beside the token bucket. `day` is the caller's calendar day string;
+   * a new day resets the count.
+   */
+  private quotaState: { day: string; used: number } | null = null;
+
+  private async loadQuota(day: string) {
+    if (!this.quotaState) {
+      this.quotaState = (await this.ctx.storage.get<{
+        day: string;
+        used: number;
+      }>("quota")) ?? { day, used: 0 };
+    }
+    if (this.quotaState.day !== day) {
+      this.quotaState = { day, used: 0 };
+    }
+    return this.quotaState;
+  }
+
+  async peekQuota({
+    capacity,
+    day,
+  }: {
+    capacity: number;
+    day: string;
+  }): Promise<{ used: number; remaining: number }> {
+    const quota = await this.loadQuota(day);
+    return {
+      used: quota.used,
+      remaining: Math.max(0, capacity - quota.used),
+    };
+  }
+
+  async chargeQuota({
+    capacity,
+    day,
+    cost,
+  }: {
+    capacity: number;
+    day: string;
+    cost: number;
+  }): Promise<{ allowed: boolean; used: number; remaining: number }> {
+    const quota = await this.loadQuota(day);
+    if (quota.used >= capacity) {
+      return { allowed: false, used: quota.used, remaining: 0 };
+    }
+    quota.used += Math.max(0, Math.ceil(cost));
+    this.ctx.waitUntil(
+      Promise.all([
+        this.ctx.storage.put("quota", quota),
+        this.ctx.storage.setAlarm(Date.now() + this.CLEANUP_INTERVAL),
+      ]),
+    );
+    return {
+      allowed: true,
+      used: quota.used,
+      remaining: Math.max(0, capacity - quota.used),
+    };
+  }
+
   // 清理不活跃的数据
   async alarm() {
     const now = Date.now();

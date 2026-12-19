@@ -4,7 +4,7 @@ export function aiCopy(locale: string) {
     return {
       title: "Free AI",
       intro:
-        "Chat and image generation, free to use here. Channels: NVIDIA, Google and Kilo free models. Image generation (NVIDIA FLUX.2 Klein) is paused: the upstream filter currently returns black images. Replies name the model that actually answered.",
+        "Chat and image generation, free for signed-in users. Pick a tier; replies show the tier that answered.",
       chatTab: "Chat",
       imageTab: "Image",
       chatPlaceholder: "Ask something…",
@@ -19,7 +19,7 @@ export function aiCopy(locale: string) {
       download: "Download",
       imageEmpty: "No image yet. Describe one and generate it.",
       limits:
-        "Limits per visitor: chat 6/min, 30/day; images 2/min, 10/day. Chat and image history stay in your browser only.",
+        "Free quota: 100,000 tokens per account per day (chat by actual usage, each image 5,000). History stays in your browser only.",
       failed: "That failed. Try again in a bit.",
       plazaTab: "Models",
       modelLabel: "Model",
@@ -46,6 +46,8 @@ export function aiCopy(locale: string) {
       plazaUse: "Use this model",
       imagePending: "Image generation is unavailable right now.",
       croppedNote: "FLUX returns a square; cropped to the chosen ratio.",
+      quotaToday: "Free quota today",
+      quotaLeft: "left",
       loginRequired:
         "Sign in to use chat and image generation. The model plaza stays public.",
       loginCta: "Sign in (email code or GitHub)",
@@ -57,7 +59,7 @@ export function aiCopy(locale: string) {
   return {
     title: "免费 AI",
     intro:
-      "在线对话和生图，免费使用。渠道就三个：NVIDIA、Google、Kilo 免费模型都能用；生图（NVIDIA FLUX.2 Klein）上游过滤全拦返回黑图，暂时暂停。回复下面标实际用的模型，选的模型忙不过来会在三渠道里降级。",
+      "在线对话和生图，登录后免费使用。选一个档位就行，回复下面标实际用的档位，忙不过来会自动降级。生图暂时暂停。",
     chatTab: "对话",
     imageTab: "生图",
     chatPlaceholder: "问点什么…",
@@ -71,7 +73,7 @@ export function aiCopy(locale: string) {
     download: "下载图片",
     imageEmpty: "还没生成。描述一下，点生成。",
     limits:
-      "每人限额：对话每分钟 6 条、每天 30 条；生图每分钟 2 张、每天 10 张。对话和生图历史只存本地浏览器。",
+      "免费额度：每账号每天 100,000 token（对话按实际用量扣，生图每张扣 5,000）。历史只存本地浏览器。",
     failed: "没成功，过会儿再试。",
     plazaTab: "模型广场",
     modelLabel: "模型",
@@ -98,6 +100,8 @@ export function aiCopy(locale: string) {
     plazaUse: "用这个模型",
     imagePending: "生图暂时用不了。",
     croppedNote: "FLUX 只出方图，已按所选比例裁切。",
+    quotaToday: "今日免费额度",
+    quotaLeft: "剩余",
     loginRequired: "登录后才能用对话和生图，模型广场可以先逛。",
     loginCta: "去登录（邮箱验证码或 GitHub）",
     trainWarning: "提示词可能用于训练",

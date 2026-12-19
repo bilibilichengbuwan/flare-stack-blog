@@ -23,6 +23,8 @@ const serverEnvSchema = z.object({
   TURNSTILE_SECRET_KEY: z.string().optional(),
   // NVIDIA NIM free API key for the /ai page; unset = Workers AI only.
   NVIDIA_API_KEY: z.string().optional(),
+  // Google AI Studio (Gemini) free-tier key for /ai; unset = pending.
+  GOOGLE_AI_API_KEY: z.string().optional(),
   // Checked where it is used: a value that is not https is ignored there.
   UPDATE_SOURCE_URL: z.string().optional(),
 });

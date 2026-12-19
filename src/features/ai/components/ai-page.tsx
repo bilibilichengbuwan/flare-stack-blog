@@ -1,15 +1,31 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useThemeRecipe } from "@/features/theme/components/theme-recipe";
 import { getLocale } from "@/paraglide/runtime";
 import { aiCopy } from "../ai-copy";
+import {
+  compressImage,
+  cropToRatio,
+  loadChatSessions,
+  loadImageRecords,
+  saveChatSessions,
+  saveImageRecords,
+  type ChatSession,
+  type ChatTurn,
+  type ImageRecord,
+} from "../ai-history";
+import {
+  AI_IMAGE_SIZES,
+  AI_MODELS,
+  aiModelById,
+  DEFAULT_CHAT_MODEL_ID,
+  DEFAULT_IMAGE_MODEL_ID,
+  type AiImageSizeId,
+  type AiModel,
+} from "../ai-models";
 import "./ai-page.css";
 
-interface Turn {
-  role: "user" | "assistant";
-  content: string;
-  model?: string;
-}
+type Tab = "chat" | "image" | "plaza";
 
 async function postJson(
   url: string,
@@ -32,23 +48,54 @@ async function postJson(
   return data;
 }
 
-/** /ai: free chat + image generation. State lives in the page only. */
+function newId(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function formatTime(ts: number, locale: string): string {
+  return new Date(ts).toLocaleString(locale === "en" ? "en-US" : "zh-CN", {
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+/** /ai: free chat + image generation, model picker, local history, plaza. */
 export function AiPage() {
   const { headingAccent } = useThemeRecipe();
-  const copy = aiCopy(getLocale());
-  const [tab, setTab] = useState<"chat" | "image">("chat");
+  const locale = getLocale();
+  const copy = aiCopy(locale);
+  const lang = locale === "en" ? "en" : "zh";
+  const [tab, setTab] = useState<Tab>("chat");
 
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const [chatModelId, setChatModelId] = useState(DEFAULT_CHAT_MODEL_ID);
+  const [turns, setTurns] = useState<ChatTurn[]>([]);
+  const [sessionId, setSessionId] = useState<string>(() => newId());
+  const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [draft, setDraft] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
   const [chatError, setChatError] = useState("");
   const logRef = useRef<HTMLDivElement>(null);
 
+  const [imageModelId, setImageModelId] = useState(DEFAULT_IMAGE_MODEL_ID);
+  const [sizeId, setSizeId] = useState<AiImageSizeId>("square");
   const [prompt, setPrompt] = useState("");
   const [image, setImage] = useState("");
   const [imageModel, setImageModel] = useState("");
+  const [imageNote, setImageNote] = useState("");
   const [imageBusy, setImageBusy] = useState(false);
+  const [polishBusy, setPolishBusy] = useState(false);
   const [imageError, setImageError] = useState("");
+  const [imageRecords, setImageRecords] = useState<ImageRecord[]>([]);
+
+  const [plazaQuery, setPlazaQuery] = useState("");
+  const [plazaKind, setPlazaKind] = useState<"all" | "chat" | "image">("all");
+
+  useEffect(() => {
+    setSessions(loadChatSessions());
+    setImageRecords(loadImageRecords());
+  }, []);
 
   const scrollLog = () => {
     requestAnimationFrame(() => {
@@ -57,10 +104,25 @@ export function AiPage() {
     });
   };
 
+  const persistSession = (nextTurns: ChatTurn[], modelId: string) => {
+    if (nextTurns.length === 0) return;
+    const firstUser = nextTurns.find((t) => t.role === "user");
+    const session: ChatSession = {
+      id: sessionId,
+      title: (firstUser?.content ?? "").slice(0, 40),
+      modelId,
+      updatedAt: Date.now(),
+      turns: nextTurns,
+    };
+    setSessions((prev) =>
+      saveChatSessions([session, ...prev.filter((s) => s.id !== sessionId)]),
+    );
+  };
+
   const sendChat = async () => {
     const text = draft.trim();
     if (!text || chatBusy) return;
-    const next: Turn[] = [...turns, { role: "user", content: text }];
+    const next: ChatTurn[] = [...turns, { role: "user", content: text }];
     setTurns(next);
     setDraft("");
     setChatError("");
@@ -68,41 +130,161 @@ export function AiPage() {
     scrollLog();
     try {
       const data = await postJson("/api/ai/chat", {
+        model: chatModelId,
         messages: next.map(({ role, content }) => ({ role, content })),
       });
-      setTurns([
+      const done: ChatTurn[] = [
         ...next,
         {
           role: "assistant",
           content: typeof data.reply === "string" ? data.reply : "",
           model: typeof data.model === "string" ? data.model : undefined,
         },
-      ]);
+      ];
+      setTurns(done);
+      persistSession(done, chatModelId);
     } catch (error) {
       setChatError(error instanceof Error ? error.message : copy.failed);
+      persistSession(next, chatModelId);
     } finally {
       setChatBusy(false);
       scrollLog();
     }
   };
 
+  const startNewChat = () => {
+    setTurns([]);
+    setSessionId(newId());
+    setChatError("");
+    setDraft("");
+  };
+
+  const restoreSession = (session: ChatSession) => {
+    setTurns(session.turns);
+    setSessionId(session.id);
+    if (aiModelById(session.modelId)?.status === "available") {
+      setChatModelId(session.modelId);
+    }
+    setChatError("");
+    scrollLog();
+  };
+
+  const deleteSession = (id: string) => {
+    setSessions((prev) => saveChatSessions(prev.filter((s) => s.id !== id)));
+    if (id === sessionId) startNewChat();
+  };
+
   const generateImage = async () => {
     const text = prompt.trim();
     if (!text || imageBusy) return;
     setImageError("");
+    setImageNote("");
     setImageBusy(true);
     try {
-      const data = await postJson("/api/ai/image", { prompt: text });
-      setImage(
-        `data:image/jpeg;base64,${typeof data.image === "string" ? data.image : ""}`,
-      );
-      setImageModel(typeof data.model === "string" ? data.model : "");
+      const data = await postJson("/api/ai/image", {
+        prompt: text,
+        model: imageModelId,
+        size: sizeId,
+      });
+      const raw = `data:image/jpeg;base64,${
+        typeof data.image === "string" ? data.image : ""
+      }`;
+      const width = typeof data.width === "number" ? data.width : 1024;
+      const height = typeof data.height === "number" ? data.height : 1024;
+      const native = data.nativeSize === true;
+      const final =
+        !native && width !== height
+          ? await cropToRatio(raw, width, height)
+          : raw;
+      if (!native && width !== height) setImageNote(copy.croppedNote);
+      setImage(final);
+      const modelName = typeof data.model === "string" ? data.model : "";
+      setImageModel(modelName);
+      const thumb = await compressImage(final);
+      const record: ImageRecord = {
+        id: newId(),
+        prompt: text,
+        model: modelName,
+        sizeId,
+        createdAt: Date.now(),
+        thumb,
+      };
+      setImageRecords((prev) => saveImageRecords([record, ...prev]));
     } catch (error) {
       setImageError(error instanceof Error ? error.message : copy.failed);
     } finally {
       setImageBusy(false);
     }
   };
+
+  const polishPrompt = async () => {
+    const text = prompt.trim();
+    if (!text || polishBusy) return;
+    setImageError("");
+    setPolishBusy(true);
+    try {
+      const data = await postJson("/api/ai/chat", {
+        model: "llama-3.1-8b",
+        messages: [
+          {
+            role: "system",
+            content:
+              "You expand short image ideas into one vivid image-generation prompt. Keep the user's subject and intent, add composition, light, style and detail. Reply with the prompt only, no explanation, under 120 words. Use the same language as the user.",
+          },
+          { role: "user", content: text },
+        ],
+      });
+      if (typeof data.reply === "string" && data.reply.trim()) {
+        setPrompt(data.reply.trim().slice(0, 1000));
+      }
+    } catch (error) {
+      setImageError(error instanceof Error ? error.message : copy.failed);
+    } finally {
+      setPolishBusy(false);
+    }
+  };
+
+  const usePlazaModel = (model: AiModel) => {
+    if (model.status !== "available") return;
+    if (model.kind === "chat") {
+      setChatModelId(model.id);
+      setTab("chat");
+    } else {
+      setImageModelId(model.id);
+      setTab("image");
+    }
+  };
+
+  const chatModels = AI_MODELS.filter((m) => m.kind === "chat");
+  const imageModels = AI_MODELS.filter((m) => m.kind === "image");
+  const plazaModels = AI_MODELS.filter((m) => {
+    if (plazaKind !== "all" && m.kind !== plazaKind) return false;
+    const q = plazaQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      m.name.toLowerCase().includes(q) ||
+      m.model.toLowerCase().includes(q) ||
+      m.blurb[lang].toLowerCase().includes(q)
+    );
+  });
+
+  const modelSelect = (
+    models: AiModel[],
+    value: string,
+    onChange: (id: string) => void,
+  ) => (
+    <label className="ai-field">
+      <span>{copy.modelLabel}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        {models.map((m) => (
+          <option key={m.id} value={m.id} disabled={m.status !== "available"}>
+            {m.name}
+            {m.status !== "available" ? `（${copy.pending}）` : ""}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 
   return (
     <section className="ai-page fuwari-card-base fuwari-card-panel fuwari-content-enter">
@@ -115,28 +297,34 @@ export function AiPage() {
       </header>
 
       <div className="ai-tabs" role="tablist">
-        <Button
-          variant={tab === "chat" ? "primary" : "regular"}
-          size="sm"
-          role="tab"
-          aria-selected={tab === "chat"}
-          onClick={() => setTab("chat")}
-        >
-          {copy.chatTab}
-        </Button>
-        <Button
-          variant={tab === "image" ? "primary" : "regular"}
-          size="sm"
-          role="tab"
-          aria-selected={tab === "image"}
-          onClick={() => setTab("image")}
-        >
-          {copy.imageTab}
-        </Button>
+        {(
+          [
+            ["chat", copy.chatTab],
+            ["image", copy.imageTab],
+            ["plaza", copy.plazaTab],
+          ] as Array<[Tab, string]>
+        ).map(([id, label]) => (
+          <Button
+            key={id}
+            variant={tab === id ? "primary" : "regular"}
+            size="sm"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+          >
+            {label}
+          </Button>
+        ))}
       </div>
 
       {tab === "chat" ? (
         <div className="ai-panel">
+          <div className="ai-controls">
+            {modelSelect(chatModels, chatModelId, setChatModelId)}
+            <span className="ai-blurb">
+              {aiModelById(chatModelId)?.blurb[lang]}
+            </span>
+          </div>
           <div className="ai-log" ref={logRef} aria-live="polite">
             {turns.length === 0 ? (
               <p className="ai-empty">{copy.chatEmpty}</p>
@@ -171,13 +359,10 @@ export function AiPage() {
               <Button
                 variant="plain"
                 size="sm"
-                disabled={turns.length === 0 || chatBusy}
-                onClick={() => {
-                  setTurns([]);
-                  setChatError("");
-                }}
+                disabled={chatBusy}
+                onClick={startNewChat}
               >
-                {copy.clear}
+                {copy.newChat}
               </Button>
               <Button
                 variant="primary"
@@ -190,9 +375,86 @@ export function AiPage() {
               </Button>
             </div>
           </div>
+
+          <div className="ai-history">
+            <div className="ai-history-head">
+              <h2>{copy.history}</h2>
+              {sessions.length > 0 ? (
+                <button
+                  type="button"
+                  className="ai-link-btn"
+                  onClick={() => {
+                    setSessions(saveChatSessions([]));
+                    startNewChat();
+                  }}
+                >
+                  {copy.clearAll}
+                </button>
+              ) : null}
+            </div>
+            <p className="ai-history-note">{copy.historyNote}</p>
+            {sessions.length === 0 ? (
+              <p className="ai-empty">{copy.historyEmpty}</p>
+            ) : (
+              <ul className="ai-history-list">
+                {sessions.map((session) => (
+                  <li key={session.id}>
+                    <button
+                      type="button"
+                      className="ai-history-main"
+                      onClick={() => restoreSession(session)}
+                    >
+                      <span className="ai-history-title">
+                        {session.title || copy.chatTab}
+                      </span>
+                      <span className="ai-history-meta">
+                        {aiModelById(session.modelId)?.name ?? session.modelId}
+                        {" · "}
+                        {formatTime(session.updatedAt, locale)}
+                        {" · "}
+                        {copy.restore}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="ai-link-btn"
+                      onClick={() => deleteSession(session.id)}
+                    >
+                      {copy.remove}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
-      ) : (
+      ) : tab === "image" ? (
         <div className="ai-panel">
+          <div className="ai-controls">
+            {modelSelect(imageModels, imageModelId, setImageModelId)}
+            <span className="ai-blurb">
+              {aiModelById(imageModelId)?.blurb[lang]}
+            </span>
+          </div>
+          <div
+            className="ai-controls"
+            role="radiogroup"
+            aria-label={copy.sizeLabel}
+          >
+            <span className="ai-field-label">{copy.sizeLabel}</span>
+            {AI_IMAGE_SIZES.map((size) => (
+              <Button
+                key={size.id}
+                variant={sizeId === size.id ? "primary" : "regular"}
+                size="sm"
+                role="radio"
+                aria-checked={sizeId === size.id}
+                onClick={() => setSizeId(size.id)}
+              >
+                {size.label[lang]}
+              </Button>
+            ))}
+          </div>
           <div className="ai-canvas">
             {image ? (
               <img src={image} alt={prompt} />
@@ -203,6 +465,7 @@ export function AiPage() {
             )}
           </div>
           {imageModel ? <span className="ai-model">{imageModel}</span> : null}
+          {imageNote ? <p className="ai-history-note">{imageNote}</p> : null}
           {imageError ? <p className="ai-error">{imageError}</p> : null}
           <div className="ai-compose">
             <textarea
@@ -223,6 +486,15 @@ export function AiPage() {
                 </a>
               ) : null}
               <Button
+                variant="plain"
+                size="sm"
+                loading={polishBusy}
+                disabled={!prompt.trim() || imageBusy}
+                onClick={() => void polishPrompt()}
+              >
+                {polishBusy ? copy.polishing : copy.polish}
+              </Button>
+              <Button
                 variant="primary"
                 size="sm"
                 loading={imageBusy}
@@ -233,6 +505,154 @@ export function AiPage() {
               </Button>
             </div>
           </div>
+
+          <div className="ai-history">
+            <div className="ai-history-head">
+              <h2>{copy.history}</h2>
+              {imageRecords.length > 0 ? (
+                <button
+                  type="button"
+                  className="ai-link-btn"
+                  onClick={() => setImageRecords(saveImageRecords([]))}
+                >
+                  {copy.clearAll}
+                </button>
+              ) : null}
+            </div>
+            <p className="ai-history-note">
+              {copy.historyNote} {copy.compressedNote}
+            </p>
+            {imageRecords.length === 0 ? (
+              <p className="ai-empty">{copy.historyEmpty}</p>
+            ) : (
+              <ul className="ai-image-history">
+                {imageRecords.map((record) => (
+                  <li key={record.id}>
+                    <button
+                      type="button"
+                      className="ai-thumb"
+                      title={copy.view}
+                      onClick={() => {
+                        setImage(record.thumb);
+                        setImageModel(record.model);
+                        setPrompt(record.prompt);
+                        setImageNote(copy.compressedNote);
+                      }}
+                    >
+                      <img src={record.thumb} alt={record.prompt} />
+                    </button>
+                    <div className="ai-image-meta">
+                      <span className="ai-history-title">{record.prompt}</span>
+                      <span className="ai-history-meta">
+                        {record.model}
+                        {" · "}
+                        {formatTime(record.createdAt, locale)}
+                      </span>
+                      <span className="ai-image-ops">
+                        <button
+                          type="button"
+                          className="ai-link-btn"
+                          onClick={() => setPrompt(record.prompt)}
+                        >
+                          {copy.reuse}
+                        </button>
+                        <button
+                          type="button"
+                          className="ai-link-btn"
+                          onClick={() =>
+                            setImageRecords((prev) =>
+                              saveImageRecords(
+                                prev.filter((r) => r.id !== record.id),
+                              ),
+                            )
+                          }
+                        >
+                          {copy.remove}
+                        </button>
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="ai-panel">
+          <div className="ai-controls">
+            <input
+              className="ai-search"
+              type="search"
+              value={plazaQuery}
+              placeholder={copy.plazaSearch}
+              onChange={(event) => setPlazaQuery(event.target.value)}
+            />
+            {(
+              [
+                ["all", copy.plazaAll],
+                ["chat", copy.plazaChat],
+                ["image", copy.plazaImage],
+              ] as Array<["all" | "chat" | "image", string]>
+            ).map(([id, label]) => (
+              <Button
+                key={id}
+                variant={plazaKind === id ? "primary" : "regular"}
+                size="sm"
+                aria-pressed={plazaKind === id}
+                onClick={() => setPlazaKind(id)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+          {plazaModels.length === 0 ? (
+            <p className="ai-empty">{copy.plazaEmpty}</p>
+          ) : (
+            <ul className="ai-plaza">
+              {plazaModels.map((model) => (
+                <li key={model.id}>
+                  <div className="ai-plaza-main">
+                    <div className="ai-plaza-head">
+                      <span className="ai-plaza-name">{model.name}</span>
+                      <span className="ai-badge" data-status={model.status}>
+                        {model.status === "available"
+                          ? copy.available
+                          : copy.pending}
+                      </span>
+                      <span className="ai-badge" data-kind={model.kind}>
+                        {model.kind === "chat"
+                          ? copy.plazaChat
+                          : copy.plazaImage}
+                      </span>
+                      {model.trainWarning ? (
+                        <span className="ai-badge">{copy.trainWarning}</span>
+                      ) : null}
+                    </div>
+                    <p className="ai-plaza-blurb">{model.blurb[lang]}</p>
+                    <span className="ai-model">
+                      {model.model}
+                      {" · "}
+                      {model.kind === "chat"
+                        ? lang === "en"
+                          ? "6/min, 30/day"
+                          : "每分钟 6 条，每天 30 条"
+                        : lang === "en"
+                          ? "2/min, 10/day"
+                          : "每分钟 2 张，每天 10 张"}
+                    </span>
+                  </div>
+                  <Button
+                    variant="regular"
+                    size="sm"
+                    disabled={model.status !== "available"}
+                    onClick={() => usePlazaModel(model)}
+                  >
+                    {copy.plazaUse}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 

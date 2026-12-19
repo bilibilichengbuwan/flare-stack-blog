@@ -16,6 +16,12 @@ const NEW_YEAR = new Date(2027, 0, 1);
 const SHOW_UNTIL = new Date(2027, 0, 16);
 const DAY_MS = 86_400_000;
 
+/** The seasonal window the countdown line, the red home and the
+ * fireworks share; all of them stop after 15 Jan 2027. */
+export function isNewYearSeason(now: Date): boolean {
+  return now >= SHOW_FROM && now < SHOW_UNTIL;
+}
+
 function lineFor(now: Date): string | null {
   if (now < SHOW_FROM || now >= SHOW_UNTIL) return null;
   const zh = getLocale().startsWith("zh");

@@ -30,6 +30,8 @@ import {
   isTocPlace,
   isWallpaper,
 } from "./options";
+import { Fireworks } from "./fireworks";
+import { isNewYearSeason } from "./new-year";
 import { Sakura } from "./sakura";
 import { etherealStyleScript, useEtherealStyle } from "./style-panel";
 import { Announcement, CategoryChips, SiteStats } from "./widgets";
@@ -83,11 +85,23 @@ function EtherealShell({
     [hostRecipe, style.grid],
   );
 
+  // The New Year season (new-year.tsx): on the home page only, the hue
+  // turns vermilion and fireworks go up, until 15 Jan 2027. Set after
+  // mount so the server markup never disagrees with the visitor's
+  // clock; every other page keeps the visitor's own hue.
+  const [season, setSeason] = useState(false);
+  useEffect(() => {
+    setSeason(isNewYearSeason(new Date()));
+  }, []);
+  const newYearHome = season && pageKind === "home";
+
   // The visitor's hue and card switches, on <html> where the stylesheet
   // reads them; put back when the shell goes.
   useEffect(() => {
     const root = document.documentElement;
-    if (style.hue !== null) {
+    if (newYearHome) {
+      root.style.setProperty("--fuwari-hue", "24");
+    } else if (style.hue !== null) {
       root.style.setProperty("--fuwari-hue", String(style.hue));
     }
     root.dataset.etherealCards = style.cardBorder ? "bordered" : "flat";
@@ -97,7 +111,13 @@ function EtherealShell({
       delete root.dataset.etherealCards;
       delete root.dataset.etherealFollow;
     };
-  }, [style.hue, style.cardBorder, style.cardFollow, siteConfig.primaryHue]);
+  }, [
+    newYearHome,
+    style.hue,
+    style.cardBorder,
+    style.cardFollow,
+    siteConfig.primaryHue,
+  ]);
 
   const gaugeRef = useRef<HTMLDivElement>(null);
   const firstScreenHeight = useCallback(
@@ -141,6 +161,7 @@ function EtherealShell({
         data-layout={layout}
         data-toc={tocPlace}
         data-home={pageKind === "home"}
+        data-new-year={newYearHome || undefined}
         data-focused={pageKind === "focused" || undefined}
         data-instant={traversing}
       >
@@ -223,6 +244,7 @@ function EtherealShell({
         {floatingActions}
         <MobileDock />
         {style.sakura ? <Sakura /> : null}
+        {newYearHome ? <Fireworks /> : null}
       </div>
     </FirstScreenProvider>
   );

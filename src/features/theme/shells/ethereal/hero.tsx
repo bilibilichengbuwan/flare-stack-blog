@@ -21,6 +21,7 @@ import { useBannerFocus } from "@/features/theme/utils/theme-preview-live";
 import { useMotionPresence, useReducedMotion } from "@/hooks/use-motion";
 import { splitGraphemes } from "@/lib/text-graphemes";
 import { m } from "@/paraglide/messages";
+import { NewYearLine } from "./new-year";
 import type { Wallpaper } from "./options";
 
 /** How long the introduction takes to fade once the home page is left. */
@@ -167,6 +168,7 @@ export function Hero({
             >
               <SocialLinks className="flex items-center gap-2" />
             </div>
+            <NewYearLine />
             <IconButton
               size="lg"
               className="ethereal-cue ethereal-rise"

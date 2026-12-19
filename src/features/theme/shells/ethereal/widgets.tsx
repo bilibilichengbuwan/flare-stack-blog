@@ -1,26 +1,107 @@
 import { Link, useRouteContext } from "@tanstack/react-router";
-import { Eye, FileText, Type } from "lucide-react";
+import { ChevronRight, Eye, FileText, Home, Type } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { NavOption } from "@/components/layout/layout-props";
 import { flattenNavOptions } from "@/components/layout/nav-options";
 import { PublicNavLink } from "@/components/layout/public-nav-link";
+import { withCategoryFilter } from "@/features/posts/utils/post-public-search";
 import { orpcClient } from "@/lib/orpc";
 import { getLocale } from "@/paraglide/runtime";
 import { m } from "@/paraglide/messages";
 
 /**
- * The widgets Ethereal adds around the Sidebar Cards: an announcement
- * and the site's numbers. They read
+ * The widgets Ethereal adds around the Sidebar Cards: the category chips
+ * over the home list, an announcement, and the site's numbers. They read
  * the public API from the browser, so the Shell itself stays presentational
  * (and renderable without a query client); each answer is kept for the
  * visit, and a failed read leaves the widget out rather than an error.
  */
 
+/** How many categories the chips bar names before 「更多」. */
+const CHIP_CATEGORIES = 7;
 /** Pages of fifty Posts the statistics read at most. */
 const STATS_MAX_PAGES = 10;
 /** Words a minute of reading stands for, as the Post page counts them. */
 const WORDS_PER_MINUTE = 300;
+
+type Categories = Awaited<ReturnType<typeof orpcClient.categories.list>>;
+
+let categoriesPromise: Promise<Categories> | null = null;
+
+function loadCategories(): Promise<Categories> {
+  categoriesPromise ??= orpcClient.categories.list().catch((error: unknown) => {
+    categoriesPromise = null;
+    throw error;
+  });
+  return categoriesPromise;
+}
+
+/**
+ * The category chips over the home list: every Post first, then the
+ * categories with their counts, each a way into the filtered list.
+ */
+export function CategoryChips() {
+  const [categories, setCategories] = useState<Categories | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    loadCategories()
+      .then((loaded) => {
+        if (live) setCategories(loaded);
+      })
+      .catch(() => {
+        if (live) setCategories([]);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  // While the categories are on their way the bar's place is held with
+  // quiet pills of its own height, so the Post list under it does not
+  // jump down when the answer lands. An empty answer leaves no bar.
+  if (!categories) {
+    return (
+      <div className="ethereal-chips" aria-hidden="true">
+        <Skeleton className="h-[2.125rem] w-20 rounded-full" />
+        <Skeleton className="h-[2.125rem] w-28 rounded-full" />
+        <Skeleton className="h-[2.125rem] w-24 rounded-full" />
+        <Skeleton className="h-[2.125rem] w-16 rounded-full" />
+      </div>
+    );
+  }
+  if (categories.length === 0) return null;
+  const shown = categories.slice(0, CHIP_CATEGORIES);
+  return (
+    <nav
+      className="ethereal-chips fuwari-onload-animation"
+      aria-label={m.categories_title()}
+    >
+      <Link to="/posts" className="ethereal-chip" data-active="true">
+        <Home size={15} aria-hidden="true" />
+        {m.theme_ethereal_chips_all()}
+      </Link>
+      {shown.map((category) => (
+        <Link
+          key={category.id}
+          to="/posts"
+          search={withCategoryFilter(category.name)}
+          className="ethereal-chip"
+        >
+          {category.name}
+          <span className="ethereal-chip-count">{category.postCount}</span>
+        </Link>
+      ))}
+      {categories.length > shown.length ? (
+        <Link to="/posts" className="ethereal-chip ethereal-chips-more">
+          {m.theme_ethereal_chips_more()}
+          <ChevronRight size={15} aria-hidden="true" />
+        </Link>
+      ) : null}
+    </nav>
+  );
+}
 
 /**
  * The announcement: the site's description under its own title, with a way

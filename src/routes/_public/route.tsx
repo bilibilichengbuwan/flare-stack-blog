@@ -128,6 +128,7 @@ function PublicLayout() {
           },
         ]
       : []),
+    { id: "ai", label: m.nav_ai(), href: "/ai", external: false },
     {
       id: "friend-links",
       label: m.nav_friend_links(),

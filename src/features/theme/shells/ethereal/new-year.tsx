@@ -1,14 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { getLocale } from "@/paraglide/runtime";
 
 /**
- * A temporary New Year line on the hand-made home page: one quiet
+ * A temporary New Year line under the home introduction: one quiet
  * sentence with a hairline either side, counting down to 2027.
  *
  * It renders nothing outside 1 Dec 2026 – 15 Jan 2027 (the visitor's
  * local dates), so it removes itself after mid-January; deleting this
- * file, its use in personal-home.tsx and the .ethereal-new-year rules
- * in personal-home.css removes it sooner. The text is set after mount only, so
+ * file, its use in hero.tsx and the .ethereal-new-year rules in
+ * hero.css removes it sooner. The text is set after mount only, so
  * the server markup never disagrees with the visitor's clock.
  */
 const SHOW_FROM = new Date(2026, 11, 1);
@@ -44,7 +44,10 @@ export function NewYearLine() {
 
   if (!line) return null;
   return (
-    <p className="ethereal-new-year">
+    <p
+      className="ethereal-new-year ethereal-rise"
+      style={{ "--ethereal-step": 3 } as CSSProperties}
+    >
       <span aria-hidden="true" />
       {line}
       <span aria-hidden="true" />

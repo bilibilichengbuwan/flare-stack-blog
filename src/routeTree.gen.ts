@@ -22,6 +22,7 @@ import { Route as PublicIndexRouteImport } from './routes/_public/index'
 import { Route as PublicSplatRouteImport } from './routes/_public/$'
 import { Route as PublicAuthRouteRouteImport } from './routes/_public/_auth/route'
 import { Route as PublicUserRouteRouteImport } from './routes/_public/_user/route'
+import { Route as PublicAiRouteImport } from './routes/_public/ai'
 import { Route as PublicFriendLinksRouteImport } from './routes/_public/friend-links'
 import { Route as PublicPostsRouteImport } from './routes/_public/posts'
 import { Route as PublicPrivacyRouteImport } from './routes/_public/privacy'
@@ -63,6 +64,8 @@ import { Route as AdminSettingsIndexRouteImport } from './routes/admin/settings/
 import { Route as AdminSettingsMaintenanceRouteImport } from './routes/admin/settings/maintenance'
 import { Route as AdminSettingsNotificationsRouteImport } from './routes/admin/settings/notifications'
 import { Route as AdminSettingsSiteRouteImport } from './routes/admin/settings/site'
+import { Route as ApiAiChatRouteImport } from './routes/api.ai.chat'
+import { Route as ApiAiImageRouteImport } from './routes/api.ai.image'
 import { Route as ApiAuthSplatRouteImport } from './routes/api.auth.$'
 import { Route as AdminPostsEditIdRouteRouteImport } from './routes/admin/posts/edit.$id/route'
 import { Route as AdminPostsEditIdIndexRouteImport } from './routes/admin/posts/edit.$id/index'
@@ -129,6 +132,11 @@ const PublicAuthRouteRoute = PublicAuthRouteRouteImport.update({
 } as any)
 const PublicUserRouteRoute = PublicUserRouteRouteImport.update({
   id: '/_user',
+  getParentRoute: () => PublicRouteRoute,
+} as any)
+const PublicAiRoute = PublicAiRouteImport.update({
+  id: '/ai',
+  path: '/ai',
   getParentRoute: () => PublicRouteRoute,
 } as any)
 const PublicFriendLinksRoute = PublicFriendLinksRouteImport.update({
@@ -340,6 +348,16 @@ const AdminSettingsSiteRoute = AdminSettingsSiteRouteImport.update({
   path: '/site',
   getParentRoute: () => AdminSettingsRouteRoute,
 } as any)
+const ApiAiChatRoute = ApiAiChatRouteImport.update({
+  id: '/api/ai/chat',
+  path: '/api/ai/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAiImageRoute = ApiAiImageRouteImport.update({
+  id: '/api/ai/image',
+  path: '/api/ai/image',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/$',
   path: '/$',
@@ -381,6 +399,7 @@ export interface FileRoutesByFullPath {
   '/admin/posts': typeof AdminPostsRouteRouteWithChildren
   '/admin/settings': typeof AdminSettingsRouteRouteWithChildren
   '/$': typeof PublicSplatRoute
+  '/ai': typeof PublicAiRoute
   '/friend-links': typeof PublicFriendLinksRoute
   '/posts': typeof PublicPostsRoute
   '/privacy': typeof PublicPrivacyRoute
@@ -413,6 +432,8 @@ export interface FileRoutesByFullPath {
   '/admin/settings/maintenance': typeof AdminSettingsMaintenanceRoute
   '/admin/settings/notifications': typeof AdminSettingsNotificationsRoute
   '/admin/settings/site': typeof AdminSettingsSiteRoute
+  '/api/ai/chat': typeof ApiAiChatRoute
+  '/api/ai/image': typeof ApiAiImageRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/moments/': typeof PublicMomentsIndexRoute
   '/admin/access/': typeof AdminAccessIndexRoute
@@ -435,6 +456,7 @@ export interface FileRoutesByTo {
   '/stats.js': typeof StatsDotjsRoute
   '/': typeof PublicIndexRoute
   '/$': typeof PublicSplatRoute
+  '/ai': typeof PublicAiRoute
   '/friend-links': typeof PublicFriendLinksRoute
   '/posts': typeof PublicPostsRoute
   '/privacy': typeof PublicPrivacyRoute
@@ -467,6 +489,8 @@ export interface FileRoutesByTo {
   '/admin/settings/maintenance': typeof AdminSettingsMaintenanceRoute
   '/admin/settings/notifications': typeof AdminSettingsNotificationsRoute
   '/admin/settings/site': typeof AdminSettingsSiteRoute
+  '/api/ai/chat': typeof ApiAiChatRoute
+  '/api/ai/image': typeof ApiAiImageRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/moments': typeof PublicMomentsIndexRoute
   '/admin/access': typeof AdminAccessIndexRoute
@@ -495,6 +519,7 @@ export interface FileRoutesById {
   '/admin/posts': typeof AdminPostsRouteRouteWithChildren
   '/admin/settings': typeof AdminSettingsRouteRouteWithChildren
   '/_public/$': typeof PublicSplatRoute
+  '/_public/ai': typeof PublicAiRoute
   '/_public/friend-links': typeof PublicFriendLinksRoute
   '/_public/posts': typeof PublicPostsRoute
   '/_public/privacy': typeof PublicPrivacyRoute
@@ -528,6 +553,8 @@ export interface FileRoutesById {
   '/admin/settings/maintenance': typeof AdminSettingsMaintenanceRoute
   '/admin/settings/notifications': typeof AdminSettingsNotificationsRoute
   '/admin/settings/site': typeof AdminSettingsSiteRoute
+  '/api/ai/chat': typeof ApiAiChatRoute
+  '/api/ai/image': typeof ApiAiImageRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/_public/moments/': typeof PublicMomentsIndexRoute
   '/admin/access/': typeof AdminAccessIndexRoute
@@ -556,6 +583,7 @@ export interface FileRouteTypes {
     | '/admin/posts'
     | '/admin/settings'
     | '/$'
+    | '/ai'
     | '/friend-links'
     | '/posts'
     | '/privacy'
@@ -588,6 +616,8 @@ export interface FileRouteTypes {
     | '/admin/settings/maintenance'
     | '/admin/settings/notifications'
     | '/admin/settings/site'
+    | '/api/ai/chat'
+    | '/api/ai/image'
     | '/api/auth/$'
     | '/moments/'
     | '/admin/access/'
@@ -610,6 +640,7 @@ export interface FileRouteTypes {
     | '/stats.js'
     | '/'
     | '/$'
+    | '/ai'
     | '/friend-links'
     | '/posts'
     | '/privacy'
@@ -642,6 +673,8 @@ export interface FileRouteTypes {
     | '/admin/settings/maintenance'
     | '/admin/settings/notifications'
     | '/admin/settings/site'
+    | '/api/ai/chat'
+    | '/api/ai/image'
     | '/api/auth/$'
     | '/moments'
     | '/admin/access'
@@ -669,6 +702,7 @@ export interface FileRouteTypes {
     | '/admin/posts'
     | '/admin/settings'
     | '/_public/$'
+    | '/_public/ai'
     | '/_public/friend-links'
     | '/_public/posts'
     | '/_public/privacy'
@@ -702,6 +736,8 @@ export interface FileRouteTypes {
     | '/admin/settings/maintenance'
     | '/admin/settings/notifications'
     | '/admin/settings/site'
+    | '/api/ai/chat'
+    | '/api/ai/image'
     | '/api/auth/$'
     | '/_public/moments/'
     | '/admin/access/'
@@ -732,6 +768,8 @@ export interface RootRouteChildren {
   MomentsAtomDotxmlRoute: typeof MomentsAtomDotxmlRoute
   MomentsFeedDotjsonRoute: typeof MomentsFeedDotjsonRoute
   MomentsRssDotxmlRoute: typeof MomentsRssDotxmlRoute
+  ApiAiChatRoute: typeof ApiAiChatRoute
+  ApiAiImageRoute: typeof ApiAiImageRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -825,6 +863,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof PublicUserRouteRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
+    '/_public/ai': {
+      id: '/_public/ai'
+      path: '/ai'
+      fullPath: '/ai'
+      preLoaderRoute: typeof PublicAiRouteImport
       parentRoute: typeof PublicRouteRoute
     }
     '/_public/friend-links': {
@@ -1114,6 +1159,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSettingsSiteRouteImport
       parentRoute: typeof AdminSettingsRouteRoute
     }
+    '/api/ai/chat': {
+      id: '/api/ai/chat'
+      path: '/api/ai/chat'
+      fullPath: '/api/ai/chat'
+      preLoaderRoute: typeof ApiAiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai/image': {
+      id: '/api/ai/image'
+      path: '/api/ai/image'
+      fullPath: '/api/ai/image'
+      preLoaderRoute: typeof ApiAiImageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/$'
@@ -1190,6 +1249,7 @@ interface PublicRouteRouteChildren {
   PublicAuthRouteRoute: typeof PublicAuthRouteRouteWithChildren
   PublicUserRouteRoute: typeof PublicUserRouteRouteWithChildren
   PublicSplatRoute: typeof PublicSplatRoute
+  PublicAiRoute: typeof PublicAiRoute
   PublicFriendLinksRoute: typeof PublicFriendLinksRoute
   PublicPostsRoute: typeof PublicPostsRoute
   PublicPrivacyRoute: typeof PublicPrivacyRoute
@@ -1205,6 +1265,7 @@ const PublicRouteRouteChildren: PublicRouteRouteChildren = {
   PublicAuthRouteRoute: PublicAuthRouteRouteWithChildren,
   PublicUserRouteRoute: PublicUserRouteRouteWithChildren,
   PublicSplatRoute: PublicSplatRoute,
+  PublicAiRoute: PublicAiRoute,
   PublicFriendLinksRoute: PublicFriendLinksRoute,
   PublicPostsRoute: PublicPostsRoute,
   PublicPrivacyRoute: PublicPrivacyRoute,
@@ -1344,6 +1405,8 @@ const rootRouteChildren: RootRouteChildren = {
   MomentsAtomDotxmlRoute: MomentsAtomDotxmlRoute,
   MomentsFeedDotjsonRoute: MomentsFeedDotjsonRoute,
   MomentsRssDotxmlRoute: MomentsRssDotxmlRoute,
+  ApiAiChatRoute: ApiAiChatRoute,
+  ApiAiImageRoute: ApiAiImageRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

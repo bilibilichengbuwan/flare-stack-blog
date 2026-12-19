@@ -203,7 +203,7 @@
   "login_submitting": "登录中...",
   "login_code_sending": "发送中...",
   "login_code_title": "请查收邮件",
-  "login_code_desc": "我们已向 {email} 发送了 6 位验证码，10 分钟内有效。",
+  "login_code_desc": "我们已向 {email} 发送了 6 位验证码，10 分钟内有效。如果没收到邮件，请查看垃圾箱。",
   "login_code_label": "验证码",
   "login_code_submit": "登录",
   "login_code_resend": "重新发送",

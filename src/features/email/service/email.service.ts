@@ -38,6 +38,36 @@ function resolveTransportSecurity(port: number) {
   };
 }
 
+/**
+ * Self-hosted mailbox delivery port (mail-api.chengbuwan.com): when the
+ * configured host is the mail-api host, the password field holds its API
+ * token and mail goes through the queue instead of SMTP.
+ */
+const MAIL_API_HOST = "mail-api.chengbuwan.com";
+
+async function sendViaMailApi(
+  email: ConfiguredEmailConfig,
+  message: { to: string; subject: string; html: string },
+) {
+  const res = await fetch(`https://${MAIL_API_HOST}/send`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${email.password}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      to: message.to,
+      subject: message.subject,
+      html: message.html,
+      text: emailHtmlToText(message.html),
+      from_name: email.senderName || undefined,
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`mail-api send failed: HTTP ${res.status}`);
+  }
+}
+
 function getSmtpAuthTypes(): AuthType[] {
   return ["plain", "login", "cram-md5"];
 }
@@ -152,28 +182,44 @@ export async function testEmailConnection(
       resolveSiteConfig(await ConfigRepo.getSystemConfig(context.db)),
     );
 
-    const { WorkerMailer } = await import("worker-mailer");
-    await WorkerMailer.send(
-      {
-        host,
-        port,
-        authType: getSmtpAuthTypes(),
-        credentials: {
-          username,
-          password,
-        },
-        ...security,
-      },
-      {
-        from: {
-          name: senderName,
-          email: senderAddress,
-        },
-        to: context.session.user.email,
-        subject: m.settings_email_test_mail_subject({}, { locale: LOCALE }),
-        html: renderToStaticMarkup(TestEmail({ locale: LOCALE, site })),
-      },
+    const testSubject = m.settings_email_test_mail_subject(
+      {},
+      { locale: LOCALE },
     );
+    const testHtml = renderToStaticMarkup(TestEmail({ locale: LOCALE, site }));
+    if (host.trim() === MAIL_API_HOST) {
+      await sendViaMailApi(
+        { host, port, username, password, senderAddress, senderName },
+        {
+          to: context.session.user.email,
+          subject: testSubject,
+          html: testHtml,
+        },
+      );
+    } else {
+      const { WorkerMailer } = await import("worker-mailer");
+      await WorkerMailer.send(
+        {
+          host,
+          port,
+          authType: getSmtpAuthTypes(),
+          credentials: {
+            username,
+            password,
+          },
+          ...security,
+        },
+        {
+          from: {
+            name: senderName,
+            email: senderAddress,
+          },
+          to: context.session.user.email,
+          subject: testSubject,
+          html: testHtml,
+        },
+      );
+    }
 
     await recordEmailTest(context, data, null);
     return ok({ success: true });
@@ -300,29 +346,37 @@ export async function sendEmail(
   try {
     const security = resolveTransportSecurity(email.port);
 
-    const { WorkerMailer } = await import("worker-mailer");
-    await WorkerMailer.send(
-      {
-        host: email.host,
-        port: email.port,
-        authType: getSmtpAuthTypes(),
-        credentials: {
-          username: email.username,
-          password: email.password,
-        },
-        ...security,
-      },
-      {
-        from: {
-          name: email.senderName,
-          email: email.senderAddress,
-        },
+    if (email.host.trim() === MAIL_API_HOST) {
+      await sendViaMailApi(email, {
         to: options.to,
         subject: options.subject,
         html: options.html,
-        headers: options.headers,
-      },
-    );
+      });
+    } else {
+      const { WorkerMailer } = await import("worker-mailer");
+      await WorkerMailer.send(
+        {
+          host: email.host,
+          port: email.port,
+          authType: getSmtpAuthTypes(),
+          credentials: {
+            username: email.username,
+            password: email.password,
+          },
+          ...security,
+        },
+        {
+          from: {
+            name: email.senderName,
+            email: email.senderAddress,
+          },
+          to: options.to,
+          subject: options.subject,
+          html: options.html,
+          headers: options.headers,
+        },
+      );
+    }
   } catch (error) {
     const locale = serverEnv(context.env).LOCALE;
     const errorMessage =

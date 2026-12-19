@@ -109,6 +109,10 @@ export const EmailLayout = ({
                   fontSize: "12px",
                 }}
               >
+                {locale === "en"
+                  ? "If you don't see our emails, check your spam folder."
+                  : "如果没收到邮件，请查看垃圾箱。"}
+                <br />
                 &copy; {new Date().getUTCFullYear()} {site.title}
               </td>
             </tr>

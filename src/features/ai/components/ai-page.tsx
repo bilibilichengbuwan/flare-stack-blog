@@ -32,6 +32,15 @@ import "./ai-page.css";
 
 type Tab = "chat" | "image" | "plaza";
 
+/** Error whose message is safe to show as-is (already masked). */
+class AiError extends Error {}
+
+function errorText(error: unknown): string {
+  // Anything that is not a pre-masked AiError (network down, etc.) shows
+  // as a bare 429, same as an upstream failure.
+  return error instanceof AiError && error.message ? error.message : "429";
+}
+
 async function postJson(
   url: string,
   body: unknown,
@@ -46,9 +55,12 @@ async function postJson(
     unknown
   >;
   if (!response.ok) {
-    throw new Error(
-      typeof data.error === "string" ? data.error : `http ${response.status}`,
-    );
+    // Upstream failures arrive masked as a bare 429 and stay bare here.
+    // Only the user's own quota message and input/login guidance
+    // (status < 429) pass through; no real error text ever shows.
+    const message = typeof data.error === "string" ? data.error : "";
+    const showMessage = data.code === "QUOTA_EXCEEDED" || response.status < 429;
+    throw new AiError(showMessage && message ? message : "429");
   }
   return data;
 }
@@ -206,7 +218,7 @@ export function AiPage() {
       setTurns(done);
       persistSession(done, chatModelId);
     } catch (error) {
-      setChatError(error instanceof Error ? error.message : copy.failed);
+      setChatError(errorText(error));
       persistSession(next, chatModelId);
     } finally {
       setChatBusy(false);
@@ -253,7 +265,7 @@ export function AiPage() {
         a.click();
       }
     } catch (error) {
-      setChatError(error instanceof Error ? error.message : copy.failed);
+      setChatError(errorText(error));
     } finally {
       setFilesBusy(false);
     }
@@ -297,7 +309,7 @@ export function AiPage() {
       };
       setImageRecords((prev) => saveImageRecords([record, ...prev]));
     } catch (error) {
-      setImageError(error instanceof Error ? error.message : copy.failed);
+      setImageError(errorText(error));
     } finally {
       setImageBusy(false);
     }
@@ -310,7 +322,7 @@ export function AiPage() {
     setPolishBusy(true);
     try {
       const data = await postJson("/api/ai/chat", {
-        model: "kilo-auto-free",
+        model: "tier-fast",
         messages: [
           {
             role: "system",
@@ -324,7 +336,7 @@ export function AiPage() {
         setPrompt(data.reply.trim().slice(0, 1000));
       }
     } catch (error) {
-      setImageError(error instanceof Error ? error.message : copy.failed);
+      setImageError(errorText(error));
     } finally {
       setPolishBusy(false);
     }

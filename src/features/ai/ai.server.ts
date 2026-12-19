@@ -61,6 +61,17 @@ function fail(message: string, status: number): Response {
   return json({ error: message }, status);
 }
 
+/**
+ * Upstream/channel failure, masked: whatever actually went wrong
+ * (timeout, upstream 429/5xx, empty reply, content filter, every channel
+ * down), the client only ever sees a bare 429. Real reasons stay in
+ * server logs via console.log at the call sites. The user's own quota
+ * exhaustion is separate (quotaExceeded) and keeps its recovery hint.
+ */
+function upstream429(): Response {
+  return json({ error: "429" }, 429);
+}
+
 async function readJsonBody(
   request: Request,
   maxBytes: number,
@@ -240,9 +251,16 @@ function planWindows(userId: string) {
   }));
 }
 
-async function peekQuota(userId: string): Promise<QuotaWindowState[]> {
-  const limiter = await quotaLimiter(userId);
-  return limiter.peekQuotaWindows({ windows: planWindows(userId) });
+async function peekQuota(userId: string): Promise<QuotaWindowState[] | null> {
+  try {
+    const limiter = await quotaLimiter(userId);
+    return await limiter.peekQuotaWindows({ windows: planWindows(userId) });
+  } catch (error) {
+    console.log(
+      `ai quota peek failed err=${error instanceof Error ? error.message : "unknown"}`,
+    );
+    return null;
+  }
 }
 
 async function chargeQuota(
@@ -307,6 +325,7 @@ export async function handleAiQuota(
   const userId = await requireUserId(request, env);
   if (!userId) return loginRequired();
   const windows = await peekQuota(userId);
+  if (!windows) return upstream429();
   return json({
     quota: quotaPayload(windows, undefined, userPlan(userId)),
     imageCost: AI_IMAGE_TOKEN_COST,
@@ -329,8 +348,9 @@ export async function handleAiChat(
     interval: "1m",
     key: `ai-chat-minute:${userId}`,
   });
-  if (minute) return fail("问得太快了，歇一分钟再试。", 429);
+  if (minute) return upstream429();
   const quotaBefore = await peekQuota(userId);
+  if (!quotaBefore) return upstream429();
   if (quotaBefore.some((w) => w.remaining <= 0)) {
     return quotaExceeded(quotaBefore);
   }
@@ -413,7 +433,8 @@ export async function handleAiChat(
       // Timeout / 429 / 5xx: next candidate, no quota charged.
     }
   }
-  return fail("AI 暂时用不了，过会儿再试。", 502);
+  console.log(`ai chat all channels failed attempts=${attempts}`);
+  return upstream429();
 }
 
 function stripThink(text: string): string {
@@ -512,8 +533,9 @@ export async function handleAiImage(
     interval: "1m",
     key: `ai-image-minute:${userId}`,
   });
-  if (minute) return fail("生图太频繁了，歇一分钟再试。", 429);
+  if (minute) return upstream429();
   const quotaBefore = await peekQuota(userId);
+  if (!quotaBefore) return upstream429();
   if (quotaBefore.some((w) => w.remaining < AI_IMAGE_TOKEN_COST)) {
     return quotaExceeded(quotaBefore);
   }
@@ -590,7 +612,7 @@ export async function handleAiImage(
     }
     if (!image) {
       console.log(`ai image failed errors=${errors.join(" | ")}`);
-      return fail(`生图暂时用不了，过会儿再试。（${errors.join("；")}）`, 502);
+      return upstream429();
     }
     console.log(`ai image tier=${picked.tier} model=${source}`);
     const windows = await chargeQuota(userId, AI_IMAGE_TOKEN_COST);
@@ -603,8 +625,11 @@ export async function handleAiImage(
       nativeSize: true,
       quota: quotaPayload(windows, AI_IMAGE_TOKEN_COST, userPlan(userId)),
     });
-  } catch {
-    return fail("生图暂时用不了，过会儿再试。", 502);
+  } catch (error) {
+    console.log(
+      `ai image error err=${error instanceof Error ? error.message : "unknown"}`,
+    );
+    return upstream429();
   }
 }
 
@@ -636,6 +661,19 @@ async function storeCall(
   }>;
 }
 
+/** Store relay passthrough, with upstream 5xx masked to a bare 429. */
+function storeJson(
+  res: { status: number; json?: unknown },
+  what: string,
+  fallback: unknown = {},
+): Response {
+  if (res.status >= 500) {
+    console.log(`ai store ${what} status=${res.status}`);
+    return upstream429();
+  }
+  return json(res.json ?? fallback, res.status);
+}
+
 export async function handleAiChats(
   request: Request,
   env: Env,
@@ -644,13 +682,13 @@ export async function handleAiChats(
   if (!userId) return loginRequired();
   if (request.method === "GET") {
     const res = await storeCall(userId, "GET", "/chats");
-    return json(res.json ?? { chats: [] }, res.status);
+    return storeJson(res, "chats list", { chats: [] });
   }
   if (request.method === "POST") {
     const body = await readJsonBody(request, 512 * 1024);
     if (body === null) return fail("请求格式不对，或内容太长。", 400);
     const res = await storeCall(userId, "POST", "/chats", body);
-    return json(res.json ?? {}, res.status);
+    return storeJson(res, "chats save");
   }
   return fail("只允许 GET/POST。", 405);
 }
@@ -663,7 +701,7 @@ export async function handleAiChatDelete(
   const userId = await requireUserId(request, env);
   if (!userId) return loginRequired();
   const res = await storeCall(userId, "DELETE", `/chats/${chatId}`);
-  return json(res.json ?? {}, res.status);
+  return storeJson(res, "chats delete");
 }
 
 export async function handleAiFiles(
@@ -675,7 +713,7 @@ export async function handleAiFiles(
   const body = await readJsonBody(request, 2 * 1024 * 1024 + 65536);
   if (body === null) return fail("文件包太大或格式不对。", 400);
   const res = await storeCall(userId, "POST", "/files", body);
-  return json(res.json ?? {}, res.status);
+  return storeJson(res, "files create");
 }
 
 export async function handleAiFileDownload(
@@ -687,8 +725,12 @@ export async function handleAiFileDownload(
   if (!userId) return loginRequired();
   const res = await storeCall(userId, "GET", `/files/${fileId}`);
   if (res.status !== 200 || !res.blob) {
+    if (res.status >= 500) {
+      console.log(`ai store files download status=${res.status}`);
+      return upstream429();
+    }
     return json(
-      res.json ?? { error: "文件已过期或不存在。" },
+      { error: "文件已过期或不存在。" },
       res.status === 200 ? 410 : res.status,
     );
   }

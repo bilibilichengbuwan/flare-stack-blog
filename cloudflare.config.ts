@@ -62,9 +62,6 @@ export default defineConfig((ctx) => {
         QUEUE: bindings.queue({ name: queueName }),
         // Resizes public images in the Worker; billed per unique transform.
         IMAGES: bindings.images(),
-        // Workers AI: fallback for the free /ai page (NVIDIA NIM is primary
-        // when the NVIDIA_API_KEY secret is set on the Worker).
-        AI: bindings.ai(),
       },
       // Durable Objects are reached through `exports` from `cloudflare:workers`,
       // so they need no binding. Once deployed this way, rolling back to a

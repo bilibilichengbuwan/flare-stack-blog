@@ -224,7 +224,7 @@ export function AiPage() {
     setPolishBusy(true);
     try {
       const data = await postJson("/api/ai/chat", {
-        model: "llama-3.1-8b",
+        model: "kilo-auto-free",
         messages: [
           {
             role: "system",
@@ -464,6 +464,9 @@ export function AiPage() {
               </p>
             )}
           </div>
+          {aiModelById(imageModelId)?.status !== "available" ? (
+            <p className="ai-history-note">{copy.imagePending}</p>
+          ) : null}
           {imageModel ? <span className="ai-model">{imageModel}</span> : null}
           {imageNote ? <p className="ai-history-note">{imageNote}</p> : null}
           {imageError ? <p className="ai-error">{imageError}</p> : null}
@@ -498,7 +501,10 @@ export function AiPage() {
                 variant="primary"
                 size="sm"
                 loading={imageBusy}
-                disabled={!prompt.trim()}
+                disabled={
+                  !prompt.trim() ||
+                  aiModelById(imageModelId)?.status !== "available"
+                }
                 onClick={() => void generateImage()}
               >
                 {copy.generate}

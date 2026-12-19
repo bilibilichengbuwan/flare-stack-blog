@@ -4,7 +4,7 @@ export function aiCopy(locale: string) {
     return {
       title: "Free AI",
       intro:
-        "Chat and image generation, free to use here. Pick a model for chat and images: Cloudflare Workers AI and the Kilo free gateway work today, NVIDIA and Google are pending. Replies name the model that actually answered.",
+        "Chat and image generation, free to use here. Channels: Kilo free models work today; NVIDIA and Google join once their keys are wired. Image generation runs on NVIDIA FLUX and is pending that key. Replies name the model that actually answered.",
       chatTab: "Chat",
       imageTab: "Image",
       chatPlaceholder: "Ask something…",
@@ -44,6 +44,7 @@ export function aiCopy(locale: string) {
       plazaImage: "Image",
       plazaEmpty: "No model matches.",
       plazaUse: "Use this model",
+      imagePending: "Image generation is pending the NVIDIA key.",
       croppedNote: "FLUX returns a square; cropped to the chosen ratio.",
       trainWarning: "Prompts may be used for training",
       compressedNote:
@@ -53,7 +54,7 @@ export function aiCopy(locale: string) {
   return {
     title: "免费 AI",
     intro:
-      "在线对话和生图，免费使用。对话和生图都能选模型，渠道有 Cloudflare Workers AI 和 Kilo 免费网关，NVIDIA、Google 待接入。回复下面标实际用的模型，选的模型忙不过来会自动降级。",
+      "在线对话和生图，免费使用。渠道就三个：Kilo 免费模型现在能用，NVIDIA、Google 待配 key 接入；生图走 NVIDIA FLUX，key 接入前暂不可用。回复下面标实际用的模型，选的模型忙不过来会在三渠道里降级。",
     chatTab: "对话",
     imageTab: "生图",
     chatPlaceholder: "问点什么…",
@@ -92,6 +93,7 @@ export function aiCopy(locale: string) {
     plazaImage: "生图",
     plazaEmpty: "没有匹配的模型。",
     plazaUse: "用这个模型",
+    imagePending: "生图待 NVIDIA 接入，暂时用不了。",
     croppedNote: "FLUX 只出方图，已按所选比例裁切。",
     trainWarning: "提示词可能用于训练",
     compressedNote: "历史里存的是压缩图，要原图请在生成后直接下载。",

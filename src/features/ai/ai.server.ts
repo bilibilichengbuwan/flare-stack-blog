@@ -1,6 +1,7 @@
 import { serverEnv } from "@/lib/env/server.env";
 import { enforceIpRateLimit } from "@/lib/http/rate-limit";
 import {
+  AI_MODELS,
   aiImageSize,
   aiModelById,
   DEFAULT_CHAT_MODEL_ID,
@@ -11,10 +12,10 @@ import {
 /**
  * Free AI for visitors: chat + image generation.
  *
- * Provider order: NVIDIA NIM (secret `NVIDIA_API_KEY` on this Worker) first,
- * Cloudflare Workers AI as the fallback, so the page works before the key is
- * set and keeps working if NVIDIA rate-limits. The response names the model
- * that actually answered; nothing here pretends the fallback is NVIDIA.
+ * Channels are NVIDIA, Google and Kilo only. Kilo free models run keyless
+ * today; NVIDIA (`NVIDIA_API_KEY`) and Google (`GOOGLE_AI_API_KEY`) join
+ * when their secrets are set. Fallback stays inside these three channels
+ * and the response names the model that actually answered.
  *
  * Abuse control is per-IP (the blog's Durable Object rate limiter) plus hard
  * input caps. Chat: 6/min + 30/day. Image: 2/min + 10/day.
@@ -26,8 +27,6 @@ const NVIDIA_CHAT_MODEL = "qwen/qwen4-35b-a3b";
 const NVIDIA_IMAGE_URL =
   "https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-schnell";
 const NVIDIA_IMAGE_MODEL = "black-forest-labs/flux.1-schnell";
-
-const CF_CHAT_FALLBACK_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast";
 
 const CHAT_LIMITS = {
   bodyBytes: 32 * 1024,
@@ -182,30 +181,6 @@ async function openAiChat(
   };
 }
 
-async function cloudflareChat(
-  env: Env,
-  messages: ChatMessage[],
-  model: string,
-): Promise<{ reply: string; model: string }> {
-  const run = async (model: string) => {
-    const out: unknown = await env.AI.run(
-      model as never,
-      {
-        messages,
-        max_tokens: CHAT_LIMITS.maxTokens,
-        temperature: 0.6,
-      } as never,
-    );
-    if (typeof out === "string") return out;
-    const record = out as { response?: unknown; result?: unknown } | null;
-    const text = record?.response ?? record?.result;
-    return typeof text === "string" ? text : "";
-  };
-  const reply = await run(model);
-  if (!reply.trim()) throw new Error("cloudflare empty reply");
-  return { reply, model };
-}
-
 export async function handleAiChat(
   request: Request,
   env: Env,
@@ -235,74 +210,52 @@ export async function handleAiChat(
   const picked: AiModel =
     requested.kind === "chat" ? requested : aiModelById(DEFAULT_CHAT_MODEL_ID)!;
 
-  const apiKey = serverEnv(env).NVIDIA_API_KEY;
-  if (picked.provider === "kilo") {
+  const envVars = serverEnv(env);
+  // Try the picked model, then the other channels that can run today:
+  // Kilo keyless always, Google/NVIDIA when their secrets exist.
+  const candidates: AiModel[] = [
+    picked,
+    ...AI_MODELS.filter(
+      (m) =>
+        m.kind === "chat" && m.id !== picked.id && m.status === "available",
+    ),
+    ...AI_MODELS.filter(
+      (m) =>
+        m.kind === "chat" &&
+        m.id !== picked.id &&
+        ((m.provider === "google" && envVars.GOOGLE_AI_API_KEY) ||
+          (m.provider === "nvidia" && envVars.NVIDIA_API_KEY)),
+    ),
+  ];
+  for (const candidate of candidates) {
     try {
-      const { reply, model } = await openAiChat(
-        KILO_CHAT_URL,
-        picked.model,
-        messages,
-      );
-      return json({
-        reply: stripThink(reply),
-        model,
-        provider: "kilo",
-        requestedModel: picked.id,
-      });
-    } catch {
-      // Kilo busy / anonymous pool exhausted: fall through to Workers AI.
-    }
-  }
-  const googleKey = serverEnv(env).GOOGLE_AI_API_KEY;
-  if (picked.provider === "google" && googleKey) {
-    try {
-      const { reply, model } = await openAiChat(
-        GOOGLE_CHAT_URL,
-        picked.model,
-        messages,
-        googleKey,
-      );
-      return json({
-        reply: stripThink(reply),
-        model,
-        provider: "google",
-        requestedModel: picked.id,
-      });
-    } catch {
-      // Fall through to Workers AI.
-    }
-  }
-  if (picked.provider === "nvidia" && apiKey) {
-    try {
-      const reply = await nvidiaChat(apiKey, messages);
-      return json({
-        reply: stripThink(reply),
-        model: NVIDIA_CHAT_MODEL,
-        provider: "nvidia",
-        requestedModel: picked.id,
-      });
-    } catch {
-      // NVIDIA down / rate-limited / slow: fall through to Workers AI.
-    }
-  }
-  // Selected Workers AI model first, then the small fast one as the net.
-  const chain =
-    picked.provider === "cloudflare"
-      ? [picked.model, CF_CHAT_FALLBACK_MODEL]
-      : [aiModelById(DEFAULT_CHAT_MODEL_ID)!.model, CF_CHAT_FALLBACK_MODEL];
-  for (const model of new Set(chain)) {
-    try {
-      const { reply } = await cloudflareChat(env, messages, model);
-      const text = stripThink(reply);
+      const result =
+        candidate.provider === "kilo"
+          ? await openAiChat(KILO_CHAT_URL, candidate.model, messages)
+          : candidate.provider === "google" && envVars.GOOGLE_AI_API_KEY
+            ? await openAiChat(
+                GOOGLE_CHAT_URL,
+                candidate.model,
+                messages,
+                envVars.GOOGLE_AI_API_KEY,
+              )
+            : candidate.provider === "nvidia" && envVars.NVIDIA_API_KEY
+              ? {
+                  reply: await nvidiaChat(envVars.NVIDIA_API_KEY, messages),
+                  model: NVIDIA_CHAT_MODEL,
+                }
+              : null;
+      if (!result) continue;
+      const text = stripThink(result.reply);
       if (!text) continue;
       return json({
         reply: text,
-        model,
-        provider: "cloudflare",
+        model: result.model,
+        provider: candidate.provider,
         requestedModel: picked.id,
       });
     } catch {
-      // Try the next model in the chain.
+      // Busy / rate-limited channel: try the next one.
     }
   }
   return fail("AI 暂时用不了，过会儿再试。", 502);
@@ -345,37 +298,6 @@ async function nvidiaImage(
   return base64;
 }
 
-async function cloudflareImage(
-  env: Env,
-  prompt: string,
-  model: AiModel,
-  width: number,
-  height: number,
-): Promise<string> {
-  // FLUX.1 Schnell only takes prompt + steps and always returns a square;
-  // the page crops it to the chosen ratio. Leonardo models take real sizes.
-  const input = model.nativeSize
-    ? model.id === "leonardo-phoenix"
-      ? { prompt, width, height, num_steps: 25, guidance: 2 }
-      : { prompt, width, height, steps: 20, guidance: 4.5 }
-    : { prompt, steps: 4 };
-  const out: unknown = await env.AI.run(model.model as never, input as never);
-  if (out && typeof out === "object" && "image" in out) {
-    const image = (out as { image?: unknown }).image;
-    if (typeof image === "string" && image) return image;
-  }
-  if (out instanceof ReadableStream) {
-    const buffer = await new Response(out).arrayBuffer();
-    let binary = "";
-    const bytes = new Uint8Array(buffer);
-    for (let i = 0; i < bytes.length; i += 0x8000) {
-      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    }
-    return btoa(binary);
-  }
-  throw new Error("cloudflare empty image");
-}
-
 export async function handleAiImage(
   request: Request,
   env: Env,
@@ -416,53 +338,30 @@ export async function handleAiImage(
   const size = aiImageSize((body as { size?: unknown }).size);
 
   const apiKey = serverEnv(env).NVIDIA_API_KEY;
-  if (picked.provider === "nvidia" && apiKey) {
-    try {
-      const image = await nvidiaImage(
-        apiKey,
-        prompt.trim(),
-        size.width,
-        size.height,
-      );
-      return json({
-        image,
-        model: NVIDIA_IMAGE_MODEL,
-        provider: "nvidia",
-        requestedModel: picked.id,
-        size: size.id,
-        width: size.width,
-        height: size.height,
-      });
-    } catch {
-      // Fall through to Workers AI.
-    }
+  if (!apiKey) {
+    return fail(
+      "生图待 NVIDIA 接入，暂时用不了。对话可以先用 Kilo 免费模型。",
+      503,
+    );
   }
-  const chain =
-    picked.provider === "cloudflare"
-      ? [picked, aiModelById(DEFAULT_IMAGE_MODEL_ID)!]
-      : [aiModelById(DEFAULT_IMAGE_MODEL_ID)!];
-  for (const model of new Map(chain.map((m) => [m.id, m])).values()) {
-    try {
-      const image = await cloudflareImage(
-        env,
-        prompt.trim(),
-        model,
-        size.width,
-        size.height,
-      );
-      return json({
-        image,
-        model: model.model,
-        provider: "cloudflare",
-        requestedModel: picked.id,
-        size: size.id,
-        width: size.width,
-        height: size.height,
-        nativeSize: Boolean(model.nativeSize),
-      });
-    } catch {
-      // Try the next model in the chain.
-    }
+  try {
+    const image = await nvidiaImage(
+      apiKey,
+      prompt.trim(),
+      size.width,
+      size.height,
+    );
+    return json({
+      image,
+      model: NVIDIA_IMAGE_MODEL,
+      provider: "nvidia",
+      requestedModel: picked.id,
+      size: size.id,
+      width: size.width,
+      height: size.height,
+      nativeSize: true,
+    });
+  } catch {
+    return fail("生图暂时用不了，过会儿再试。", 502);
   }
-  return fail("生图暂时用不了，过会儿再试。", 502);
 }

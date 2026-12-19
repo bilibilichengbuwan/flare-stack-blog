@@ -2,10 +2,10 @@
  * The free models the /ai page offers, shared by the page and the API so the
  * picker, the plaza and the server whitelist never drift apart.
  *
- * `available` models run today on Cloudflare Workers AI. The NVIDIA entries
- * are listed honestly as pending: the key lives in another Worker's secret,
- * so until it is wired up here they are not selectable and never pretend to
- * answer. When the key lands, flip `status` and the server picks them up.
+ * Channels are NVIDIA, Google and Kilo only (owner's call; Cloudflare
+ * Workers AI was removed). Kilo free models run today keyless. NVIDIA and
+ * Google entries are pending their API keys: not selectable, never pretend
+ * to answer. When a key lands, flip `status` and the server picks it up.
  */
 
 export type AiModelKind = "chat" | "image";
@@ -16,7 +16,7 @@ export interface AiModel {
   id: string;
   kind: AiModelKind;
   name: string;
-  provider: "cloudflare" | "nvidia" | "kilo" | "google";
+  provider: "nvidia" | "kilo" | "google";
   /** Provider-side model name, shown under replies and in the plaza. */
   model: string;
   status: AiModelStatus;
@@ -28,42 +28,6 @@ export interface AiModel {
 }
 
 export const AI_MODELS: AiModel[] = [
-  {
-    id: "llama-3.3-70b",
-    kind: "chat",
-    name: "Llama 3.3 70B",
-    provider: "cloudflare",
-    model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-    status: "available",
-    blurb: {
-      zh: "默认对话模型，综合能力最强，回答稍慢一点。",
-      en: "Default chat model; the strongest all-rounder, a bit slower.",
-    },
-  },
-  {
-    id: "llama-3.1-8b",
-    kind: "chat",
-    name: "Llama 3.1 8B",
-    provider: "cloudflare",
-    model: "@cf/meta/llama-3.1-8b-instruct-fp8-fast",
-    status: "available",
-    blurb: {
-      zh: "小模型，回复快，适合日常问答和润色提示词。",
-      en: "Small and fast; good for everyday questions and prompt polish.",
-    },
-  },
-  {
-    id: "qwen2.5-coder-32b",
-    kind: "chat",
-    name: "Qwen2.5 Coder 32B",
-    provider: "cloudflare",
-    model: "@cf/qwen/qwen2.5-coder-32b-instruct",
-    status: "available",
-    blurb: {
-      zh: "通义千问代码模型，写代码、看报错、中文表达都稳。",
-      en: "Qwen coder model; solid at code, errors and Chinese.",
-    },
-  },
   {
     id: "nvidia-qwen4-35b",
     kind: "chat",
@@ -140,44 +104,6 @@ export const AI_MODELS: AiModel[] = [
     },
   },
   {
-    id: "flux-1-schnell",
-    kind: "image",
-    name: "FLUX.1 Schnell",
-    provider: "cloudflare",
-    model: "@cf/black-forest-labs/flux-1-schnell",
-    status: "available",
-    blurb: {
-      zh: "默认生图模型，出图快、质量稳；只出方图，竖/横图生成后按比例裁切。",
-      en: "Default image model, fast and steady; square only, portrait/landscape are cropped to ratio.",
-    },
-  },
-  {
-    id: "leonardo-phoenix",
-    kind: "image",
-    name: "Leonardo Phoenix 1.0",
-    provider: "cloudflare",
-    model: "@cf/leonardo/phoenix-1.0",
-    status: "available",
-    nativeSize: true,
-    blurb: {
-      zh: "原生支持竖/方/横三种尺寸，画面细腻，出图慢一些。",
-      en: "Native portrait/square/landscape sizes, detailed, slower.",
-    },
-  },
-  {
-    id: "leonardo-lucid",
-    kind: "image",
-    name: "Leonardo Lucid Origin",
-    provider: "cloudflare",
-    model: "@cf/leonardo/lucid-origin",
-    status: "available",
-    nativeSize: true,
-    blurb: {
-      zh: "原生支持三种尺寸，偏写实和光影氛围。",
-      en: "Native three sizes; leans photoreal with strong light and mood.",
-    },
-  },
-  {
     id: "nvidia-flux-schnell",
     kind: "image",
     name: "FLUX.1 Schnell（NVIDIA）",
@@ -192,8 +118,8 @@ export const AI_MODELS: AiModel[] = [
   },
 ];
 
-export const DEFAULT_CHAT_MODEL_ID = "llama-3.3-70b";
-export const DEFAULT_IMAGE_MODEL_ID = "flux-1-schnell";
+export const DEFAULT_CHAT_MODEL_ID = "kilo-auto-free";
+export const DEFAULT_IMAGE_MODEL_ID = "nvidia-flux-schnell";
 
 export function aiModelById(id: unknown): AiModel | undefined {
   return typeof id === "string"

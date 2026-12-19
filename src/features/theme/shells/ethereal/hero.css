@@ -154,6 +154,32 @@
   color: white;
 }
 
+/* A temporary New Year line (new-year.tsx): one quiet sentence under
+   the social links, a hairline either side. It hides itself after
+   15 Jan 2027; delete these rules with the component to remove it. */
+.ethereal-new-year {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  max-width: 100%;
+  font-size: 0.8125rem;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  color: oklch(0.92 0.045 75);
+  text-shadow: 0 1px 12px oklch(var(--ethereal-ink) / 0.55);
+}
+.ethereal-new-year span {
+  width: 2.25rem;
+  height: 1px;
+  background-color: currentColor;
+  opacity: 0.55;
+}
+.ethereal-shell[data-wallpaper="off"] .ethereal-new-year {
+  color: oklch(0.62 0.09 65);
+  text-shadow: none;
+}
+
 .ethereal-cue {
   position: absolute;
   bottom: calc(var(--ethereal-overlap) + 1.25rem);

@@ -15,6 +15,7 @@ import {
   DEFAULT_IMAGE_MODEL_ID,
   type AiModel,
 } from "./ai-models";
+import { AI_IMAGE_FALLBACK, AI_TIER_ROUTES } from "./ai-models.server";
 
 /**
  * Free AI for visitors: chat + image generation.
@@ -351,12 +352,17 @@ export async function handleAiChat(
   // Automatic failover: picked tier first, then every other usable chat
   // tier. Timeout / 429 / 5xx / empty reply all move to the next one;
   // quota is charged once, only for the attempt that actually answered.
-  const usable = (m: AiModel) =>
-    m.kind === "chat" &&
-    m.status === "available" &&
-    (m.provider === "kilo" ||
-      (m.provider === "google" && envVars.GOOGLE_AI_API_KEY) ||
-      (m.provider === "nvidia" && envVars.NVIDIA_API_KEY));
+  const usable = (m: AiModel) => {
+    const route = AI_TIER_ROUTES[m.id];
+    return (
+      m.kind === "chat" &&
+      m.status === "available" &&
+      !!route &&
+      (route.provider === "kilo" ||
+        (route.provider === "google" && envVars.GOOGLE_AI_API_KEY) ||
+        (route.provider === "nvidia" && envVars.NVIDIA_API_KEY))
+    );
+  };
   const candidates: AiModel[] = [
     ...(usable(picked) ? [picked] : []),
     ...AI_MODELS.filter((m) => m.id !== picked.id && usable(m)),
@@ -365,29 +371,31 @@ export async function handleAiChat(
   for (const candidate of candidates) {
     attempts++;
     try {
-      const result =
-        candidate.provider === "kilo"
-          ? await openAiChat(KILO_CHAT_URL, candidate.model, messages)
-          : candidate.provider === "google" && envVars.GOOGLE_AI_API_KEY
+      const route = AI_TIER_ROUTES[candidate.id];
+      const result = !route
+        ? null
+        : route.provider === "kilo"
+          ? await openAiChat(KILO_CHAT_URL, route.model, messages)
+          : route.provider === "google" && envVars.GOOGLE_AI_API_KEY
             ? await openAiChat(
                 GOOGLE_CHAT_URL,
-                candidate.model,
+                route.model,
                 messages,
                 envVars.GOOGLE_AI_API_KEY,
               )
-            : candidate.provider === "nvidia" && envVars.NVIDIA_API_KEY
+            : route.provider === "nvidia" && envVars.NVIDIA_API_KEY
               ? await nvidiaChat(
                   envVars.NVIDIA_API_KEY,
                   messages,
-                  candidate.model,
-                ).then((r) => ({ ...r, model: candidate.model }))
+                  route.model,
+                ).then((r) => ({ ...r, model: route.model }))
               : null;
       if (!result) continue;
       const text = stripThink(result.reply);
       if (!text) continue;
       // Real model/channel stay in server logs only; the page sees a tier.
       console.log(
-        `ai chat tier=${candidate.tier} model=${result.model} provider=${candidate.provider}`,
+        `ai chat tier=${candidate.tier} model=${result.model} provider=${route?.provider}`,
       );
       const charged = result.usage ?? estimateTokens(messages, text);
       const windows = await chargeQuota(userId, charged);
@@ -451,30 +459,45 @@ async function nvidiaImage(
   return base64;
 }
 
-/** Free image fallback (no key). Returns a data URL. */
-async function pollinationsImage(
+/** Google image generation fallback. Returns a data URL. */
+async function googleImage(
+  apiKey: string,
   prompt: string,
   width: number,
   height: number,
 ): Promise<string> {
-  const url =
-    `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}` +
-    `?width=${width}&height=${height}&nologo=true&seed=${Math.floor(Math.random() * 1e9)}`;
-  const response = await fetch(url, {
-    signal: AbortSignal.timeout(90_000),
-    headers: {
-      "user-agent":
-        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
+  const aspect = width === height ? "1:1" : width < height ? "2:3" : "3:2";
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${AI_IMAGE_FALLBACK.model}:generateContent`,
+    {
+      method: "POST",
+      signal: AbortSignal.timeout(90_000),
+      headers: {
+        "content-type": "application/json",
+        "x-goog-api-key": apiKey,
+      },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseModalities: ["IMAGE"],
+          imageConfig: { aspectRatio: aspect },
+        },
+      }),
     },
-  });
-  if (!response.ok) throw new Error(`image http ${response.status}`);
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.length < 1024) throw new Error("image too small");
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 8192) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  }
-  return `data:image/jpeg;base64,${btoa(binary)}`;
+  );
+  if (!response.ok) throw new Error(`google image http ${response.status}`);
+  const data = (await response.json()) as {
+    candidates?: Array<{
+      content?: {
+        parts?: Array<{ inlineData?: { mimeType?: string; data?: string } }>;
+      };
+    }>;
+  };
+  const part = data.candidates?.[0]?.content?.parts?.find(
+    (p) => p.inlineData?.data,
+  );
+  if (!part?.inlineData?.data) throw new Error("google empty image");
+  return `data:${part.inlineData.mimeType ?? "image/png"};base64,${part.inlineData.data}`;
 }
 
 export async function handleAiImage(
@@ -519,16 +542,30 @@ export async function handleAiImage(
   const apiKey = serverEnv(env).NVIDIA_API_KEY;
   try {
     // NVIDIA first; its upstream filter currently returns black images
-    // (CONTENT_FILTERED) for everything, so fall back to a free image
-    // channel instead of handing the user a black square.
+    // (CONTENT_FILTERED) for everything, so fall back to the Google
+    // image model instead of handing the user a black square. Channels
+    // stay NVIDIA/Google/Kilo only.
     let image: string;
     let source = NVIDIA_IMAGE_MODEL;
     try {
       if (!apiKey) throw new Error("no nvidia key");
-      image = await nvidiaImage(apiKey, prompt.trim(), size.width, size.height);
+      const base64 = await nvidiaImage(
+        apiKey,
+        prompt.trim(),
+        size.width,
+        size.height,
+      );
+      image = `data:image/jpeg;base64,${base64}`;
     } catch {
-      image = await pollinationsImage(prompt.trim(), size.width, size.height);
-      source = "pollinations";
+      const googleKey = serverEnv(env).GOOGLE_AI_API_KEY;
+      if (!googleKey) throw new Error("no image channel available");
+      image = await googleImage(
+        googleKey,
+        prompt.trim(),
+        size.width,
+        size.height,
+      );
+      source = AI_IMAGE_FALLBACK.model;
     }
     console.log(`ai image tier=${picked.tier} model=${source}`);
     const windows = await chargeQuota(userId, AI_IMAGE_TOKEN_COST);

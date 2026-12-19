@@ -439,7 +439,6 @@ async function nvidiaImage(
       prompt,
       width,
       height,
-      mode: "Image Generation",
       cfg_scale: 1,
       seed: Math.floor(Math.random() * 1e9),
     }),

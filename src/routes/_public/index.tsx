@@ -1,70 +1,52 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { getHomeBackgroundPreloadImages } from "@/components/layout/preload-images";
-import { siteDomainQuery } from "@/features/config/queries";
-import { latestMomentsQuery } from "@/features/moments/queries";
+import { siteConfigQuery, siteDomainQuery } from "@/features/config/queries";
 import {
-  HomePage,
-  POPULAR_POSTS_LIMIT,
-} from "@/features/posts/components/home-page";
-import { HomePageSkeleton } from "@/features/posts/components/home-page-skeleton";
-import { popularPostsQuery, homePostsQuery } from "@/features/posts/queries";
+  PersonalHome,
+  PersonalHomeSkeleton,
+} from "@/features/home/personal-home";
+import { latestMomentsQuery } from "@/features/moments/queries";
+import { homePostsQuery } from "@/features/posts/queries";
 import { pageSearchSchema } from "@/lib/public-search";
 import { buildCanonicalUrl, canonicalLink } from "@/lib/seo";
 
+/**
+ * The front door is the hand-made personal home (personal-home.tsx),
+ * not the blog list: the blog UI starts at /posts. Old paginated home
+ * addresses (/?page=2) land on the blog list instead of breaking.
+ */
 export const Route = createFileRoute("/_public/")({
   validateSearch: pageSearchSchema,
   loaderDeps: ({ search }) => ({ page: search.page ?? 1 }),
   loader: async ({ context, deps }) => {
-    const [posts, domain] = await Promise.all([
-      context.queryClient.ensureQueryData(homePostsQuery(deps.page)),
-      context.queryClient.ensureQueryData(siteDomainQuery),
-      context.queryClient.ensureQueryData(
-        popularPostsQuery(POPULAR_POSTS_LIMIT),
-      ),
-      context.queryClient.ensureQueryData(latestMomentsQuery),
-    ]);
-
-    if (posts.page !== deps.page) {
-      throw redirect({
-        to: "/",
-        search: { page: posts.page === 1 ? undefined : posts.page },
-        replace: true,
-      });
+    if (deps.page > 1) {
+      throw redirect({ to: "/posts", replace: true });
     }
+    const [, , domain, siteConfig] = await Promise.all([
+      context.queryClient.ensureQueryData(homePostsQuery(1)),
+      context.queryClient.ensureQueryData(latestMomentsQuery),
+      context.queryClient.ensureQueryData(siteDomainQuery),
+      context.queryClient.ensureQueryData(siteConfigQuery),
+    ]);
     return {
-      canonicalHref: buildCanonicalUrl(domain, "/", {
-        page: posts.page === 1 ? undefined : String(posts.page),
-      }),
-      preloadImages: getHomeBackgroundPreloadImages(context.siteConfig),
+      title: siteConfig.title,
+      description: siteConfig.description,
+      canonicalHref: buildCanonicalUrl(domain, "/"),
     };
   },
   head: ({ loaderData }) => ({
-    links: [
-      canonicalLink(loaderData?.canonicalHref ?? "/"),
-      ...(loaderData?.preloadImages ?? []).map((href) => ({
-        rel: "preload" as const,
-        as: "image",
-        href,
-      })),
+    meta: [
+      { title: loaderData?.title },
+      { name: "description", content: loaderData?.description },
     ],
+    links: [canonicalLink(loaderData?.canonicalHref ?? "/")],
   }),
-  pendingComponent: HomePageSkeleton,
+  pendingComponent: PersonalHomeSkeleton,
   component: HomeRoute,
 });
 
 function HomeRoute() {
-  const { page = 1 } = Route.useSearch();
-  const { data } = useSuspenseQuery(homePostsQuery(page));
-  const { data: popularPosts } = useSuspenseQuery(
-    popularPostsQuery(POPULAR_POSTS_LIMIT),
-  );
-  return (
-    <HomePage
-      posts={data.items}
-      popularPosts={popularPosts}
-      page={data.page}
-      totalPages={data.totalPages}
-    />
-  );
+  const { data } = useSuspenseQuery(homePostsQuery(1));
+  const { data: moments } = useSuspenseQuery(latestMomentsQuery);
+  return <PersonalHome posts={data.items} moments={moments} />;
 }

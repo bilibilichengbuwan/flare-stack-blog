@@ -209,6 +209,13 @@
   margin-top: 5.5rem;
 }
 
+/* The hand-made home has no banner to rise over: the fixed navbar's
+   height plus breathing room, then the reading column. */
+.ethereal-shell .ethereal-body-home {
+  margin-top: 0;
+  padding-top: 6.5rem;
+}
+
 /* The columns. Below 64rem one column: the content first, then the ticker
    and the columns of cards in the order they were given. From 64rem the
    content and the right column stand side by side, the left column's cards
@@ -469,24 +476,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The category chips over the home list: a glass bar of pills, the current
-   way in first. */
-.ethereal-chips {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding: 0.625rem 0.75rem;
-  border-radius: var(--theme-card-radius);
-  background-color: var(--ethereal-frost-bg);
-  box-shadow: var(--ethereal-card-shadow);
-  -webkit-backdrop-filter: blur(20px) saturate(1.8);
-  backdrop-filter: blur(20px) saturate(1.8);
-}
-.ethereal-chips::-webkit-scrollbar {
-  display: none;
-}
+/* A pill link, as the announcement widget uses. */
 .ethereal-chip {
   display: inline-flex;
   flex: none;
@@ -515,15 +505,6 @@
   background-color: var(--theme-solid-bg);
   color: var(--theme-solid-fg, white);
 }
-.ethereal-chip-count {
-  font-size: 0.75rem;
-  opacity: 0.75;
-  font-variant-numeric: tabular-nums;
-}
-.ethereal-chips-more {
-  margin-left: auto;
-}
-
 /* Cards rise a little under the pointer, on the shadow the Theme gives
    them; `translate` keeps the entrance animation's transform its own. */
 .ethereal-shell .fuwari-card-item {
@@ -563,43 +544,17 @@
   }
 }
 
-/* The New Year home (ethereal-shell.tsx sets data-new-year on the home
-   page only, 1 Dec 2026 – 15 Jan 2027, and turns --fuwari-hue
-   vermilion there): a warm red ground under the cards, a deep-red
-   wash over the banner so the introduction and the fireworks read
-   against it, and the fireworks canvas itself. Every other page is
-   untouched. Delete this block with fireworks.tsx to remove it. */
+/* The New Year home (ethereal-shell.tsx sets data-new-year on the
+   hand-made home page only, 1 Dec 2026 – 15 Jan 2027, and turns
+   --fuwari-hue vermilion there): a warm red ground under the personal
+   home, and the fireworks canvas itself. The blog pages never carry
+   the attribute, so they keep their normal colours. Delete this
+   block with fireworks.tsx to remove it. */
 .ethereal-shell[data-new-year="true"] {
   background-color: oklch(0.94 0.045 30);
 }
 :root.dark .ethereal-shell[data-new-year="true"] {
   background-color: oklch(0.16 0.035 28);
-}
-.ethereal-shell[data-new-year="true"] .ethereal-hero-shade {
-  background:
-    linear-gradient(
-      to bottom,
-      oklch(0.3 0.13 27 / 0.8),
-      oklch(0.4 0.15 29 / 0.58) 48%,
-      oklch(0.48 0.14 31 / 0.3) 72%
-    ),
-    linear-gradient(to bottom, transparent 68%, oklch(0.94 0.045 30) 99%);
-}
-:root.dark .ethereal-shell[data-new-year="true"] .ethereal-hero-shade {
-  background:
-    linear-gradient(
-      to bottom,
-      oklch(0.2 0.08 27 / 0.72),
-      oklch(0.28 0.1 29 / 0.5) 48%,
-      oklch(0.34 0.1 30 / 0.24) 72%
-    ),
-    linear-gradient(to bottom, transparent 68%, oklch(0.16 0.035 28) 99%);
-}
-.ethereal-shell[data-new-year="true"] .ethereal-intro-title {
-  color: oklch(0.97 0.02 80);
-}
-.ethereal-shell[data-new-year="true"] .ethereal-new-year {
-  color: oklch(0.88 0.09 75);
 }
 .ethereal-fireworks {
   position: fixed;

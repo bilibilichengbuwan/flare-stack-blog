@@ -34,7 +34,7 @@ import { Fireworks } from "./fireworks";
 import { isNewYearSeason } from "./new-year";
 import { Sakura } from "./sakura";
 import { etherealStyleScript, useEtherealStyle } from "./style-panel";
-import { Announcement, CategoryChips, SiteStats } from "./widgets";
+import { Announcement, SiteStats } from "./widgets";
 
 /** The ticker comes in first; the cards after it, 50ms apart. */
 const TICKER_DELAY_MS = 100;
@@ -151,6 +151,56 @@ function EtherealShell({
     </div>
   );
 
+  // The home page is the hand-made personal home, not the blog UI: no
+  // hero banner, no columns of cards — the glass navbar, the page
+  // itself, the footer and the dock. The blog interface (list, posts,
+  // moments) keeps the full Ethereal shell below. The New Year red
+  // ground and fireworks live on this branch only.
+  if (pageKind === "home") {
+    return (
+      <FirstScreenProvider height={firstScreenHeight}>
+        <ScriptOnce>{etherealStyleScript}</ScriptOnce>
+        <div
+          className="ethereal-shell"
+          data-theme-shell="ethereal"
+          data-wallpaper={wallpaper}
+          data-layout={layout}
+          data-toc={tocPlace}
+          data-home="true"
+          data-new-year={newYearHome || undefined}
+          data-instant={traversing}
+        >
+          <Navbar
+            navOptions={navOptions}
+            user={user}
+            isLoading={isSessionLoading}
+            logout={logout}
+            style={style}
+            siteHue={siteConfig.primaryHue}
+            onStyleChange={update}
+            onStyleReset={reset}
+          />
+          <div
+            className="ethereal-body ethereal-body-home"
+            data-shell-region="body"
+          >
+            <main data-shell-region="main">{children}</main>
+            <div
+              className="ethereal-footer fuwari-onload-animation"
+              style={{ animationDelay: "250ms" }}
+              data-shell-region="footer"
+            >
+              {footer}
+            </div>
+          </div>
+          {floatingActions}
+          <MobileDock />
+          {newYearHome ? <Fireworks /> : null}
+        </div>
+      </FirstScreenProvider>
+    );
+  }
+
   return (
     <FirstScreenProvider height={firstScreenHeight}>
       <ScriptOnce>{etherealStyleScript}</ScriptOnce>
@@ -160,8 +210,7 @@ function EtherealShell({
         data-wallpaper={wallpaper}
         data-layout={layout}
         data-toc={tocPlace}
-        data-home={pageKind === "home"}
-        data-new-year={newYearHome || undefined}
+        data-home="false"
         data-focused={pageKind === "focused" || undefined}
         data-instant={traversing}
       >
@@ -178,7 +227,7 @@ function EtherealShell({
 
         <Hero
           gaugeRef={gaugeRef}
-          home={pageKind === "home"}
+          home={false}
           wallpaper={wallpaper}
         />
 
@@ -211,7 +260,6 @@ function EtherealShell({
               )}
 
               <main className="ethereal-main" data-shell-region="main">
-                {pageOnScreen === "home" ? <CategoryChips /> : null}
                 {children}
               </main>
 
@@ -244,7 +292,6 @@ function EtherealShell({
         {floatingActions}
         <MobileDock />
         {style.sakura ? <Sakura /> : null}
-        {newYearHome ? <Fireworks /> : null}
       </div>
     </FirstScreenProvider>
   );

@@ -2,7 +2,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import {
   CircleUserRound,
   House,
-  LayoutGrid,
+  NotebookPen,
   Sparkles,
   type LucideIcon,
 } from "lucide-react";
@@ -10,7 +10,7 @@ import { useEffect, useRef } from "react";
 import { m } from "@/paraglide/messages";
 
 /**
- * The phone dock: 首页 / 分类 / 动态 / 我的 on a liquid-glass tab bar
+ * The phone dock: 首页 / 博客 / 动态 / 我的 on a liquid-glass tab bar
  * (QyinGlass tabs). The pill slides between items and follows a drag
  * across the dock; releasing on an item follows its link. The stylesheet
  * shows the dock below 64rem only.
@@ -33,8 +33,8 @@ const ITEMS: DockItem[] = [
   },
   {
     to: "/posts",
-    label: () => m.categories_title(),
-    icon: LayoutGrid,
+    label: () => m.nav_posts(),
+    icon: NotebookPen,
     standsFor: (pathname) =>
       pathname === "/posts" || pathname.startsWith("/post/"),
   },

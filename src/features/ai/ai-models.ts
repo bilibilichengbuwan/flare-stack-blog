@@ -125,7 +125,7 @@ export const AI_MODELS: AiModel[] = [
     name: "FLUX.2 Klein 4B（NVIDIA）",
     provider: "nvidia",
     model: "black-forest-labs/flux.2-klein-4b",
-    status: "pending",
+    status: "available",
     nativeSize: true,
     blurb: {
       zh: "NVIDIA NIM 生图端点；上游内容过滤目前全拦（返回黑图），已暂停，恢复后重新开放。",

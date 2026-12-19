@@ -448,6 +448,32 @@ async function nvidiaImage(
   return base64;
 }
 
+/** Free image fallback (no key). Returns a data URL. */
+async function pollinationsImage(
+  prompt: string,
+  width: number,
+  height: number,
+): Promise<string> {
+  const url =
+    `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}` +
+    `?width=${width}&height=${height}&nologo=true&seed=${Math.floor(Math.random() * 1e9)}`;
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(90_000),
+    headers: {
+      "user-agent":
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
+    },
+  });
+  if (!response.ok) throw new Error(`image http ${response.status}`);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.length < 1024) throw new Error("image too small");
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 8192) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  }
+  return `data:image/jpeg;base64,${btoa(binary)}`;
+}
+
 export async function handleAiImage(
   request: Request,
   env: Env,
@@ -488,20 +514,20 @@ export async function handleAiImage(
   const size = aiImageSize((body as { size?: unknown }).size);
 
   const apiKey = serverEnv(env).NVIDIA_API_KEY;
-  if (!apiKey) {
-    return fail(
-      "生图待 NVIDIA 接入，暂时用不了。对话可以先用 Kilo 免费模型。",
-      503,
-    );
-  }
   try {
-    const image = await nvidiaImage(
-      apiKey,
-      prompt.trim(),
-      size.width,
-      size.height,
-    );
-    console.log(`ai image tier=${picked.tier} model=${NVIDIA_IMAGE_MODEL}`);
+    // NVIDIA first; its upstream filter currently returns black images
+    // (CONTENT_FILTERED) for everything, so fall back to a free image
+    // channel instead of handing the user a black square.
+    let image: string;
+    let source = NVIDIA_IMAGE_MODEL;
+    try {
+      if (!apiKey) throw new Error("no nvidia key");
+      image = await nvidiaImage(apiKey, prompt.trim(), size.width, size.height);
+    } catch {
+      image = await pollinationsImage(prompt.trim(), size.width, size.height);
+      source = "pollinations";
+    }
+    console.log(`ai image tier=${picked.tier} model=${source}`);
     const windows = await chargeQuota(userId, AI_IMAGE_TOKEN_COST);
     return json({
       image,
@@ -512,13 +538,7 @@ export async function handleAiImage(
       nativeSize: true,
       quota: quotaPayload(windows, AI_IMAGE_TOKEN_COST, userPlan(userId)),
     });
-  } catch (error) {
-    if (error instanceof Error && error.message === "nvidia content filtered") {
-      return fail(
-        "上游把这张图过滤了（返回黑图已拦截）。换个描述再试，或过会儿再来。",
-        502,
-      );
-    }
+  } catch {
     return fail("生图暂时用不了，过会儿再试。", 502);
   }
 }

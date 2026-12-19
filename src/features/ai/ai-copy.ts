@@ -62,7 +62,7 @@ export function aiCopy(locale: string) {
   return {
     title: "免费 AI",
     intro:
-      "在线对话和生图，登录后免费使用。选一个档位就行，回复下面标实际用的档位，忙不过来会自动降级。生图暂时暂停。",
+      "在线对话和生图，登录后免费使用。选一个档位就行，回复下面标实际用的档位，忙不过来会自动降级。",
     chatTab: "对话",
     imageTab: "生图",
     chatPlaceholder: "问点什么…",

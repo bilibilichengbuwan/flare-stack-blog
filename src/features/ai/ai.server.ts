@@ -118,6 +118,7 @@ function cleanMessages(body: unknown): ChatMessage[] | Response {
 async function nvidiaChat(
   apiKey: string,
   messages: ChatMessage[],
+  model: string = NVIDIA_CHAT_MODEL,
 ): Promise<{ reply: string; usage?: number }> {
   const response = await fetch(NVIDIA_CHAT_URL, {
     method: "POST",
@@ -127,7 +128,7 @@ async function nvidiaChat(
       authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: NVIDIA_CHAT_MODEL,
+      model,
       messages,
       max_tokens: CHAT_LIMITS.maxTokens,
       temperature: 0.6,
@@ -375,9 +376,11 @@ export async function handleAiChat(
                 envVars.GOOGLE_AI_API_KEY,
               )
             : candidate.provider === "nvidia" && envVars.NVIDIA_API_KEY
-              ? await nvidiaChat(envVars.NVIDIA_API_KEY, messages).then(
-                  (r) => ({ ...r, model: NVIDIA_CHAT_MODEL }),
-                )
+              ? await nvidiaChat(
+                  envVars.NVIDIA_API_KEY,
+                  messages,
+                  candidate.model,
+                ).then((r) => ({ ...r, model: candidate.model }))
               : null;
       if (!result) continue;
       const text = stripThink(result.reply);

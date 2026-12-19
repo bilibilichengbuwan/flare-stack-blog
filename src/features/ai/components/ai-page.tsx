@@ -425,15 +425,19 @@ export function AiPage() {
                   ) : null}
                   {turn.role === "assistant" &&
                   extractCodeFiles(turn.content).length > 0 ? (
-                    <span className="ai-model">
-                      <button
-                        type="button"
+                    <span className="ai-download-row">
+                      <Button
+                        variant="plain"
+                        size="sm"
                         disabled={filesBusy}
                         onClick={() => void downloadFiles(turn.content)}
                       >
                         {copy.downloadFiles}
-                      </button>{" "}
-                      {copy.filesNote}
+                        {extractCodeFiles(turn.content).length > 1
+                          ? ` (${extractCodeFiles(turn.content).length} · zip)`
+                          : ` (${extractCodeFiles(turn.content)[0].name})`}
+                      </Button>
+                      <span className="ai-model">{copy.filesNote}</span>
                     </span>
                   ) : null}
                 </div>
@@ -849,8 +853,13 @@ export function extractCodeFiles(
       ? named.replace(/^\/+/, "")
       : "";
     if (!name) {
-      const ext = CODE_EXT[lang];
-      if (!ext) continue;
+      let ext = CODE_EXT[lang];
+      if (!ext) {
+        const body = match[3].trimStart();
+        if (/^<!doctype html|^<html[\s>]/i.test(body)) ext = "html";
+        else if (body.startsWith("<?php")) ext = "php";
+        else continue;
+      }
       name =
         files.length === 0 ? `index.${ext}` : `file${files.length + 1}.${ext}`;
     }
@@ -858,6 +867,16 @@ export function extractCodeFiles(
     seen.add(name);
     files.push({ name, content: match[3] });
     if (files.length >= 50) break;
+  }
+  if (files.length === 0) {
+    // Model dumped raw HTML/PHP with no code fence at all.
+    const trimmed = content.trim();
+    const htmlStart = trimmed.search(/<!doctype html|<html[\s>]/i);
+    if (htmlStart >= 0) {
+      files.push({ name: "index.html", content: trimmed.slice(htmlStart) });
+    } else if (trimmed.startsWith("<?php")) {
+      files.push({ name: "index.php", content: trimmed });
+    }
   }
   return files;
 }

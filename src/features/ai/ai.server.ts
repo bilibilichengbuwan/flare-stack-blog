@@ -439,7 +439,6 @@ async function nvidiaImage(
       prompt,
       width,
       height,
-      cfg_scale: 3.5,
       steps: 4,
     }),
   });

@@ -1,55 +1,14 @@
-import * as DismissedUpdateService from "@/features/version/service/dismissed-update.service";
-import { versionChecker } from "@/features/version/service/version.service";
 import * as UpgradeNoticeService from "@/features/version/service/upgrade-notice.service";
-import {
-  DismissUpdateInputSchema,
-  UpdateCheckResultSchema,
-} from "@/features/version/update-check.schema";
 import { UpgradeNoticeResultSchema } from "@/features/version/upgrade-notice.schema";
-import { adminProcedure, browserAdminProcedure } from "@/lib/orpc/procedure";
+import { browserAdminProcedure } from "@/lib/orpc/procedure";
 import { SuccessResponseSchema } from "@/lib/orpc/success-schema";
-import { unwrapResult } from "@/lib/orpc/unwrap-result";
 
-const versionErrors = {
-  FETCH_FAILED: { status: 502, message: "Failed to check for updates." },
-} as const;
-
-const check = adminProcedure
-  .errors(versionErrors)
-  .route({
-    method: "GET",
-    path: "/admin/version",
-    summary: "Check for application updates",
-    tags: ["Admin Version"],
-  })
-  .output(UpdateCheckResultSchema)
-  .handler(({ context, errors }) =>
-    unwrapResult(versionChecker.check(context), {
-      FETCH_FAILED: () => {
-        throw errors.FETCH_FAILED();
-      },
-    }),
-  );
-
-const forceCheck = adminProcedure
-  .errors(versionErrors)
-  .route({
-    method: "POST",
-    path: "/admin/version/check",
-    summary: "Force-check for application updates",
-    tags: ["Admin Version"],
-  })
-  .output(UpdateCheckResultSchema)
-  .handler(({ context, errors }) =>
-    unwrapResult(versionChecker.refresh(context), {
-      FETCH_FAILED: () => {
-        throw errors.FETCH_FAILED();
-      },
-    }),
-  );
-
-// The notice after an upgrade is for the Admin who signed in to the site. An
-// API Key cannot read it or acknowledge it, and the API document leaves both out.
+// There is no update check: this is the site's own system now, and its
+// version is shown in the Admin top bar as a reading, not compared against
+// an upstream. What remains is the notice after an upgrade, read from the
+// local upgrades file. It is for the Admin who signed in to the site; an
+// API Key cannot read it or acknowledge it, and the API document leaves
+// both out.
 
 const upgradeNotice = browserAdminProcedure
   .route({
@@ -75,50 +34,7 @@ const acknowledgeUpgrade = browserAdminProcedure
     UpgradeNoticeService.acknowledgeUpgradeNotice(context),
   );
 
-// Silencing the notice is for the Admin who signed in to the site; an API Key
-// cannot, and the API document leaves the operation out.
-
-const dismissUpdate = browserAdminProcedure
-  .errors({
-    ...versionErrors,
-    NOT_LATEST: {
-      status: 409,
-      message: "That version is not the latest release.",
-    },
-  })
-  .route({
-    method: "POST",
-    path: "/admin/version/dismissed",
-    summary:
-      "Stop being reminded of the latest version, or restore the reminder",
-    description:
-      "Takes the latest version the check reports, or null to restore. Any other version is refused.",
-    tags: ["Admin Version"],
-  })
-  .input(DismissUpdateInputSchema)
-  .output(SuccessResponseSchema)
-  .handler(({ context, input, errors }) =>
-    unwrapResult(
-      DismissedUpdateService.dismissUpdate(
-        context,
-        input.version,
-        versionChecker.check,
-      ),
-      {
-        FETCH_FAILED: () => {
-          throw errors.FETCH_FAILED();
-        },
-        NOT_LATEST: () => {
-          throw errors.NOT_LATEST();
-        },
-      },
-    ),
-  );
-
 export default {
-  check,
-  forceCheck,
-  dismissUpdate,
   upgradeNotice,
   acknowledgeUpgrade,
 };

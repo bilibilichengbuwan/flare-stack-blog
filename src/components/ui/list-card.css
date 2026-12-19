@@ -5,6 +5,7 @@
     align-items: center;
     height: 40px;
     padding: 0 20px;
+    background: var(--admin-sunken);
     border-bottom: 1px solid var(--admin-line);
     color: var(--admin-fg-3);
     font-size: 12px;
@@ -54,6 +55,7 @@
     gap: 12px;
     min-height: 52px;
     padding: 0 12px 0 20px;
+    background: color-mix(in srgb, var(--admin-sunken) 55%, transparent);
     border-top: 1px solid var(--admin-line);
     color: var(--admin-fg-3);
     font-size: var(--admin-text-meta);

@@ -37,7 +37,6 @@ import { riseOrder } from "@/components/admin/rise";
 import { Count, OverviewCard, TimeIcon } from "./overview-card";
 import { OverviewHero } from "./overview-hero";
 import { OverviewComments, OverviewFriendLinks } from "./overview-inbox";
-import { OverviewUpdate } from "./overview-update";
 import { TrendChart } from "./trend-chart";
 import "./overview.css";
 
@@ -72,7 +71,6 @@ export function OverviewPage() {
           <Notices data={data} />
         </header>
 
-        <OverviewUpdate />
         <UpgradeNotice />
 
         <div className="overview-grid">

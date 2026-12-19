@@ -227,11 +227,12 @@ describe("The Admin's variables", () => {
       return (light + 0.05) / (dark + 0.05);
     };
 
-    it("is ink for the primary action and flame for the accent", () => {
-      expect(values.light.get("--fuwari-primary")).toBe("var(--admin-ink)");
-      expect(values.light.get("--admin-on-accent")).toBe("var(--admin-on-ink)");
-      expect(resolve("light", "--admin-accent")).toBe("#ea580c");
-      expect(resolve("dark", "--admin-accent")).toBe("#ff8a4c");
+    it("is pearl-glass blue for the primary action and the accent", () => {
+      expect(values.light.get("--fuwari-primary")).toBe("var(--admin-accent)");
+      expect(resolve("light", "--admin-on-accent")).toBe("#ffffff");
+      expect(resolve("dark", "--admin-on-accent")).toBe("#ffffff");
+      expect(resolve("light", "--admin-accent")).toBe("#236de9");
+      expect(resolve("dark", "--admin-accent")).toBe("#236de9");
     });
 
     const SURFACES = ["--admin-surface", "--admin-canvas"];
@@ -252,14 +253,14 @@ describe("The Admin's variables", () => {
         }
       });
 
-      it(`${scheme}: text on the ink button reads at 4.5:1, hovered and pressed too`, () => {
+      it(`${scheme}: text on the primary button reads at 4.5:1, hovered and pressed too`, () => {
         for (const fill of [
-          "--admin-ink",
+          "--admin-accent",
           "--fuwari-primary-hover",
           "--fuwari-primary-active",
         ])
           expect(
-            contrast(scheme, "--admin-on-ink", fill),
+            contrast(scheme, "--admin-on-accent", fill),
             fill,
           ).toBeGreaterThan(4.5);
       });

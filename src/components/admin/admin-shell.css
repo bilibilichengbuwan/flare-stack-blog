@@ -1,7 +1,8 @@
 /*
- * The Admin's shell (admin-shell.tsx): the navigation and the page on one
- * canvas. Sizes come from admin-variables.css. Below 1024px the navigation
- * is the drawer: the same Sheet, fixed to the left edge, sliding in.
+ * The Admin's shell (admin-shell.tsx): a pearl-glass navigation rail and a
+ * 64px top bar over the page canvas. Sizes come from admin-variables.css.
+ * Below 1024px the navigation is the drawer: the same Sheet, fixed to the
+ * left edge, sliding in.
  */
 
 .admin-shell {
@@ -29,6 +30,10 @@
   flex-direction: column;
   padding: 12px 10px 10px 12px;
   min-height: 0;
+  /* The rail material: near-solid glass over the canvas. */
+  background: color-mix(in srgb, var(--admin-surface) 68%, transparent);
+  backdrop-filter: blur(18px) saturate(1.4);
+  border-right: 1px solid var(--admin-line);
 }
 
 /* The site's name, and in the drawer the close button beside it. */
@@ -64,8 +69,8 @@
   place-items: center;
   overflow: hidden;
   border-radius: 9px;
-  background: var(--admin-ink);
-  color: var(--admin-on-ink);
+  background: var(--admin-accent);
+  color: var(--admin-on-accent);
   font-size: var(--admin-text-small);
   font-weight: 650;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
@@ -130,8 +135,10 @@
   right: 2px;
   height: var(--admin-sidebar-row);
   border-radius: var(--admin-radius-control);
-  background: var(--admin-surface);
+  /* The highlighted glass block behind the current entry. */
+  background: color-mix(in srgb, var(--admin-surface) 82%, transparent);
   box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.55),
     0 0 0 1px var(--admin-line),
     var(--admin-shadow-card);
   pointer-events: none;
@@ -182,8 +189,8 @@
   background: var(--admin-hover);
 }
 .admin-nav-item[data-current] {
-  color: var(--admin-fg);
-  font-weight: 550;
+  color: var(--admin-accent-text);
+  font-weight: 600;
   background: none;
 }
 .admin-nav-item[data-current] svg {
@@ -191,7 +198,7 @@
 }
 /* Before the sliding pill has measured itself (the server's render). */
 .admin-nav:not([data-pill]) .admin-nav-item[data-current] {
-  background: var(--admin-surface);
+  background: color-mix(in srgb, var(--admin-surface) 82%, transparent);
   box-shadow:
     0 0 0 1px var(--admin-line),
     var(--admin-shadow-card);
@@ -288,8 +295,7 @@
     bottom: auto;
     left: auto;
     z-index: auto;
-    background: none;
-    border-right: 0;
+    border-right: 1px solid var(--admin-line);
     visibility: visible;
     animation: none;
   }
@@ -302,7 +308,8 @@
 @media (max-width: 1023px) {
   .admin-side.fuwari-sheet {
     width: min(288px, 86vw);
-    background: var(--admin-canvas);
+    background: color-mix(in srgb, var(--admin-surface) 88%, transparent);
+    backdrop-filter: blur(22px) saturate(1.4);
     border-right: 0;
     box-shadow: var(--admin-shadow-pop);
     transform: translateX(-104%);
@@ -319,6 +326,68 @@
     background: rgb(10 10 14 / 0.36);
     backdrop-filter: none;
     animation-duration: 0.25s;
+  }
+}
+
+/* The top bar: the breadcrumb carries the page's place, the spec plate at
+   the end carries the running version in mono. Glass over the canvas. */
+.admin-topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--admin-topbar-height);
+  padding: 0 var(--admin-page-x);
+  background: color-mix(in srgb, var(--admin-canvas) 72%, transparent);
+  backdrop-filter: blur(18px) saturate(1.4);
+  border-bottom: 1px solid var(--admin-line);
+}
+.admin-topbar-crumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--admin-text-small);
+  color: var(--admin-fg-3);
+  white-space: nowrap;
+}
+.admin-topbar-crumb b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--admin-fg);
+  font-weight: 600;
+}
+.admin-topbar-plate {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--admin-plate-bg);
+  color: var(--admin-plate-ink);
+  font-family: var(--admin-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+.admin-topbar-plate i {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--admin-leaf);
+}
+.admin-topbar-plate small {
+  color: var(--admin-plate-soft);
+  font-size: 11px;
+}
+@media (max-width: 1023px) {
+  .admin-topbar {
+    padding: 0 12px 0 4px;
+  }
+  .admin-topbar-plate small {
+    display: none;
   }
 }
 

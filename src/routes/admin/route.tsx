@@ -26,7 +26,6 @@ import {
   accessSectionFromPath,
   settingsSectionFromPath,
 } from "@/features/config/components/admin/settings-pages";
-import { useVersionCheck } from "@/features/version/hooks/use-version-check";
 import { CACHE_CONTROL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages";
@@ -84,7 +83,6 @@ function pageTitleFromMatches(matches: ReturnType<typeof useMatches>): string {
 function AdminLayout() {
   const pathname = useLocation({ select: (location) => location.pathname });
   const editorWorkspace = isPostEditorPath(pathname);
-  useVersionCheck();
 
   // The editor is a workspace of its own: no sidebar and no top bar, and it
   // brings its own header at every width.
@@ -100,7 +98,7 @@ function AdminLayout() {
 
   return (
     <AdminChromeProvider>
-      <AdminShell topBar={(open) => <MobileTopBar onOpenSidebar={open} />}>
+      <AdminShell topBar={(open) => <AdminTopBar onOpenSidebar={open} />}>
         <AdminMain />
       </AdminShell>
       <Toaster variant="admin" />
@@ -154,14 +152,21 @@ function AdminMain() {
   );
 }
 
-function MobileTopBar({ onOpenSidebar }: { onOpenSidebar: () => void }) {
+/**
+ * The 64px top bar. On desktop the breadcrumb carries the page's place and
+ * the dark spec plate at the end carries the running version; below 1024px
+ * it holds the drawer button, the title and the page's primary action.
+ * There is no update check behind the plate: the version is the system's
+ * own, shown as a reading.
+ */
+function AdminTopBar({ onOpenSidebar }: { onOpenSidebar: () => void }) {
   const matches = useMatches();
   const pageTitle = pageTitleFromMatches(matches);
   const { primaryAction, mobileTitle } = useAdminChrome();
 
   return (
-    <header className="lg:hidden shrink-0">
-      <div className="flex items-center gap-2 h-14 pl-1 pr-3 border-b border-(--admin-hairline)">
+    <header className="admin-topbar">
+      <span className="lg:hidden">
         <IconButton
           size="lg"
           onClick={onOpenSidebar}
@@ -169,12 +174,24 @@ function MobileTopBar({ onOpenSidebar }: { onOpenSidebar: () => void }) {
         >
           <Menu size={20} strokeWidth={1.5} />
         </IconButton>
-        <h1 className="flex-1 min-w-0 truncate text-(length:--admin-text-section) leading-(--admin-leading-section) font-semibold fuwari-text-90">
+      </span>
+      <nav className="admin-topbar-crumb" aria-label={m.admin_layout_title()}>
+        <span className="max-lg:hidden">{m.admin_layout_title()}</span>
+        <span className="max-lg:hidden" aria-hidden>
+          /
+        </span>
+        <b>
           <ClientOnly fallback={m.admin_layout_title()}>
             {mobileTitle ?? pageTitle}
           </ClientOnly>
-        </h1>
-        {primaryAction ? (
+        </b>
+      </nav>
+      <span className="admin-topbar-plate" title={m.admin_layout_title()}>
+        <i aria-hidden />
+        <small>版本</small>v{__APP_VERSION__}
+      </span>
+      {primaryAction ? (
+        <span className="lg:hidden">
           <Button
             variant="primary"
             icon={primaryAction.icon}
@@ -184,10 +201,8 @@ function MobileTopBar({ onOpenSidebar }: { onOpenSidebar: () => void }) {
           >
             {primaryAction.label}
           </Button>
-        ) : (
-          <span className="w-11" />
-        )}
-      </div>
+        </span>
+      ) : null}
     </header>
   );
 }

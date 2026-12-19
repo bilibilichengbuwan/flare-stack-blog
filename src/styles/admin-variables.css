@@ -1,9 +1,11 @@
 /*
- * The Admin workbench's own values (ADR 0021, amended 2026-11-12): a neutral
- * grey canvas with white cards, hairlines and very light shadows; ink for
- * the primary action and the flame accent (#ea580c, dark #ff8a4c) only where
- * something asks for attention. Success, warning and danger keep their
- * fixed hues from the base layer.
+ * The Admin workbench's own values (ADR 0021; pearl-glass skin 2026-12-19,
+ * after scaffold-master's design language, MIT): a soft grey-white canvas,
+ * near-solid reading surfaces, restrained glass on the rail and the top
+ * bar, hairlines and very light shadows. Blue (#236de9) is the primary
+ * action and the selection colour; lime marks a normal state and red a
+ * dangerous one. Dark keeps the same layout and semantics on blue-grey
+ * tokens.
  *
  * The --admin-* names are the design variables; pages and the shell read
  * them. The Admin still shares the stylesheet and the controls with public
@@ -14,12 +16,11 @@
  * a Theme sets --theme-* only, which theme-variables.css pins back for the
  * Admin. admin-variables.test checks that no variable resolves from the hue.
  *
- * Contrast (WCAG), light / dark, on a card and on the canvas alike (the
- * lower of the two): text 18.0 / 15.3, secondary text
- * (--admin-fg-2) 7.3 / 8.0, faint text (--admin-fg-3) 4.6 / 4.7, the accent's
- * text 4.9 / 8.8, ink on the canvas 16.2 / 16.6, text on an ink button
- * 18.0 / 16.0, the focus ring (the accent) 3.2 / 7.7. admin-variables.test
- * computes these from the values below.
+ * Contrast (WCAG) is computed from the values below by
+ * admin-variables.test: text, secondary and faint text and the accent's
+ * text read at 4.5:1 on a card and on the canvas in both schemes, white
+ * text on the blue primary (hovered and pressed too) at 4.5:1, and the
+ * focus ring (the blue) stands out at 3:1.
  *
  * The type scale and the density the page frame, the sidebar and the lists
  * share are here too (--admin-text-*, --admin-sidebar-*, --admin-row-*).
@@ -30,33 +31,48 @@
 @layer base {
   :root:has(.admin-layout) {
     /* The design variables. */
-    --admin-canvas: #f3f3f1;
+    --admin-canvas: #f2f4f7;
     --admin-surface: #ffffff;
-    --admin-sunken: #f7f7f5;
-    --admin-line: rgb(18 18 23 / 0.08);
-    --admin-line-strong: rgb(18 18 23 / 0.14);
-    --admin-fg: #16161a;
-    --admin-fg-2: rgb(22 22 26 / 0.74);
-    --admin-fg-3: rgb(22 22 26 / 0.6);
-    --admin-hover: rgb(18 18 23 / 0.045);
-    --admin-press: rgb(18 18 23 / 0.08);
-    --admin-ink: #16161a;
+    --admin-sunken: #eef1f5;
+    --admin-line: rgb(23 32 48 / 0.08);
+    --admin-line-strong: rgb(23 32 48 / 0.15);
+    --admin-fg: #171c26;
+    --admin-fg-2: rgb(23 28 38 / 0.74);
+    --admin-fg-3: rgb(23 28 38 / 0.64);
+    --admin-hover: rgb(35 109 233 / 0.055);
+    --admin-press: rgb(35 109 233 / 0.1);
+    --admin-ink: #171c26;
     --admin-on-ink: #ffffff;
-    --admin-accent: #ea580c;
-    --admin-accent-text: #b8430c;
+    --admin-accent: #236de9;
+    --admin-accent-text: #1c5cc4;
     --admin-accent-soft: color-mix(
       in srgb,
       var(--admin-accent) 11%,
       transparent
     );
     --admin-shadow-card:
-      0 1px 2px rgb(18 18 23 / 0.04), 0 1px 1px rgb(18 18 23 / 0.02);
+      0 1px 2px rgb(23 32 48 / 0.04), 0 4px 16px -8px rgb(23 32 48 / 0.08);
     --admin-shadow-raised:
-      0 1px 2px rgb(18 18 23 / 0.05), 0 8px 24px -8px rgb(18 18 23 / 0.12);
+      0 1px 2px rgb(23 32 48 / 0.05), 0 12px 32px -12px rgb(23 32 48 / 0.16);
     --admin-shadow-pop:
-      0 0 0 1px var(--admin-line), 0 28px 70px -14px rgb(18 18 23 / 0.32),
-      0 8px 20px -8px rgb(18 18 23 / 0.16);
+      0 0 0 1px var(--admin-line), 0 28px 70px -14px rgb(23 32 48 / 0.3),
+      0 8px 20px -8px rgb(23 32 48 / 0.16);
     --admin-radius-card: 16px;
+    /* Pearl-glass semantics: lime is a normal state, red a dangerous one;
+       the spec plate is a dark face in both schemes; mono is for readings,
+       codes and times only. */
+    --admin-leaf: #58a021;
+    --admin-leaf-text: #477f18;
+    --admin-danger: #e0443b;
+    --admin-danger-text: #c9332b;
+    --admin-plate-bg: #1b2230;
+    --admin-plate-ink: #eef2f8;
+    --admin-plate-soft: rgb(238 242 248 / 0.62);
+    --admin-font-mono:
+      ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas,
+      "Liberation Mono", monospace;
+    --admin-topbar-height: 64px;
+    --admin-control-height: 36px;
     --admin-ease: cubic-bezier(0.22, 1, 0.36, 1);
     --admin-ease-soft: cubic-bezier(0.4, 0, 0.2, 1);
 
@@ -69,37 +85,50 @@
       "Segoe UI Emoji";
 
     /* The shared controls and the pages not redesigned yet read these. */
-    --fuwari-primary: var(--admin-ink);
-    --fuwari-primary-hover: #2a2a30;
-    --fuwari-primary-active: #000000;
+    --fuwari-primary: var(--admin-accent);
+    --fuwari-primary-hover: #1c5cc4;
+    --fuwari-primary-active: #174ea6;
     /* Text and icons on the primary fill: a primary button, a checked switch. */
-    --admin-on-accent: var(--admin-on-ink);
+    --admin-on-accent: #ffffff;
+    /* Status colours follow the pearl-glass semantics, not the base hues. */
+    --fuwari-success: var(--admin-leaf);
+    --fuwari-success-fg: var(--admin-leaf-text);
+    --fuwari-success-bg: color-mix(in srgb, var(--admin-leaf) 12%, transparent);
+    --fuwari-danger: var(--admin-danger);
+    --fuwari-danger-solid: #cf352d;
+    --fuwari-danger-solid-hover: #b92c25;
+    --fuwari-danger-fg: var(--admin-danger-text);
+    --fuwari-danger-bg: color-mix(
+      in srgb,
+      var(--admin-danger) 10%,
+      transparent
+    );
     --fuwari-page-bg: var(--admin-canvas);
     --fuwari-card-bg: var(--admin-surface);
-    --fuwari-btn-content: #3a3a42;
-    --fuwari-btn-regular-bg: #f0f0ee;
-    --fuwari-btn-regular-bg-hover: #e8e8e5;
-    --fuwari-btn-regular-bg-active: #dfdfdb;
-    --fuwari-btn-plain-bg-hover: #f0f0ee;
-    --fuwari-btn-plain-bg-active: #e8e8e5;
+    --fuwari-btn-content: #333c4d;
+    --fuwari-btn-regular-bg: #e9edf3;
+    --fuwari-btn-regular-bg-hover: #dfe6ef;
+    --fuwari-btn-regular-bg-active: #d2dbe8;
+    --fuwari-btn-plain-bg-hover: #e9edf3;
+    --fuwari-btn-plain-bg-active: #dfe6ef;
     --fuwari-deep-text: var(--admin-fg);
     --fuwari-selection-bg: color-mix(
       in srgb,
       var(--admin-accent) 22%,
       transparent
     );
-    --fuwari-toc-btn-hover: #f0f0ee;
-    --fuwari-toc-btn-active: #e8e8e5;
-    --fuwari-toc-badge-bg: #ebebe8;
+    --fuwari-toc-btn-hover: #e9edf3;
+    --fuwari-toc-btn-active: #dfe6ef;
+    --fuwari-toc-badge-bg: #e4eaf2;
     --fuwari-input-border: var(--admin-line-strong);
     --fuwari-divider: var(--admin-line);
     --fuwari-fg: var(--admin-fg);
-    --fuwari-fg-75: rgb(22 22 26 / 0.78);
+    --fuwari-fg-75: rgb(23 28 38 / 0.78);
     --fuwari-fg-50: var(--admin-fg-2);
-    --fuwari-fg-30: rgb(22 22 26 / 0.34);
+    --fuwari-fg-30: rgb(23 28 38 / 0.34);
     --fuwari-fg-faint: var(--admin-fg-3);
     --fuwari-meta-text: var(--admin-fg-3);
-    --fuwari-row-text: #3a3a42;
+    --fuwari-row-text: #333c4d;
 
     /* The edge of a button, a badge, a callout, a field: the one line.
        --admin-line under the name the shared controls read. */
@@ -135,7 +164,7 @@
     --admin-leading-meta: 18px;
 
     /* Radii: a control (button, field, chip, pill), a row of a list, a card. */
-    --admin-radius-control: 10px;
+    --admin-radius-control: 12px;
     --admin-radius-row: 12px;
     /* The widest a page's content gets, the overview's included, and its
        side inset on the canvas (16px on a phone, below). */
@@ -148,10 +177,10 @@
        --admin-form-control-max wide. A list row pads its own sides by
        --admin-row-x, so its rule and fill end at the edges of the list it
        is in. */
-    --admin-row-max: 58px;
-    --admin-row-x: 12px;
-    --admin-sidebar-width: 248px;
-    --admin-sidebar-row: 34px;
+    --admin-row-max: 48px;
+    --admin-row-x: 16px;
+    --admin-sidebar-width: 232px;
+    --admin-sidebar-row: 36px;
     --admin-sidebar-text: 13.5px;
     --admin-form-control-max: 480px;
     /* A form body's rows and groups are at most this wide. */
@@ -165,20 +194,20 @@
   }
 
   :root.dark:has(.admin-layout) {
-    --admin-canvas: #0d0d0f;
-    --admin-surface: #17171a;
-    --admin-sunken: #121214;
+    --admin-canvas: #10131a;
+    --admin-surface: #181c25;
+    --admin-sunken: #131722;
     --admin-line: rgb(255 255 255 / 0.08);
     --admin-line-strong: rgb(255 255 255 / 0.14);
-    --admin-fg: #ededf0;
-    --admin-fg-2: rgb(237 237 240 / 0.7);
-    --admin-fg-3: rgb(237 237 240 / 0.5);
-    --admin-hover: rgb(255 255 255 / 0.055);
-    --admin-press: rgb(255 255 255 / 0.09);
-    --admin-ink: #ededf0;
-    --admin-on-ink: #121214;
-    --admin-accent: #ff8a4c;
-    --admin-accent-text: #ff9d6b;
+    --admin-fg: #e9edf5;
+    --admin-fg-2: rgb(233 237 245 / 0.72);
+    --admin-fg-3: rgb(233 237 245 / 0.54);
+    --admin-hover: rgb(110 168 255 / 0.09);
+    --admin-press: rgb(110 168 255 / 0.15);
+    --admin-ink: #e9edf5;
+    --admin-on-ink: #131722;
+    --admin-accent: #236de9;
+    --admin-accent-text: #93bfff;
     --admin-accent-soft: color-mix(
       in srgb,
       var(--admin-accent) 15%,
@@ -190,20 +219,37 @@
     --admin-shadow-pop:
       0 0 0 1px var(--admin-line-strong), 0 28px 70px -14px rgb(0 0 0 / 0.7);
 
-    --fuwari-primary-hover: #ffffff;
-    --fuwari-primary-active: #d8d8de;
-    --fuwari-btn-content: #d6d6dc;
-    --fuwari-btn-regular-bg: #232327;
-    --fuwari-btn-regular-bg-hover: #2b2b30;
-    --fuwari-btn-regular-bg-active: #33333a;
-    --fuwari-btn-plain-bg-hover: #222226;
-    --fuwari-btn-plain-bg-active: #2a2a2f;
-    --fuwari-toc-btn-hover: #222226;
-    --fuwari-toc-btn-active: #2a2a2f;
-    --fuwari-toc-badge-bg: #26262b;
-    --fuwari-fg-75: rgb(237 237 240 / 0.78);
-    --fuwari-fg-30: rgb(237 237 240 / 0.3);
-    --fuwari-row-text: #d6d6dc;
+    --admin-leaf: #7cc24a;
+    --admin-leaf-text: #9bd673;
+    --admin-danger: #f0685f;
+    --admin-danger-text: #ff9d94;
+    --admin-plate-bg: #0c1018;
+    --fuwari-primary-hover: #1c5cc4;
+    --fuwari-primary-active: #174ea6;
+    --fuwari-success: var(--admin-leaf);
+    --fuwari-success-fg: var(--admin-leaf-text);
+    --fuwari-success-bg: color-mix(in srgb, var(--admin-leaf) 16%, transparent);
+    --fuwari-danger: var(--admin-danger);
+    --fuwari-danger-solid: #cf352d;
+    --fuwari-danger-solid-hover: #b92c25;
+    --fuwari-danger-fg: var(--admin-danger-text);
+    --fuwari-danger-bg: color-mix(
+      in srgb,
+      var(--admin-danger) 16%,
+      transparent
+    );
+    --fuwari-btn-content: #ccd5e4;
+    --fuwari-btn-regular-bg: #222936;
+    --fuwari-btn-regular-bg-hover: #2a3345;
+    --fuwari-btn-regular-bg-active: #333e54;
+    --fuwari-btn-plain-bg-hover: #202634;
+    --fuwari-btn-plain-bg-active: #283144;
+    --fuwari-toc-btn-hover: #202634;
+    --fuwari-toc-btn-active: #283144;
+    --fuwari-toc-badge-bg: #262e3f;
+    --fuwari-fg-75: rgb(233 237 245 / 0.78);
+    --fuwari-fg-30: rgb(233 237 245 / 0.32);
+    --fuwari-row-text: #ccd5e4;
   }
 }
 

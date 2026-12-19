@@ -266,12 +266,16 @@
     svg {
     transition: transform 0.28s var(--admin-ease);
   }
+  /* The pearl-glass primary: blue, whatever the variant is called. */
   .fuwari-button-ink {
-    background: var(--admin-ink);
-    color: var(--admin-on-ink);
+    background: var(--admin-accent);
+    color: var(--admin-on-accent);
+  }
+  .fuwari-button-ink:not(:disabled):hover {
+    background: var(--fuwari-primary-hover);
   }
   .fuwari-button-ink.fuwari-button-md {
-    box-shadow: 0 6px 16px -8px rgb(18 18 23 / 0.5);
+    box-shadow: 0 6px 16px -8px rgb(35 109 233 / 0.55);
   }
   .fuwari-button.fuwari-button-ink.fuwari-button-xs {
     padding: 0 12px;
@@ -321,15 +325,15 @@
   /* The icon-only forms: ink for the sidebar's compose button, quiet for a
      row's actions. */
   .fuwari-icon-button.fuwari-icon-button-ink {
-    background: var(--admin-ink);
-    color: var(--admin-on-ink);
+    background: var(--admin-accent);
+    color: var(--admin-on-accent);
     transition:
       transform 0.2s var(--admin-ease),
       opacity 0.15s;
   }
   .fuwari-icon-button.fuwari-icon-button-ink:not(:disabled):hover {
-    background: var(--admin-ink);
-    color: var(--admin-on-ink);
+    background: var(--fuwari-primary-hover);
+    color: var(--admin-on-accent);
     transform: translateY(-1px);
   }
   .fuwari-icon-button.fuwari-icon-button-ink:not(:disabled):active {
@@ -410,14 +414,14 @@
   /* Before the lens attaches (first paint, JS still loading), persistent
      variants already read as glass so the handoff does not flash. */
   :is(
-      .fuwari-button-regular,
-      .fuwari-button-plain,
-      .fuwari-button-quiet,
-      .fuwari-button-overlay,
-      .fuwari-button-glass,
-      .fuwari-button-outline,
-      .fuwari-icon-button
-    ):not(.qg-host) {
+    .fuwari-button-regular,
+    .fuwari-button-plain,
+    .fuwari-button-quiet,
+    .fuwari-button-overlay,
+    .fuwari-button-glass,
+    .fuwari-button-outline,
+    .fuwari-icon-button
+  ):not(.qg-host) {
     backdrop-filter: blur(8px) saturate(145%);
     -webkit-backdrop-filter: blur(8px) saturate(145%);
     background-image: linear-gradient(

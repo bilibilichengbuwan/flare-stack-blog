@@ -73,7 +73,7 @@ export function OverviewHero({ data }: { data: DashboardOverview }) {
         <div className="overview-hero-actions">
           {draft ? (
             <Link
-              className={buttonClass({ variant: "inverse", size: "md" })}
+              className={buttonClass({ variant: "primary", size: "md" })}
               to="/admin/posts/edit/$id"
               params={{ id: String(draft.id) }}
             >
@@ -82,7 +82,7 @@ export function OverviewHero({ data }: { data: DashboardOverview }) {
             </Link>
           ) : null}
           <Button
-            variant={draft ? "glass" : "inverse"}
+            variant={draft ? "outline" : "primary"}
             size="md"
             icon={<Plus size={16} />}
             disabled={create.isPending}

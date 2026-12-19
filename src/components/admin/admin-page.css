@@ -96,6 +96,18 @@
   gap: 10px 12px;
   min-height: 36px;
 }
+/* The query zone: one glass panel between the title and the table card,
+   so a list page reads title → query → table → pagination. */
+.admin-page-bar > .admin-page-toolbar {
+  padding: 10px 12px;
+  border-radius: var(--admin-radius-card);
+  background: color-mix(in srgb, var(--admin-surface) 72%, transparent);
+  backdrop-filter: blur(14px) saturate(1.35);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.5),
+    0 0 0 1px var(--admin-line),
+    var(--admin-shadow-card);
+}
 .admin-page-tools {
   display: flex;
   align-items: center;
@@ -391,7 +403,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 44px;
+  min-height: 48px;
   max-height: var(--admin-row-max);
   padding: 0 var(--admin-row-x);
   border-radius: var(--admin-radius-control);

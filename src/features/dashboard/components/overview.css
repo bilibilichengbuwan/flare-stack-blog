@@ -91,10 +91,9 @@
 }
 
 /*
- * ── Notices: the update line and the upgrade line, one line each ──
- * (update-block.tsx, upgrade-notice.tsx) A line is the text on the left and
- * the controls at the end of its first line; the details open in a sheet.
- * A major is the same row on the warning's surface (.fuwari-callout).
+ * ── Notice: the upgrade line (upgrade-notice.tsx) ──
+ * The text on the left, the controls at the end of its first line; the
+ * details open in a sheet. There is no update line: no upstream check.
  */
 
 .overview-line {
@@ -105,15 +104,9 @@
      height while the controls or the skeleton come and go. */
   min-height: 28px;
 }
-/* The head leaves 22px under itself; the update line sits 14px below the
-   greeting. */
-.overview-update {
-  margin-top: calc(14px - 22px);
-  margin-bottom: 20px;
-}
-/* After the update line's 20px bottom margin the two lines sit 14px apart. */
+/* The head leaves 22px under itself; the line sits 14px below the greeting. */
 .overview-upgrade {
-  margin-top: calc(14px - 20px);
+  margin-top: calc(14px - 22px);
   margin-bottom: 20px;
 }
 .overview-line-text {
@@ -164,14 +157,6 @@
 .overview-line-failure:not(:empty) {
   margin-left: 10px;
 }
-/* The placeholder of the line: about the length of its sentence, 14px tall
-   like its text, inside the line's 28px. */
-.overview-update-skeleton {
-  display: block;
-  width: 180px;
-  height: 14px;
-  margin-top: 3px;
-}
 .overview-line-actions {
   display: flex;
   align-items: center;
@@ -181,24 +166,6 @@
 }
 .overview-line [aria-disabled="true"] {
   cursor: default;
-}
-
-/* The major is a row, not a block: 4px above and below the 28px controls. */
-.overview-update[data-state="major"] {
-  padding: 4px 6px 4px 12px;
-  gap: 8px;
-}
-.overview-update[data-state="major"] .overview-line-mark {
-  color: inherit;
-}
-.overview-update[data-state="major"] .overview-line-words {
-  color: inherit;
-  font-weight: 600;
-}
-/* In the warning every text takes the callout's own colour: the warning
-   background is what they are read on. */
-.overview-update[data-state="major"] .overview-line-failure {
-  color: inherit;
 }
 
 /* ── The sheet of the notices ── */
@@ -423,18 +390,40 @@
   min-height: 196px;
   padding: 26px 28px 24px;
   border-radius: 20px;
-  background: #131316;
-  color: #fff;
+  /* The workbench main card: lime dissolving into pearl, no warm colour. */
+  background:
+    radial-gradient(
+      120% 160% at 88% -20%,
+      color-mix(in srgb, var(--admin-leaf) 26%, transparent),
+      transparent 55%
+    ),
+    linear-gradient(
+      118deg,
+      color-mix(in srgb, var(--admin-leaf) 14%, var(--admin-surface)),
+      var(--admin-surface) 58%
+    );
+  color: var(--admin-fg);
   box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.07),
-    0 1px 2px rgb(0 0 0 / 0.1),
-    0 16px 36px -16px rgb(0 0 0 / 0.42);
+    inset 0 1px 0 rgb(255 255 255 / 0.65),
+    0 0 0 1px var(--admin-line),
+    var(--admin-shadow-raised);
 }
 :root.dark .overview-hero {
-  background: #17171b;
+  background:
+    radial-gradient(
+      120% 160% at 88% -20%,
+      color-mix(in srgb, var(--admin-leaf) 20%, transparent),
+      transparent 55%
+    ),
+    linear-gradient(
+      118deg,
+      color-mix(in srgb, var(--admin-leaf) 10%, var(--admin-surface)),
+      var(--admin-surface) 58%
+    );
   box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.09),
-    0 16px 36px -16px rgb(0 0 0 / 0.6);
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    0 0 0 1px var(--admin-line),
+    var(--admin-shadow-raised);
 }
 .overview-hero-glow {
   position: absolute;
@@ -450,7 +439,7 @@
     transparent
   );
   filter: blur(28px);
-  opacity: 0.55;
+  opacity: 0.22;
   animation: overview-drift 15s ease-in-out infinite alternate;
 }
 .overview-hero-glow.is-b {
@@ -462,7 +451,7 @@
     oklch(from var(--hero-accent) l c calc(h - 48)),
     transparent
   );
-  opacity: 0.3;
+  opacity: 0.14;
   animation-duration: 19s;
   animation-direction: alternate-reverse;
 }
@@ -473,7 +462,7 @@
   inset: 0;
   background: radial-gradient(
     340px circle at var(--mx, 50%) var(--my, 50%),
-    rgb(255 255 255 / 0.09),
+    color-mix(in srgb, var(--admin-accent) 7%, transparent),
     transparent 70%
   );
   opacity: 0;
@@ -483,10 +472,10 @@
   opacity: 1;
 }
 :root.dark .overview-hero-glow {
-  opacity: 0.42;
+  opacity: 0.3;
 }
 :root.dark .overview-hero-glow.is-b {
-  opacity: 0.16;
+  opacity: 0.12;
 }
 .overview-hero-grain {
   position: absolute;
@@ -509,7 +498,7 @@
   font-size: var(--admin-text-meta);
   font-weight: 500;
   letter-spacing: 0.02em;
-  color: rgb(255 255 255 / 0.62);
+  color: var(--admin-fg-2);
 }
 .overview-eyebrow i {
   position: relative;
@@ -543,7 +532,7 @@
 .overview-hero-meta {
   margin-top: 6px;
   font-size: var(--admin-text-small);
-  color: rgb(255 255 255 / 0.56);
+  color: var(--admin-fg-3);
 }
 .overview-hero-actions {
   display: flex;
@@ -552,12 +541,12 @@
   margin-top: auto;
   padding-top: 22px;
 }
-/* The hero's buttons are the inverse and glass Buttons; the inverse one
+/* The hero's buttons are the primary and secondary Buttons; the primary one
    leads with a little more room and nudges its arrow under the pointer. */
-.overview-hero-actions .fuwari-button-inverse {
+.overview-hero-actions .fuwari-button-primary {
   padding-left: 16px;
 }
-.overview-hero-actions .fuwari-button-inverse:hover svg {
+.overview-hero-actions .fuwari-button-primary:hover svg {
   transform: translateX(3px);
 }
 .overview-hero-actions .fuwari-button:disabled {
@@ -574,10 +563,10 @@
 }
 .overview-week-label {
   font-size: 11.5px;
-  color: rgb(255 255 255 / 0.5);
+  color: var(--admin-fg-3);
 }
 .overview-week-label b {
-  color: #fff;
+  color: var(--admin-fg);
   font-weight: 600;
 }
 .overview-week-bars {
@@ -594,23 +583,24 @@
   gap: 7px;
   height: 100%;
   font-size: 10.5px;
-  color: rgb(255 255 255 / 0.42);
+  color: var(--admin-fg-3);
 }
 .overview-week-bar {
   width: 16px;
   min-height: 4px;
   height: calc(var(--v) * 54px + 4px);
   border-radius: 5px;
-  background: rgb(255 255 255 / 0.16);
+  background: color-mix(in srgb, var(--admin-fg) 14%, transparent);
   transform-origin: bottom;
   animation: overview-grow-y 0.7s var(--admin-ease) both;
   animation-delay: calc(var(--i) * 45ms + 260ms);
 }
 .overview-week-day[data-on] .overview-week-bar {
-  background: rgb(255 255 255 / 0.72);
+  background: color-mix(in srgb, var(--admin-leaf) 62%, transparent);
 }
 .overview-week-day[data-today] {
-  color: #fff;
+  color: var(--admin-fg);
+  font-weight: 600;
 }
 .overview-week-day[data-today] .overview-week-bar {
   background: var(--hero-accent);
@@ -647,7 +637,8 @@
 }
 .overview-big {
   margin-top: 6px;
-  /* The window's total, the figure the card is about. */
+  /* The window's total, the figure the card is about: a mono reading. */
+  font-family: var(--admin-font-mono);
   font-size: 40px;
   line-height: 44px;
   font-weight: 600;
@@ -699,6 +690,7 @@
 .overview-mini b {
   margin-left: auto;
   color: var(--admin-fg);
+  font-family: var(--admin-font-mono);
   font-weight: 600;
 }
 .overview-pulse-main {

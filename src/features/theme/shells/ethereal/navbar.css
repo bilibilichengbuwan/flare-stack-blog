@@ -36,7 +36,11 @@
 
 .ethereal-brand {
   display: inline-flex;
-  flex: none;
+  /* The brand gives way first: on a narrow bar (or a browser that
+     scales text up, like Via) the title ellipsizes instead of
+     pushing the tools past the bar's edge. */
+  flex: 0 1 auto;
+  min-width: 0;
   align-items: center;
   gap: 0.5rem;
   max-width: 16rem;
@@ -165,6 +169,34 @@
 }
 .ethereal-tool:hover {
   color: var(--theme-accent);
+}
+/* The glass lens is absolutely positioned inside its host; keep the
+   host as its containing block even if the script's own class is
+   missing, so the lens can never drift across the bar. */
+.ethereal-tool.qg-host {
+  position: relative;
+}
+
+/* Phone widths: slightly smaller tools and brand leave the title
+   room to read in full before it has to ellipsize. */
+@media (width < 26.25rem) {
+  .ethereal-bar {
+    gap: 0.375rem;
+    padding-inline: 0.5rem;
+  }
+  .ethereal-brand {
+    gap: 0.375rem;
+    padding-inline: 0.375rem;
+    font-size: 1rem;
+  }
+  .ethereal-brand-mark {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+  .ethereal-tool {
+    min-width: 2.5rem;
+    height: 2.5rem;
+  }
 }
 .ethereal-account img {
   width: 1.5rem;

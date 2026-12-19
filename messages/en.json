@@ -5,7 +5,7 @@
   "nav_friend_links": "Links",
   "nav_ai": "Free AI",
   "ai_title": "Free AI",
-  "ai_desc": "Free AI chat and image generation online, powered by NVIDIA NIM with Cloudflare Workers AI fallback.",
+  "ai_desc": "Free AI chat and image generation for signed-in users, 100,000 tokens a day.",
   "nav_search": "Search",
   "nav_main_label": "Main navigation",
   "nav_menu_label": "Menu",

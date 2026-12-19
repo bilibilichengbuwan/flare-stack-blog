@@ -4,7 +4,7 @@ export function aiCopy(locale: string) {
     return {
       title: "Free AI",
       intro:
-        "Chat and image generation, free to use here. Channels: NVIDIA, Google and Kilo free models. Image generation runs on NVIDIA FLUX.2 Klein. Replies name the model that actually answered.",
+        "Chat and image generation, free to use here. Channels: NVIDIA, Google and Kilo free models. Image generation (NVIDIA FLUX.2 Klein) is paused: the upstream filter currently returns black images. Replies name the model that actually answered.",
       chatTab: "Chat",
       imageTab: "Image",
       chatPlaceholder: "Ask something…",
@@ -57,7 +57,7 @@ export function aiCopy(locale: string) {
   return {
     title: "免费 AI",
     intro:
-      "在线对话和生图，免费使用。渠道就三个：NVIDIA、Google、Kilo 免费模型都能用；生图走 NVIDIA FLUX.2 Klein。回复下面标实际用的模型，选的模型忙不过来会在三渠道里降级。",
+      "在线对话和生图，免费使用。渠道就三个：NVIDIA、Google、Kilo 免费模型都能用；生图（NVIDIA FLUX.2 Klein）上游过滤全拦返回黑图，暂时暂停。回复下面标实际用的模型，选的模型忙不过来会在三渠道里降级。",
     chatTab: "对话",
     imageTab: "生图",
     chatPlaceholder: "问点什么…",

@@ -312,8 +312,13 @@ async function nvidiaImage(
   });
   if (!response.ok) throw new Error(`nvidia http ${response.status}`);
   const data = (await response.json()) as {
-    artifacts?: Array<{ base64?: unknown }>;
+    artifacts?: Array<{ base64?: unknown; finishReason?: unknown }>;
   };
+  // NVIDIA returns a pure-black image with finishReason CONTENT_FILTERED
+  // instead of an error; never pass that through as a result.
+  if (data.artifacts?.[0]?.finishReason === "CONTENT_FILTERED") {
+    throw new Error("nvidia content filtered");
+  }
   const base64 = data.artifacts?.[0]?.base64;
   if (typeof base64 !== "string" || !base64) {
     throw new Error("nvidia empty image");
@@ -386,7 +391,13 @@ export async function handleAiImage(
       height: size.height,
       nativeSize: true,
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.message === "nvidia content filtered") {
+      return fail(
+        "上游把这张图过滤了（返回黑图已拦截）。换个描述再试，或过会儿再来。",
+        502,
+      );
+    }
     return fail("生图暂时用不了，过会儿再试。", 502);
   }
 }

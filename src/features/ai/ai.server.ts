@@ -25,8 +25,8 @@ const NVIDIA_CHAT_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 // Same model the 欲蓝浏览器 Worker runs: free endpoint, good Chinese.
 const NVIDIA_CHAT_MODEL = "qwen/qwen4-35b-a3b";
 const NVIDIA_IMAGE_URL =
-  "https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-schnell";
-const NVIDIA_IMAGE_MODEL = "black-forest-labs/flux.1-schnell";
+  "https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.2-klein-4b";
+const NVIDIA_IMAGE_MODEL = "black-forest-labs/flux.2-klein-4b";
 
 const CHAT_LIMITS = {
   bodyBytes: 32 * 1024,
@@ -284,7 +284,6 @@ async function nvidiaImage(
       width,
       height,
       steps: 4,
-      seed: Math.floor(Math.random() * 2 ** 31),
     }),
   });
   if (!response.ok) throw new Error(`nvidia http ${response.status}`);

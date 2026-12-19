@@ -4,8 +4,7 @@
  *
  * Channels are NVIDIA, Google and Kilo only (owner's call; Cloudflare
  * Workers AI was removed). Kilo free models run keyless; NVIDIA runs on
- * the Worker's NVIDIA_API_KEY secret. Google entries stay pending their
- * API key: not selectable, never pretend to answer.
+ * the Worker's NVIDIA_API_KEY secret, Google on GOOGLE_AI_API_KEY.
  */
 
 export type AiModelKind = "chat" | "image";
@@ -85,10 +84,10 @@ export const AI_MODELS: AiModel[] = [
     name: "Gemini Flash（Google）",
     provider: "google",
     model: "gemini-2.5-flash",
-    status: "pending",
+    status: "available",
     blurb: {
-      zh: "Google AI Studio 免费层，速度快、中文好；待站长配 API key 后启用。",
-      en: "Google AI Studio free tier, fast with strong Chinese; pending the site owner's API key.",
+      zh: "Google AI Studio 免费层，速度快、中文好；已接入。",
+      en: "Google AI Studio free tier, fast with strong Chinese; wired up.",
     },
   },
   {
@@ -97,18 +96,18 @@ export const AI_MODELS: AiModel[] = [
     name: "Gemini Flash-Lite（Google）",
     provider: "google",
     model: "gemini-2.5-flash-lite",
-    status: "pending",
+    status: "available",
     blurb: {
-      zh: "Google AI Studio 免费层轻量版，额度更宽；待站长配 API key 后启用。",
-      en: "Lighter Google AI Studio free-tier model with wider quota; pending API key.",
+      zh: "Google AI Studio 免费层轻量版，额度更宽；已接入。",
+      en: "Lighter Google AI Studio free-tier model with wider quota; wired up.",
     },
   },
   {
-    id: "nvidia-flux-schnell",
+    id: "nvidia-flux2-klein",
     kind: "image",
-    name: "FLUX.1 Schnell（NVIDIA）",
+    name: "FLUX.2 Klein 4B（NVIDIA）",
     provider: "nvidia",
-    model: "black-forest-labs/flux.1-schnell",
+    model: "black-forest-labs/flux.2-klein-4b",
     status: "available",
     nativeSize: true,
     blurb: {
@@ -119,7 +118,7 @@ export const AI_MODELS: AiModel[] = [
 ];
 
 export const DEFAULT_CHAT_MODEL_ID = "nvidia-qwen4-35b";
-export const DEFAULT_IMAGE_MODEL_ID = "nvidia-flux-schnell";
+export const DEFAULT_IMAGE_MODEL_ID = "nvidia-flux2-klein";
 
 export function aiModelById(id: unknown): AiModel | undefined {
   return typeof id === "string"

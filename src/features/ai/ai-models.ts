@@ -3,9 +3,9 @@
  * picker, the plaza and the server whitelist never drift apart.
  *
  * Channels are NVIDIA, Google and Kilo only (owner's call; Cloudflare
- * Workers AI was removed). Kilo free models run today keyless. NVIDIA and
- * Google entries are pending their API keys: not selectable, never pretend
- * to answer. When a key lands, flip `status` and the server picks it up.
+ * Workers AI was removed). Kilo free models run keyless; NVIDIA runs on
+ * the Worker's NVIDIA_API_KEY secret. Google entries stay pending their
+ * API key: not selectable, never pretend to answer.
  */
 
 export type AiModelKind = "chat" | "image";
@@ -34,10 +34,10 @@ export const AI_MODELS: AiModel[] = [
     name: "Qwen4 35B（NVIDIA）",
     provider: "nvidia",
     model: "qwen/qwen4-35b-a3b",
-    status: "pending",
+    status: "available",
     blurb: {
-      zh: "NVIDIA NIM 免费端点，欲蓝浏览器在用；本站待接入。",
-      en: "NVIDIA NIM free endpoint, used by the browser app; pending here.",
+      zh: "NVIDIA NIM 免费端点，欲蓝浏览器在用；已接入。",
+      en: "NVIDIA NIM free endpoint, used by the browser app; wired up here.",
     },
   },
   {
@@ -109,16 +109,16 @@ export const AI_MODELS: AiModel[] = [
     name: "FLUX.1 Schnell（NVIDIA）",
     provider: "nvidia",
     model: "black-forest-labs/flux.1-schnell",
-    status: "pending",
+    status: "available",
     nativeSize: true,
     blurb: {
-      zh: "NVIDIA NIM 生图端点，原生尺寸；本站待接入。",
-      en: "NVIDIA NIM image endpoint with native sizes; pending here.",
+      zh: "NVIDIA NIM 生图端点，原生尺寸；已接入。",
+      en: "NVIDIA NIM image endpoint with native sizes; wired up here.",
     },
   },
 ];
 
-export const DEFAULT_CHAT_MODEL_ID = "kilo-auto-free";
+export const DEFAULT_CHAT_MODEL_ID = "nvidia-qwen4-35b";
 export const DEFAULT_IMAGE_MODEL_ID = "nvidia-flux-schnell";
 
 export function aiModelById(id: unknown): AiModel | undefined {

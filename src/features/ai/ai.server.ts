@@ -550,8 +550,10 @@ export async function handleAiImage(
     const errors: string[] = [];
     const nvidiaModels = [
       NVIDIA_IMAGE_MODEL,
-      "black-forest-labs/flux.1-dev",
-      "black-forest-labs/flux.1-schnell",
+      "qwen/qwen-image",
+      "stabilityai/stable-diffusion-3.5-large",
+      "black-forest-labs/flux-3-image-klein",
+      "baidu/ernie-image",
     ];
     for (const model of nvidiaModels) {
       if (!apiKey) break;

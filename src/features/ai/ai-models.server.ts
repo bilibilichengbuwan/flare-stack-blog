@@ -25,8 +25,8 @@ export const AI_TIER_ROUTES: Record<string, AiTierRoute> = {
     provider: "kilo",
     model: "prime-intellect/intellect-4:free",
   },
-  "tier-balanced": { provider: "google", model: "gemini-flash-latest" },
-  "tier-lite": { provider: "google", model: "gemini-3.5-flash-lite" },
+  "tier-balanced": { provider: "google", model: "gemini-2.5-flash" },
+  "tier-lite": { provider: "google", model: "gemini-2.5-flash-lite" },
   "tier-image": {
     provider: "nvidia",
     model: "black-forest-labs/flux.2-klein-4b",

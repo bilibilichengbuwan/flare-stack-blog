@@ -34,8 +34,6 @@ import { AI_IMAGE_FALLBACK, AI_TIER_ROUTES } from "./ai-models.server";
 const NVIDIA_CHAT_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 // Same model the 欲蓝浏览器 Worker runs: free endpoint, good Chinese.
 const NVIDIA_CHAT_MODEL = "qwen/qwen4-35b-a3b";
-const NVIDIA_IMAGE_URL =
-  "https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.2-klein-4b";
 const NVIDIA_IMAGE_MODEL = "black-forest-labs/flux.2-klein-4b";
 
 const CHAT_LIMITS = {
@@ -427,8 +425,9 @@ async function nvidiaImage(
   prompt: string,
   width: number,
   height: number,
+  model: string = NVIDIA_IMAGE_MODEL,
 ): Promise<string> {
-  const response = await fetch(NVIDIA_IMAGE_URL, {
+  const response = await fetch(`https://ai.api.nvidia.com/v1/genai/${model}`, {
     method: "POST",
     signal: AbortSignal.timeout(90_000),
     headers: {
@@ -453,8 +452,9 @@ async function nvidiaImage(
     throw new Error("nvidia content filtered");
   }
   const base64 = data.artifacts?.[0]?.base64;
-  if (typeof base64 !== "string" || !base64) {
-    throw new Error("nvidia empty image");
+  if (typeof base64 !== "string" || base64.length < 8000) {
+    // A near-black filtered frame compresses to almost nothing.
+    throw new Error("nvidia empty or black image");
   }
   return base64;
 }
@@ -545,27 +545,50 @@ export async function handleAiImage(
     // (CONTENT_FILTERED) for everything, so fall back to the Google
     // image model instead of handing the user a black square. Channels
     // stay NVIDIA/Google/Kilo only.
-    let image: string;
+    let image: string | null = null;
     let source = NVIDIA_IMAGE_MODEL;
-    try {
-      if (!apiKey) throw new Error("no nvidia key");
-      const base64 = await nvidiaImage(
-        apiKey,
-        prompt.trim(),
-        size.width,
-        size.height,
-      );
-      image = `data:image/jpeg;base64,${base64}`;
-    } catch {
+    const errors: string[] = [];
+    const nvidiaModels = [
+      NVIDIA_IMAGE_MODEL,
+      "black-forest-labs/flux.1-dev",
+      "black-forest-labs/flux.1-schnell",
+    ];
+    for (const model of nvidiaModels) {
+      if (!apiKey) break;
+      try {
+        const base64 = await nvidiaImage(
+          apiKey,
+          prompt.trim(),
+          size.width,
+          size.height,
+          model,
+        );
+        image = `data:image/jpeg;base64,${base64}`;
+        source = model;
+        break;
+      } catch (error) {
+        errors.push(error instanceof Error ? error.message : "image error");
+      }
+    }
+    if (!image) {
       const googleKey = serverEnv(env).GOOGLE_AI_API_KEY;
-      if (!googleKey) throw new Error("no image channel available");
-      image = await googleImage(
-        googleKey,
-        prompt.trim(),
-        size.width,
-        size.height,
-      );
-      source = AI_IMAGE_FALLBACK.model;
+      if (googleKey) {
+        try {
+          image = await googleImage(
+            googleKey,
+            prompt.trim(),
+            size.width,
+            size.height,
+          );
+          source = AI_IMAGE_FALLBACK.model;
+        } catch (error) {
+          errors.push(error instanceof Error ? error.message : "image error");
+        }
+      }
+    }
+    if (!image) {
+      console.log(`ai image failed errors=${errors.join(" | ")}`);
+      return fail(`生图暂时用不了，过会儿再试。（${errors.join("；")}）`, 502);
     }
     console.log(`ai image tier=${picked.tier} model=${source}`);
     const windows = await chargeQuota(userId, AI_IMAGE_TOKEN_COST);

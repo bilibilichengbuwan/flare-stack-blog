@@ -1,5 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { sessionQuery } from "@/features/auth/queries";
 import { useThemeRecipe } from "@/features/theme/components/theme-recipe";
 import { getLocale } from "@/paraglide/runtime";
 import { aiCopy } from "../ai-copy";
@@ -68,6 +70,8 @@ export function AiPage() {
   const copy = aiCopy(locale);
   const lang = locale === "en" ? "en" : "zh";
   const [tab, setTab] = useState<Tab>("chat");
+  const { data: session, isPending: sessionPending } = useQuery(sessionQuery);
+  const signedIn = Boolean(session?.user);
 
   const [chatModelId, setChatModelId] = useState(DEFAULT_CHAT_MODEL_ID);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
@@ -317,7 +321,14 @@ export function AiPage() {
         ))}
       </div>
 
-      {tab === "chat" ? (
+      {!signedIn && !sessionPending && tab !== "plaza" ? (
+        <div className="ai-panel ai-login-gate">
+          <p className="ai-empty">{copy.loginRequired}</p>
+          <a className="ai-download" href="/login?redirectTo=/ai">
+            {copy.loginCta}
+          </a>
+        </div>
+      ) : tab === "chat" ? (
         <div className="ai-panel">
           <div className="ai-controls">
             {modelSelect(chatModels, chatModelId, setChatModelId)}

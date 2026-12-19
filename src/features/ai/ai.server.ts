@@ -1,3 +1,5 @@
+import { getAuth } from "@/lib/auth/auth.server";
+import { getDb } from "@/lib/db";
 import { serverEnv } from "@/lib/env/server.env";
 import { enforceIpRateLimit } from "@/lib/http/rate-limit";
 import {
@@ -17,8 +19,10 @@ import {
  * when their secrets are set. Fallback stays inside these three channels
  * and the response names the model that actually answered.
  *
- * Abuse control is per-IP (the blog's Durable Object rate limiter) plus hard
- * input caps. Chat: 6/min + 30/day. Image: 2/min + 10/day.
+ * Use requires a blog account (email code or GitHub, the existing Better
+ * Auth session); the model plaza is public, calling the API is not.
+ * Abuse control is per account+IP (the blog's Durable Object rate limiter)
+ * plus hard input caps. Chat: 6/min + 30/day. Image: 2/min + 10/day.
  */
 
 const NVIDIA_CHAT_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
@@ -181,21 +185,41 @@ async function openAiChat(
   };
 }
 
+/** Signed-in user id, or null. Reuses the blog's Better Auth session. */
+async function requireUserId(
+  request: Request,
+  env: Env,
+): Promise<string | null> {
+  try {
+    const auth = getAuth({ db: getDb(env), env });
+    const session = await auth.api.getSession({ headers: request.headers });
+    return session?.user?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function loginRequired(): Response {
+  return json({ error: "请先登录再使用。", code: "LOGIN_REQUIRED" }, 401);
+}
+
 export async function handleAiChat(
   request: Request,
   env: Env,
 ): Promise<Response> {
   if (request.method !== "POST") return fail("只允许 POST。", 405);
+  const userId = await requireUserId(request, env);
+  if (!userId) return loginRequired();
   const minute = await enforceIpRateLimit(request, {
     capacity: 6,
     interval: "1m",
-    key: "ai-chat-minute",
+    key: `ai-chat-minute:${userId}`,
   });
   if (minute) return fail("问得太快了，歇一分钟再试。", 429);
   const day = await enforceIpRateLimit(request, {
     capacity: 30,
     interval: "1d",
-    key: "ai-chat-day",
+    key: `ai-chat-day:${userId}`,
   });
   if (day) return fail("今天问得够多了，明天再来。", 429);
 
@@ -302,16 +326,18 @@ export async function handleAiImage(
   env: Env,
 ): Promise<Response> {
   if (request.method !== "POST") return fail("只允许 POST。", 405);
+  const userId = await requireUserId(request, env);
+  if (!userId) return loginRequired();
   const minute = await enforceIpRateLimit(request, {
     capacity: 2,
     interval: "1m",
-    key: "ai-image-minute",
+    key: `ai-image-minute:${userId}`,
   });
   if (minute) return fail("生图太频繁了，歇一分钟再试。", 429);
   const day = await enforceIpRateLimit(request, {
     capacity: 10,
     interval: "1d",
-    key: "ai-image-day",
+    key: `ai-image-day:${userId}`,
   });
   if (day) return fail("今天的生图额度用完了，明天再来。", 429);
 

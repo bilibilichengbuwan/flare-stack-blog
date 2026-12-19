@@ -46,6 +46,9 @@ export function aiCopy(locale: string) {
       plazaUse: "Use this model",
       imagePending: "Image generation is unavailable right now.",
       croppedNote: "FLUX returns a square; cropped to the chosen ratio.",
+      loginRequired:
+        "Sign in to use chat and image generation. The model plaza stays public.",
+      loginCta: "Sign in (email code or GitHub)",
       trainWarning: "Prompts may be used for training",
       compressedNote:
         "Saved copy is compressed; download the fresh image for full size.",
@@ -95,6 +98,8 @@ export function aiCopy(locale: string) {
     plazaUse: "用这个模型",
     imagePending: "生图暂时用不了。",
     croppedNote: "FLUX 只出方图，已按所选比例裁切。",
+    loginRequired: "登录后才能用对话和生图，模型广场可以先逛。",
+    loginCta: "去登录（邮箱验证码或 GitHub）",
     trainWarning: "提示词可能用于训练",
     compressedNote: "历史里存的是压缩图，要原图请在生成后直接下载。",
   };

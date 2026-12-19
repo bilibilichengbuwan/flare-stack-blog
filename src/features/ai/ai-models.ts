@@ -83,7 +83,7 @@ export const AI_MODELS: AiModel[] = [
     kind: "chat",
     name: "Gemini Flash（Google）",
     provider: "google",
-    model: "gemini-2.5-flash",
+    model: "gemini-flash-latest",
     status: "available",
     blurb: {
       zh: "Google AI Studio 免费层，速度快、中文好；已接入。",
@@ -95,7 +95,7 @@ export const AI_MODELS: AiModel[] = [
     kind: "chat",
     name: "Gemini Flash-Lite（Google）",
     provider: "google",
-    model: "gemini-2.5-flash-lite",
+    model: "gemini-3.5-flash-lite",
     status: "available",
     blurb: {
       zh: "Google AI Studio 免费层轻量版，额度更宽；已接入。",

@@ -771,20 +771,41 @@ export function AiPage() {
       )}
 
       {signedIn && quota ? (
-        <p className="ai-limits">
-          {copy.quotaToday}:{" "}
-          {quota.windows
-            .map(
-              (w) =>
-                `${
-                  AI_PLANS.free.windows?.find((x) => x.name === w.name)?.label[
-                    lang
-                  ] ?? w.name
-                } ${w.remaining.toLocaleString()}/${w.limit.toLocaleString()}`,
-            )
-            .join(" · ")}{" "}
-          token
-        </p>
+        <div className="ai-quota" aria-label={copy.quotaToday}>
+          {quota.windows.map((w) => {
+            const pct = Math.min(
+              100,
+              Math.round((w.used / Math.max(1, w.limit)) * 100),
+            );
+            const label =
+              AI_PLANS.free.windows?.find((x) => x.name === w.name)?.label[
+                lang
+              ] ?? w.name;
+            return (
+              <div key={w.name} className="ai-quota-row">
+                <span className="ai-quota-label">{label}</span>
+                <span
+                  className="ai-quota-bar"
+                  role="progressbar"
+                  aria-valuenow={pct}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label={`${label} ${pct}%`}
+                >
+                  <span
+                    className="ai-quota-fill"
+                    data-full={pct >= 90 || undefined}
+                    style={{ width: `${pct}%` }}
+                  />
+                </span>
+                <span className="ai-quota-pct">{pct}%</span>
+                <span className="ai-quota-num">
+                  {w.used.toLocaleString()} / {w.limit.toLocaleString()} token
+                </span>
+              </div>
+            );
+          })}
+        </div>
       ) : null}
       <p className="ai-limits">{copy.limits}</p>
     </section>

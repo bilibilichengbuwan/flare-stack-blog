@@ -202,6 +202,7 @@ export function AiPage() {
         },
       ];
       applyQuota(data);
+      if (data.switched) setChatError(copy.switchedNote);
       setTurns(done);
       persistSession(done, chatModelId);
     } catch (error) {

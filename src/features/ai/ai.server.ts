@@ -121,7 +121,7 @@ async function nvidiaChat(
 ): Promise<{ reply: string; usage?: number }> {
   const response = await fetch(NVIDIA_CHAT_URL, {
     method: "POST",
-    signal: AbortSignal.timeout(60_000),
+    signal: AbortSignal.timeout(20_000),
     headers: {
       "content-type": "application/json",
       authorization: `Bearer ${apiKey}`,
@@ -169,7 +169,7 @@ async function openAiChat(
 ): Promise<{ reply: string; model: string; usage?: number }> {
   const response = await fetch(url, {
     method: "POST",
-    signal: AbortSignal.timeout(60_000),
+    signal: AbortSignal.timeout(20_000),
     headers: {
       "content-type": "application/json",
       ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
@@ -347,23 +347,22 @@ export async function handleAiChat(
     requested.kind === "chat" ? requested : aiModelById(DEFAULT_CHAT_MODEL_ID)!;
 
   const envVars = serverEnv(env);
-  // Try the picked model, then the other channels that can run today:
-  // Kilo keyless always, Google/NVIDIA when their secrets exist.
+  // Automatic failover: picked tier first, then every other usable chat
+  // tier. Timeout / 429 / 5xx / empty reply all move to the next one;
+  // quota is charged once, only for the attempt that actually answered.
+  const usable = (m: AiModel) =>
+    m.kind === "chat" &&
+    m.status === "available" &&
+    (m.provider === "kilo" ||
+      (m.provider === "google" && envVars.GOOGLE_AI_API_KEY) ||
+      (m.provider === "nvidia" && envVars.NVIDIA_API_KEY));
   const candidates: AiModel[] = [
-    picked,
-    ...AI_MODELS.filter(
-      (m) =>
-        m.kind === "chat" && m.id !== picked.id && m.status === "available",
-    ),
-    ...AI_MODELS.filter(
-      (m) =>
-        m.kind === "chat" &&
-        m.id !== picked.id &&
-        ((m.provider === "google" && envVars.GOOGLE_AI_API_KEY) ||
-          (m.provider === "nvidia" && envVars.NVIDIA_API_KEY)),
-    ),
+    ...(usable(picked) ? [picked] : []),
+    ...AI_MODELS.filter((m) => m.id !== picked.id && usable(m)),
   ];
+  let attempts = 0;
   for (const candidate of candidates) {
+    attempts++;
     try {
       const result =
         candidate.provider === "kilo"
@@ -392,10 +391,17 @@ export async function handleAiChat(
       return json({
         reply: text,
         tier: candidate.tier,
+        // Light hint for the page; no model/channel names leak.
+        switched: candidate.id !== picked.id,
         quota: quotaPayload(windows, charged, userPlan(userId)),
       });
-    } catch {
-      // Busy / rate-limited channel: try the next one.
+    } catch (error) {
+      console.log(
+        `ai chat failover tier=${candidate.tier} attempt=${attempts} err=${
+          error instanceof Error ? error.message : "unknown"
+        }`,
+      );
+      // Timeout / 429 / 5xx: next candidate, no quota charged.
     }
   }
   return fail("AI 暂时用不了，过会儿再试。", 502);

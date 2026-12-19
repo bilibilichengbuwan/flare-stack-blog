@@ -48,6 +48,7 @@ export function aiCopy(locale: string) {
       croppedNote: "FLUX returns a square; cropped to the chosen ratio.",
       quotaToday: "Free quota left",
       downloadFiles: "Download files",
+      switchedNote: "Switched to an available tier automatically",
       filesNote: "Package expires in 5 hours",
       quotaLeft: "left",
       loginRequired:
@@ -104,6 +105,7 @@ export function aiCopy(locale: string) {
     croppedNote: "FLUX 只出方图，已按所选比例裁切。",
     quotaToday: "免费额度剩余",
     downloadFiles: "下载文件",
+    switchedNote: "已自动切换到可用档位",
     filesNote: "文件包 5 小时后过期",
     quotaLeft: "剩余",
     loginRequired: "登录后才能用对话和生图，模型广场可以先逛。",

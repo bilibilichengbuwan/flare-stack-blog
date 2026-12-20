@@ -224,7 +224,18 @@ function RegionsSection({
         <ul className="pricing-regions-list">
           {shown.map((row) => (
             <li key={row.code}>
-              {regionFlag(row.code)} {row.name}
+              {row.code === "TW" ? (
+                // Some device fonts lack the 🇹🇼 emoji; use a
+                // self-hosted PNG so the flag always shows.
+                <img
+                  className="pricing-region-flag-img"
+                  src="/images/flag-tw.png"
+                  alt="中国台湾"
+                />
+              ) : (
+                regionFlag(row.code)
+              )}{" "}
+              {row.name}
             </li>
           ))}
         </ul>

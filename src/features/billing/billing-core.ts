@@ -26,8 +26,8 @@ export interface HostingLimits {
 export interface PaidPlanSetting {
   /** On sale. Off (or unpriced) shows as coming soon, never a price. */
   enabled: boolean;
-  /** Annual price in fen; null = not priced yet. */
-  priceFen: number | null;
+  /** Annual price in USD cents; null = not priced yet. */
+  priceCents: number | null;
   hosting: HostingLimits;
   /** OAuth apps the user may create; null = unlimited. */
   oauthApps: number | null;
@@ -42,7 +42,7 @@ export interface BillingSettings {
 const FREE_QUOTAS: PlanQuotas = { h5: 30_000, day: 100_000, week: 300_000 };
 
 /**
- * Owner-set defaults (2026-12-20): Plus ¥10/year, Pro ¥15/year, both
+ * Owner-set defaults (2026-12-20): Plus $1.40/year, Pro $2.10/year (converted from ¥10/¥15 at the owner's direction; USD only), both
  * on sale. Hosting: 5 sites, 20MB files total, 10MB database total
  * (free: 2 / 5MB / 5MB). OAuth apps: Plus 2, Pro unlimited, free 0.
  * Paid plans carry no AI token quota at all: AI is a free service
@@ -58,20 +58,20 @@ export const DEFAULT_BILLING_SETTINGS: BillingSettings = {
   },
   plus: {
     enabled: true,
-    priceFen: 1000,
+    priceCents: 140,
     hosting: { sites: 5, fileMB: 20, dbMB: 10 },
     oauthApps: 2,
   },
   pro: {
     enabled: true,
-    priceFen: 1500,
+    priceCents: 210,
     hosting: { sites: 5, fileMB: 20, dbMB: 10 },
     oauthApps: null,
   },
 };
 
 const MAX_QUOTA = 100_000_000;
-const MAX_PRICE_FEN = 1_000_000; // ¥10,000/year sanity ceiling
+const MAX_PRICE_CENTS = 1_000_000; // $10,000/year sanity ceiling
 
 function quotaValue(value: unknown, fallback: number): number {
   return typeof value === "number" &&
@@ -124,16 +124,16 @@ function paidSetting(
 ): PaidPlanSetting {
   if (!value || typeof value !== "object") return structuredClone(fallback);
   const raw = value as Record<string, unknown>;
-  const priceFen =
-    typeof raw.priceFen === "number" &&
-    Number.isInteger(raw.priceFen) &&
-    raw.priceFen > 0 &&
-    raw.priceFen <= MAX_PRICE_FEN
-      ? raw.priceFen
+  const priceCents =
+    typeof raw.priceCents === "number" &&
+    Number.isInteger(raw.priceCents) &&
+    raw.priceCents > 0 &&
+    raw.priceCents <= MAX_PRICE_CENTS
+      ? raw.priceCents
       : null;
   return {
     enabled: raw.enabled === true,
-    priceFen,
+    priceCents,
     hosting: hostingLimits(raw.hosting, fallback.hosting),
     oauthApps: oauthAppsValue(raw.oauthApps, fallback.oauthApps),
   };
@@ -167,7 +167,7 @@ export function normalizeBillingSettings(value: unknown): BillingSettings {
 
 /** A plan can be bought only when on sale and priced. */
 export function planPurchasable(setting: PaidPlanSetting): boolean {
-  return setting.enabled && setting.priceFen !== null;
+  return setting.enabled && setting.priceCents !== null;
 }
 
 export interface UserPlanRow {
@@ -249,7 +249,7 @@ export interface OrderRow {
   userId: string;
   plan: PaidPlanId;
   months: number;
-  amountFen: number;
+  amountCents: number;
   status: OrderStatus;
   providerRef: string | null;
   createdAt: number;
@@ -287,10 +287,10 @@ export type ConfirmResult = "granted" | "already" | "mismatch" | "not-found";
 export async function confirmOrderPaid(
   store: BillingStore,
   order: OrderRow,
-  trade: { tradeNo: string; amountFen: number },
+  trade: { tradeNo: string; amountCents: number },
   now: number,
 ): Promise<ConfirmResult> {
-  if (trade.amountFen !== order.amountFen) return "mismatch";
+  if (trade.amountCents !== order.amountCents) return "mismatch";
   if (order.status === "paid") return "already";
   if (order.status !== "pending") return "mismatch";
   const won = await store.markOrderPaid(order.id, trade.tradeNo, now);
@@ -302,7 +302,7 @@ export async function confirmOrderPaid(
     userId: order.userId,
     action: "order-paid",
     plan: order.plan,
-    detail: `order=${order.id} months=${order.months} amountFen=${order.amountFen} expiresAt=${new Date(expiresAt).toISOString()}`,
+    detail: `order=${order.id} months=${order.months} amountCents=${order.amountCents} expiresAt=${new Date(expiresAt).toISOString()}`,
   });
   return "granted";
 }

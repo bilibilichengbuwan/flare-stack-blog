@@ -51,28 +51,50 @@ describe("billing", () => {
     const body = (await response.json()) as {
       paymentOpen: boolean;
       plans: {
-        plus: { priceFen: number; hosting: { sites: number } };
-        pro: { priceFen: number; oauthApps: number | null };
+        plus: { priceCents: number; hosting: { sites: number } };
+        pro: { priceCents: number; oauthApps: number | null };
       };
     };
     expect(body.paymentOpen).toBe(false);
-    expect(body.plans.plus.priceFen).toBe(1000);
+    expect(body.plans.plus.priceCents).toBe(140);
     expect(body.plans.plus.hosting.sites).toBe(5);
-    expect(body.plans.pro.priceFen).toBe(1500);
+    expect(body.plans.pro.priceCents).toBe(210);
     expect(body.plans.pro.oauthApps).toBeNull();
   });
 
-  it("has no checkout endpoint while payment is not open", async () => {
+  it("refuses checkout for mainland-China IPs and waitlists idempotently", async () => {
     const cookie = await signIn("billing-buyer");
-    const response = await handleBilling(
-      new Request(`${ORIGIN}/api/billing/checkout`, {
+    const request = new Request(`${ORIGIN}/api/billing/checkout`, {
+      method: "POST",
+      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
+      body: JSON.stringify({ plan: "plus" }),
+    });
+    Object.defineProperty(request, "cf", { value: { country: "CN" } });
+    const response = await handleBilling(request, env);
+    expect(response.status).toBe(403);
+    const body = (await response.json()) as { code?: string };
+    expect(body.code).toBe("REGION_BLOCKED");
+
+    for (let i = 0; i < 2; i++) {
+      const joined = await handleBilling(
+        new Request(`${ORIGIN}/api/billing/waitlist`, {
+          method: "POST",
+          headers: { origin: ORIGIN, "content-type": "application/json" },
+          body: JSON.stringify({ email: "waiter@example.com" }),
+        }),
+        env,
+      );
+      expect(joined.status).toBe(200);
+    }
+    const bad = await handleBilling(
+      new Request(`${ORIGIN}/api/billing/waitlist`, {
         method: "POST",
-        headers: { cookie, origin: ORIGIN },
-        body: new URLSearchParams({ plan: "plus", years: "1" }),
+        headers: { origin: ORIGIN, "content-type": "application/json" },
+        body: JSON.stringify({ email: "not-an-email" }),
       }),
       env,
     );
-    expect(response.status).toBe(404);
+    expect(bad.status).toBe(400);
   });
 
   it("admin grant gives Plus benefits; OAuth apps start pending, capped at 2", async () => {

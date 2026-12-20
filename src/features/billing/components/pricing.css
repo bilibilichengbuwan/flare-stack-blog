@@ -350,3 +350,13 @@
   color: var(--fuwari-fg);
   font-size: 14px;
 }
+.pricing-waitlist-form {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.pricing-waitlist-form input {
+  flex: 1 1 200px;
+  min-width: 0;
+}

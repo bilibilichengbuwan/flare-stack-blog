@@ -15,13 +15,14 @@ interface HostingLimits {
 
 interface PaidPlanInfo {
   purchasable: boolean;
-  priceFen: number | null;
+  priceCents: number | null;
   hosting: HostingLimits;
   oauthApps: number | null;
 }
 
 interface PlansData {
   paymentOpen: boolean;
+  regionBlocked: boolean;
   plans: {
     free: {
       quotas: { h5: number; day: number; week: number };
@@ -34,7 +35,7 @@ interface PlansData {
   me: { plan: "free" | "plus" | "pro"; expiresAt: number | null } | null;
 }
 
-function yuan(fen: number): string {
+function usd(fen: number): string {
   return (fen / 100).toFixed(2).replace(/\.00$/, "");
 }
 
@@ -94,6 +95,32 @@ function PaidPlanCard({
   locale: string;
 }) {
   const isCurrent = data.me?.plan === planId;
+  const [buying, setBuying] = useState(false);
+  const [buyError, setBuyError] = useState("");
+  const buy = async () => {
+    setBuying(true);
+    setBuyError("");
+    try {
+      const res = await fetch("/api/billing/checkout", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ plan: planId }),
+      });
+      const body = (await res.json().catch(() => ({}))) as {
+        checkoutUrl?: string;
+        error?: string;
+      };
+      if (res.ok && body.checkoutUrl) {
+        window.open(body.checkoutUrl, "_blank", "noopener,noreferrer");
+      } else {
+        setBuyError(body.error ?? copy.loadError);
+      }
+    } catch {
+      setBuyError(copy.loadError);
+    } finally {
+      setBuying(false);
+    }
+  };
   return (
     <section className="pricing-card" data-current={isCurrent || undefined}>
       <header>
@@ -102,9 +129,9 @@ function PaidPlanCard({
           <span className="pricing-badge">{copy.current}</span>
         ) : null}
       </header>
-      {info.priceFen !== null ? (
+      {info.priceCents !== null ? (
         <p className="pricing-price">
-          <strong>¥{yuan(info.priceFen)}</strong>
+          <strong>${usd(info.priceCents)}</strong>
           <span>{copy.perYear}</span>
         </p>
       ) : (
@@ -121,10 +148,25 @@ function PaidPlanCard({
         fastReview
         copy={copy}
       />
-      {/* Online payment is not open yet; never pretend it can be bought. */}
-      <Button type="button" className="pricing-submit" disabled>
-        {copy.paymentClosed}
-      </Button>
+      {data.regionBlocked ? (
+        <Button type="button" className="pricing-submit" disabled>
+          {copy.regionBlocked}
+        </Button>
+      ) : data.paymentOpen ? (
+        <Button
+          type="button"
+          className="pricing-submit"
+          disabled={buying}
+          onClick={buy}
+        >
+          {copy.subscribeNow}
+        </Button>
+      ) : (
+        <Button type="button" className="pricing-submit" disabled>
+          {copy.paymentClosed}
+        </Button>
+      )}
+      {buyError ? <p className="pricing-expiry">{buyError}</p> : null}
     </section>
   );
 }
@@ -187,7 +229,57 @@ function RegionsSection({
   );
 }
 
-/** /pricing: Free / Plus / Pro, current plan, regions. No checkout yet. */
+/**
+ * Mainland-China visitors cannot subscribe yet; offer the waitlist.
+ * The server refuses checkout for CN IPs regardless of this UI.
+ */
+function WaitlistSection({ copy }: { copy: BillingCopy }) {
+  const [email, setEmail] = useState("");
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState("");
+  const join = async () => {
+    setError("");
+    try {
+      const res = await fetch("/api/billing/waitlist", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const body = (await res.json().catch(() => ({}))) as {
+        error?: string;
+      };
+      if (res.ok) setDone(true);
+      else setError(body.error ?? copy.loadError);
+    } catch {
+      setError(copy.loadError);
+    }
+  };
+  return (
+    <section className="pricing-ai-note pricing-waitlist">
+      <h2>{copy.regionBlocked}</h2>
+      <p>{copy.regionBlockedNote}</p>
+      {done ? (
+        <p>{copy.waitlistJoined}</p>
+      ) : (
+        <div className="pricing-waitlist-form">
+          <Input
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder={copy.waitlistEmail}
+            aria-label={copy.waitlistEmail}
+          />
+          <Button type="button" onClick={join}>
+            {copy.waitlistJoin}
+          </Button>
+        </div>
+      )}
+      {error ? <p>{error}</p> : null}
+    </section>
+  );
+}
+
+/** /pricing: Free / Plus / Pro, current plan, regions, Waffo checkout. */
 export function PricingPage() {
   const locale = getLocale();
   const copy = billingCopy(locale);
@@ -230,7 +322,7 @@ export function PricingPage() {
                 ) : null}
               </header>
               <p className="pricing-price">
-                <strong>¥0</strong>
+                <strong>$0</strong>
               </p>
               <BenefitList
                 hosting={data.plans.free.hosting}
@@ -270,6 +362,7 @@ export function PricingPage() {
             <h2>{copy.expiryTitle}</h2>
             <p>{copy.expiryNote}</p>
           </section>
+          {data.regionBlocked ? <WaitlistSection copy={copy} /> : null}
           <RegionsSection copy={copy} locale={locale} />
           <p className="pricing-note">{copy.note}</p>
         </>

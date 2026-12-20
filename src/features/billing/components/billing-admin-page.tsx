@@ -23,7 +23,7 @@ interface HostingLimits {
 
 interface PaidPlanSetting {
   enabled: boolean;
-  priceFen: number | null;
+  priceCents: number | null;
   hosting: HostingLimits;
   oauthApps: number | null;
 }
@@ -38,7 +38,7 @@ interface AdminOrder {
   id: string;
   plan: "plus" | "pro";
   months: number;
-  amountFen: number;
+  amountCents: number;
   status: "pending" | "paid" | "closed";
   providerRef: string | null;
   createdAt: number;
@@ -70,6 +70,22 @@ export function BillingAdminPage() {
       );
       if (!res.ok) throw new Error(res.data.error ?? "load failed");
       return res.data;
+    },
+    refetchOnMount: "always",
+  });
+  const waitlistQuery = useQuery({
+    queryKey: ["billing-admin", "waitlist"],
+    queryFn: async () => {
+      const res = await api<{
+        count: number;
+        items: Array<{
+          email: string;
+          region: string | null;
+          createdAt: number;
+          notifiedAt: number | null;
+        }>;
+      }>("admin/waitlist");
+      return res.ok ? res.data : { count: 0, items: [] };
     },
     refetchOnMount: "always",
   });
@@ -259,12 +275,14 @@ export function BillingAdminPage() {
               type="number"
               min={0}
               step="0.01"
-              value={setting.priceFen === null ? "" : setting.priceFen / 100}
+              value={
+                setting.priceCents === null ? "" : setting.priceCents / 100
+              }
               onChange={(event) => {
                 const yuan = Number(event.target.value);
                 update({
                   ...setting,
-                  priceFen:
+                  priceCents:
                     event.target.value === "" || !(yuan > 0)
                       ? null
                       : Math.round(yuan * 100),
@@ -425,8 +443,8 @@ export function BillingAdminPage() {
             <li key={order.id}>
               <span className="billing-admin-order-main">
                 {planLabel(order.plan)} ·{" "}
-                {copy.yearUnit(Math.round(order.months / 12))} · ¥
-                {(order.amountFen / 100).toFixed(2)}
+                {copy.yearUnit(Math.round(order.months / 12))} · $
+                {(order.amountCents / 100).toFixed(2)}
                 <Badge tone={order.status === "paid" ? undefined : "danger"}>
                   {order.status === "paid"
                     ? copy.orderPaid
@@ -442,6 +460,31 @@ export function BillingAdminPage() {
                   locale === "en" ? "en-US" : "zh-CN",
                 )}
                 {order.providerRef ? ` · ${order.providerRef}` : ""}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <h3 className="billing-admin-title">{copy.adminWaitlist}</h3>
+      <p className="billing-admin-hint">
+        {copy.adminWaitlistCount(waitlistQuery.data?.count ?? 0)} ·{" "}
+        <a href="/api/billing/admin/waitlist/export">
+          {copy.adminWaitlistExport}
+        </a>
+      </p>
+      {(waitlistQuery.data?.items.length ?? 0) === 0 ? (
+        <p className="billing-admin-hint">{copy.adminWaitlistEmpty}</p>
+      ) : (
+        <ul className="billing-admin-orders">
+          {waitlistQuery.data?.items.map((row) => (
+            <li key={row.email}>
+              <span className="billing-admin-order-main">{row.email}</span>
+              <span className="billing-admin-order-meta">
+                {row.region ?? "-"} ·{" "}
+                {new Date(row.createdAt).toLocaleString(
+                  locale === "en" ? "en-US" : "zh-CN",
+                )}
+                {row.notifiedAt ? " · notified" : ""}
               </span>
             </li>
           ))}

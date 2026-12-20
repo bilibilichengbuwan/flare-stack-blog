@@ -16,7 +16,7 @@ export const billingOrder = sqliteTable(
       .references(() => user.id, { onDelete: "cascade" }),
     plan: text("plan", { enum: ["plus", "pro"] }).notNull(),
     months: integer("months").notNull(),
-    amountFen: integer("amount_fen").notNull(),
+    amountCents: integer("amount_fen").notNull(),
     status: text("status", { enum: ["pending", "paid", "closed"] })
       .default("pending")
       .notNull(),
@@ -72,4 +72,24 @@ export const billingLog = sqliteTable(
       .$defaultFn(() => new Date()),
   },
   (table) => [index("billing_log_user_idx").on(table.userId, table.createdAt)],
+);
+
+/**
+ * Subscription waitlist for regions where paid plans are not offered
+ * yet (mainland China). Email is used only to notify when the region
+ * opens; joining twice is idempotent on the unique email.
+ */
+export const billingWaitlist = sqliteTable(
+  "billing_waitlist",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    email: text("email").notNull().unique(),
+    userId: text("user_id"),
+    region: text("region"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    notifiedAt: integer("notified_at", { mode: "timestamp_ms" }),
+  },
+  (table) => [index("billing_waitlist_created_idx").on(table.createdAt)],
 );

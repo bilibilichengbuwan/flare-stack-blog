@@ -26,6 +26,14 @@ const serverEnvSchema = z.object({
   // Google AI Studio (Gemini) free-tier key for /ai; unset = pending.
   GOOGLE_AI_API_KEY: z.string().optional(),
   AI_STORE_TOKEN: z.string().optional(),
+  // Waffo Pancake payments (/pricing). All unset = payment not open,
+  // purchase buttons stay "coming soon". Product IDs are one-time
+  // products (Plus/Pro annual, CNY). Environment: "test" or "prod".
+  WAFFO_MERCHANT_ID: z.string().optional(),
+  WAFFO_PRIVATE_KEY: z.string().optional(),
+  WAFFO_PRODUCT_PLUS: z.string().optional(),
+  WAFFO_PRODUCT_PRO: z.string().optional(),
+  WAFFO_ENVIRONMENT: z.string().optional(),
   // Checked where it is used: a value that is not https is ignored there.
   UPDATE_SOURCE_URL: z.string().optional(),
 });

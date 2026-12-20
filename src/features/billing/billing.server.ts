@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { getAuth } from "@/lib/auth/auth.server";
 import { getDb } from "@/lib/db";
 import { user as userTable } from "@/lib/db/schema/auth.table";
@@ -6,11 +6,15 @@ import {
   billingConfig,
   billingLog,
   billingOrder,
+  billingWaitlist,
   userPlan,
 } from "@/lib/db/schema/billing.table";
 import {
+  addMonths,
   adjustedExpiry,
+  confirmOrderPaid,
   effectivePlan,
+  newOrderId,
   normalizeBillingSettings,
   type BillingSettings,
   type BillingStore,
@@ -23,11 +27,14 @@ import {
 import type { AiPlan, AiQuotaWindow } from "@/features/ai/ai-models";
 
 /**
- * Subscriptions (/pricing). No payment channel is integrated yet:
- * the pricing page shows plans and regions with purchase disabled,
- * and plans are granted manually from the admin panel. Benefits
- * (hosting limits, OAuth allowance, moderation lane) resolve from
- * the stored plan with a 7-day grace period after expiry.
+ * Subscriptions (/pricing) via Waffo Pancake (Merchant of Record).
+ * Annual plans are one-time products priced in USD ($1.40/$2.10;
+ * WeChat Pay first, card fixed fees are heavy at this price),
+ * renewed manually with stacking. Until the WAFFO_* secrets are
+ * configured, purchase stays "coming soon" and plans are granted
+ * manually from the admin panel. Paid subscriptions are not offered
+ * to mainland-China IPs (free service only there); checkout is
+ * refused server-side and the waitlist is offered instead.
  */
 
 function json(body: unknown, status = 200): Response {
@@ -44,6 +51,7 @@ function fail(message: string, status = 400): Response {
 interface SessionUser {
   id: string;
   role: string | null;
+  email: string | null;
 }
 
 /** Signed-in non-banned user, or the refusal Response. Ban read from DB. */
@@ -60,7 +68,13 @@ async function requireUser(
       return json({ error: "请先登录。", code: "LOGIN_REQUIRED" }, 401);
     const row = await db.query.user.findFirst({
       where: eq(userTable.id, userId),
-      columns: { role: true, banned: true, banReason: true, banExpires: true },
+      columns: {
+        role: true,
+        email: true,
+        banned: true,
+        banReason: true,
+        banExpires: true,
+      },
     });
     if (
       row?.banned &&
@@ -72,7 +86,7 @@ async function requireUser(
         403,
       );
     }
-    return { id: userId, role: row?.role ?? null };
+    return { id: userId, role: row?.role ?? null, email: row?.email ?? null };
   } catch {
     return json({ error: "请先登录。", code: "LOGIN_REQUIRED" }, 401);
   }
@@ -240,7 +254,7 @@ function toOrderRow(row: typeof billingOrder.$inferSelect): OrderRow {
     userId: row.userId,
     plan: row.plan,
     months: row.months,
-    amountFen: row.amountFen,
+    amountCents: row.amountCents,
     status: row.status,
     providerRef: row.providerRef,
     createdAt: row.createdAt.getTime(),
@@ -292,7 +306,7 @@ function publicPlan(setting: BillingSettings[PaidPlanId]) {
   return {
     // No payment channel yet: prices are displayed, purchase is not open.
     purchasable: false,
-    priceFen: setting.priceFen,
+    priceCents: setting.priceCents,
     hosting: setting.hosting,
     oauthApps: setting.oauthApps,
   };
@@ -311,7 +325,8 @@ async function handlePlans(request: Request, env: Env): Promise<Response> {
     }
   }
   return json({
-    paymentOpen: false,
+    paymentOpen: waffoConfig(env) !== null,
+    regionBlocked: requestCountry(request) === "CN",
     plans: {
       free: {
         quotas: settings.free.quotas,
@@ -322,6 +337,251 @@ async function handlePlans(request: Request, env: Env): Promise<Response> {
       pro: publicPlan(settings.pro),
     },
     me,
+  });
+}
+
+// ------------------------------------------------------- Waffo Pancake
+
+interface WaffoConfig {
+  merchantId: string;
+  privateKey: string;
+  products: Record<PaidPlanId, string>;
+  environment: "test" | "prod";
+}
+
+/** Waffo config from Worker secrets; null = payment not open. */
+function waffoConfig(env: Env): WaffoConfig | null {
+  const raw = env as unknown as Record<string, unknown>;
+  const str = (key: string) =>
+    typeof raw[key] === "string" && raw[key] ? (raw[key] as string) : null;
+  const merchantId = str("WAFFO_MERCHANT_ID");
+  const privateKey = str("WAFFO_PRIVATE_KEY");
+  const plus = str("WAFFO_PRODUCT_PLUS");
+  const pro = str("WAFFO_PRODUCT_PRO");
+  if (!merchantId || !privateKey || !plus || !pro) return null;
+  return {
+    merchantId,
+    privateKey,
+    products: { plus, pro },
+    environment: str("WAFFO_ENVIRONMENT") === "prod" ? "prod" : "test",
+  };
+}
+
+async function waffoClient(config: WaffoConfig) {
+  const { WaffoPancake } = await import("@waffo/pancake-ts");
+  return new WaffoPancake({
+    merchantId: config.merchantId,
+    privateKey: config.privateKey,
+    environment: config.environment,
+  });
+}
+
+/** Buyer country from Cloudflare request geography (server-side). */
+export function requestCountry(request: Request): string | null {
+  const cf = (request as Request & { cf?: { country?: string } }).cf;
+  return cf?.country ?? null;
+}
+
+/**
+ * Create a Waffo checkout for an annual one-time product. The amount
+ * and product come from server settings; the browser only sends the
+ * plan code. Mainland-China IPs are refused here (not just hidden in
+ * the UI) and offered the waitlist instead.
+ */
+async function handleCheckout(request: Request, env: Env): Promise<Response> {
+  if (!originOk(request)) return fail("请求来源不正确。", 403);
+  const user = await requireUser(request, env);
+  if (user instanceof Response) return user;
+  if (requestCountry(request) === "CN") {
+    return json(
+      {
+        error: "抱歉，您所在的地区暂时不支持订阅",
+        code: "REGION_BLOCKED",
+      },
+      403,
+    );
+  }
+  const config = waffoConfig(env);
+  if (!config) return fail("支付还没有开通，稍后再来看看。", 503);
+  const body = (await request.json().catch(() => null)) as {
+    plan?: unknown;
+  } | null;
+  const plan = body?.plan;
+  if (plan !== "plus" && plan !== "pro") return fail("套餐不对。");
+  const settings = await readBillingSettings(env);
+  const setting = settings[plan];
+  if (!setting.enabled || setting.priceCents === null)
+    return fail("这个套餐还没有上架。", 503);
+
+  const orderId = newOrderId();
+  const db = getDb(env);
+  await db.insert(billingOrder).values({
+    id: orderId,
+    userId: user.id,
+    plan,
+    months: 12,
+    amountCents: setting.priceCents,
+    status: "pending",
+    createdAt: new Date(),
+  });
+  const client = await waffoClient(config);
+  const result = await client.checkout.authenticated.create({
+    productId: config.products[plan],
+    currency: "USD",
+    buyerIdentity: user.id,
+    buyerEmail: user.email ?? undefined,
+    orderMerchantExternalId: orderId,
+    includePaymentMethods: ["wechat", "card", "applepay", "googlepay"],
+  });
+  return json({ checkoutUrl: result.checkoutUrl, orderId });
+}
+
+/**
+ * Waffo webhook: RSA signature verification (SDK embedded keys) plus
+ * an active GraphQL payment lookup must both confirm before a plan
+ * is granted. Idempotent via the pending->paid transition; refunds
+ * deduct the granted months back.
+ */
+async function handleWaffoWebhook(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const config = waffoConfig(env);
+  if (!config) return fail("Not found", 404);
+  const rawBody = await request.text();
+  const signature = request.headers.get("x-waffo-signature");
+  const { verifyWebhook, WebhookEventType } = await import("@waffo/pancake-ts");
+  let event;
+  try {
+    event = verifyWebhook(rawBody, signature, {
+      environment: config.environment,
+    });
+  } catch {
+    return fail("Invalid signature", 401);
+  }
+  const data = event.data as {
+    orderId?: string;
+    orderMerchantExternalId?: string;
+    merchantProvidedBuyerIdentity?: string;
+    currency?: string;
+    amount?: string;
+    chargedAmount?: string;
+  };
+  const externalId = data.orderMerchantExternalId ?? "";
+  const store = billingStore(env);
+  const order = externalId ? await store.getOrder(externalId) : null;
+  if (!order) return json({ received: true, ignored: "unknown-order" });
+
+  if (event.eventType === WebhookEventType.OrderCompleted) {
+    if (order.status === "paid") return json({ received: true });
+    // Double-confirm server-to-server; webhook data alone never grants.
+    const client = await waffoClient(config);
+    const queried = await client.graphql.query<{
+      payments: Array<{ id: string; orderId: string; status: string }>;
+    }>({
+      query: `query ($ref: String!) {
+        payments(filter: { orderMerchantExternalId: { eq: $ref } }) {
+          id orderId status
+        }
+      }`,
+      variables: { ref: order.id },
+    });
+    const payment = queried.data?.payments?.find(
+      (row) => row.status === "succeeded",
+    );
+    if (!payment) return fail("Payment not confirmed", 409);
+    await confirmOrderPaid(
+      store,
+      order,
+      {
+        tradeNo: data.orderId ?? payment.orderId,
+        amountCents: order.amountCents,
+      },
+      Date.now(),
+    );
+    return json({ received: true });
+  }
+
+  if (event.eventType === WebhookEventType.RefundSucceeded) {
+    if (order.status !== "paid") return json({ received: true });
+    const db = getDb(env);
+    const closed = await db
+      .update(billingOrder)
+      .set({ status: "closed" })
+      .where(
+        and(eq(billingOrder.id, order.id), eq(billingOrder.status, "paid")),
+      )
+      .returning({ id: billingOrder.id });
+    if (closed.length > 0) {
+      const current = await store.getUserPlan(order.userId);
+      if (current && current.plan === order.plan) {
+        const expiresAt = addMonths(current.expiresAt, -order.months);
+        await store.setUserPlan(
+          order.userId,
+          expiresAt > Date.now() ? order.plan : "free",
+          expiresAt,
+        );
+      }
+      await store.log({
+        userId: order.userId,
+        action: "order-refunded",
+        plan: order.plan,
+        detail: `order=${order.id} months=${order.months} deducted`,
+      });
+    }
+    return json({ received: true });
+  }
+  return json({ received: true, ignored: event.eventType });
+}
+
+// ------------------------------------------------------------- waitlist
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const waitlistHits = new Map<string, number[]>();
+
+/** Join the subscription waitlist (idempotent on email, rate-limited). */
+async function handleWaitlist(request: Request, env: Env): Promise<Response> {
+  if (!originOk(request)) return fail("请求来源不正确。", 403);
+  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  const now = Date.now();
+  const hits = (waitlistHits.get(ip) ?? []).filter((t) => now - t < 3600_000);
+  if (hits.length >= 10) return fail("操作太频繁，稍后再试。", 429);
+  hits.push(now);
+  waitlistHits.set(ip, hits);
+
+  const body = (await request.json().catch(() => null)) as {
+    email?: unknown;
+  } | null;
+  let email =
+    typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+  let userId: string | null = null;
+  const sessionUserId = await optionalUserId(request, env);
+  if (sessionUserId) {
+    const db = getDb(env);
+    const row = await db.query.user.findFirst({
+      where: eq(userTable.id, sessionUserId),
+      columns: { email: true },
+    });
+    if (row?.email) {
+      email = row.email.toLowerCase();
+      userId = sessionUserId;
+    }
+  }
+  if (!EMAIL_RE.test(email) || email.length > 254)
+    return fail("邮箱格式不对。");
+  const db = getDb(env);
+  await db
+    .insert(billingWaitlist)
+    .values({
+      email,
+      userId,
+      region: requestCountry(request),
+      createdAt: new Date(),
+    })
+    .onConflictDoNothing({ target: billingWaitlist.email });
+  return json({
+    ok: true,
+    message: "如果开放了您所在的地区会通过邮箱通知您",
   });
 }
 
@@ -349,7 +609,7 @@ async function handleAdmin(
   if (action === "admin/config" && request.method === "GET") {
     return json({
       settings: await readBillingSettings(env),
-      paymentOpen: false,
+      paymentOpen: waffoConfig(env) !== null,
     });
   }
   if (action === "admin/config" && request.method === "POST") {
@@ -375,7 +635,7 @@ async function handleAdmin(
         id: billingOrder.id,
         plan: billingOrder.plan,
         months: billingOrder.months,
-        amountFen: billingOrder.amountFen,
+        amountCents: billingOrder.amountCents,
         status: billingOrder.status,
         providerRef: billingOrder.providerRef,
         createdAt: billingOrder.createdAt,
@@ -454,6 +714,82 @@ async function handleAdmin(
       effective: effectivePlan({ plan: storedPlan, expiresAt }, now),
     });
   }
+
+  if (action === "admin/waitlist" && request.method === "GET") {
+    const rows = await db.query.billingWaitlist.findMany({
+      orderBy: desc(billingWaitlist.createdAt),
+      limit: 500,
+    });
+    return json({
+      count: rows.length,
+      items: rows.map((row) => ({
+        email: row.email,
+        region: row.region,
+        createdAt: row.createdAt.getTime(),
+        notifiedAt: row.notifiedAt?.getTime() ?? null,
+      })),
+    });
+  }
+  if (action === "admin/waitlist/export" && request.method === "GET") {
+    const rows = await db.query.billingWaitlist.findMany({
+      orderBy: billingWaitlist.createdAt,
+    });
+    const csv =
+      "email,region,created_at,notified_at\n" +
+      rows
+        .map(
+          (row) =>
+            `${row.email},${row.region ?? ""},${row.createdAt.toISOString()},${row.notifiedAt?.toISOString() ?? ""}`,
+        )
+        .join("\n");
+    return new Response(csv, {
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": 'attachment; filename="waitlist.csv"',
+        "cache-control": "no-store",
+      },
+    });
+  }
+  if (action === "admin/waitlist/notify" && request.method === "POST") {
+    if (!originOk(request)) return fail("请求来源不正确。", 403);
+    const body = (await request.json().catch(() => null)) as {
+      confirm?: unknown;
+    } | null;
+    // Explicit confirmation required; this never fires on its own.
+    if (body?.confirm !== true)
+      return fail("需要 confirm=true 才发送通知邮件。");
+    const pending = await db.query.billingWaitlist.findMany({
+      where: isNull(billingWaitlist.notifiedAt),
+    });
+    const { sendEmail } =
+      await import("@/features/email/service/email.service");
+    let sent = 0;
+    for (const row of pending) {
+      const result = await sendEmail(
+        {
+          db,
+          env,
+          executionCtx: {
+            waitUntil: () => {},
+            passThroughOnException: () => {},
+          } as unknown as ExecutionContext,
+        } as never,
+        {
+          to: row.email,
+          subject: "订阅已在您所在的地区开放",
+          html: "<p>你好，你加入等候列表的 Plus / Pro 订阅已在你所在的地区开放，可前往 https://www.chengbuwan.com/pricing 查看。</p>",
+        },
+      );
+      if (result && typeof result === "object" && "ok" in result && result.ok) {
+        await db
+          .update(billingWaitlist)
+          .set({ notifiedAt: new Date() })
+          .where(eq(billingWaitlist.id, row.id));
+        sent += 1;
+      }
+    }
+    return json({ sent, total: pending.length });
+  }
   return fail("Not found", 404);
 }
 
@@ -466,6 +802,12 @@ export async function handleBilling(
   try {
     if (action === "plans" && request.method === "GET")
       return handlePlans(request, env);
+    if (action === "checkout" && request.method === "POST")
+      return handleCheckout(request, env);
+    if (action === "waffo/webhook" && request.method === "POST")
+      return handleWaffoWebhook(request, env);
+    if (action === "waitlist" && request.method === "POST")
+      return handleWaitlist(request, env);
     if (action.startsWith("admin/")) return handleAdmin(request, env, action);
     return fail("Not found", 404);
   } catch (error) {

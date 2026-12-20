@@ -32,7 +32,7 @@ const ZH = {
   aiQuotaTitle: "AI 是免费服务，三档相同",
   aiFreeNote: (h5: string, day: string, week: string) =>
     `AI 对话与生图不收费，免费版、Plus、Pro 共用同一份额度：5 小时 ${h5}、一天 ${day}、一周 ${week} token。付费权益只有托管扩容、云端快速审核和 OAuth 应用数，不含 AI 额度。`,
-  total: (yuan: string) => `合计 ¥${yuan}`,
+  total: (usd: string) => `合计 $${usd}`,
   subscribe: "即将开放",
   renew: "即将开放",
   switchPlan: "即将开放",
@@ -57,14 +57,21 @@ const ZH = {
     "到期后先给 7 天宽限期，期间权益照旧；宽限期过后回到免费版限额，最早建的 2 个网站继续在线，超额网站暂停访问但不删文件，保留 30 天，续费立刻恢复；超额内容不能再新增或更新。OAuth 应用到期禁用、令牌失效但不删除，续费恢复，免费版不能新建。续费从原到期日顺延，Plus 升 Pro 补差价。开通后不支持退款（封禁不退）。",
   regionsTitle: "服务地区",
   regionsIntro: (n: number) =>
-    `付费订阅向以下 ${n} 个国家和地区提供（200 多个国家和地区）。`,
+    `付费订阅覆盖 173 个国家，以下为可服务的 ${n} 个国家和地区。`,
   regionsSearch: "搜索国家或地区",
   regionsSpecial: "特殊地区：中国大陆（仅免费服务）",
   regionsSpecialNote:
     "中国大陆用户可正常使用免费版的全部功能；Plus / Pro 付费订阅不向中国大陆提供。",
   regionsUnserved: "不受服务的国家/地区",
   regionsUnservedList:
-    "朝鲜、伊朗、古巴、叙利亚、克里米亚、顿涅茨克、卢甘斯克、南极洲。以上地区不提供付费订阅服务。",
+    "阿富汗、布隆迪、白俄罗斯、中非共和国、刚果民主共和国、古巴、几内亚比绍、海地、伊朗、伊拉克、黎巴嫩、利比亚、马里、缅甸、尼加拉瓜、朝鲜、俄罗斯、苏丹、索马里、南苏丹、叙利亚、乌克兰、也门、津巴布韦，以及克里米亚、顿涅茨克、卢甘斯克、南极洲。以上地区不提供付费订阅服务。",
+  regionBlocked: "抱歉，您所在的地区暂时不支持订阅",
+  regionBlockedNote:
+    "检测到您当前位于中国大陆，Plus / Pro 付费订阅暂不向中国大陆提供，免费版可正常使用。如为代理或定位误判，请切换网络后重试。",
+  waitlistJoin: "加入等候列表",
+  waitlistJoined: "如果开放了您所在的地区会通过邮箱通知您",
+  waitlistEmail: "邮箱",
+  subscribeNow: "订阅",
   // Admin
   adminTitle: "订阅与订单",
   adminDesc: "Plus / Pro 的价格与各档额度、订单列表、手动开通或扣回时长。",
@@ -74,7 +81,7 @@ const ZH = {
   adminSettings: "套餐设置",
   adminFreeQuotas: "AI 免费额度（token，三档相同，付费不售额度）",
   adminEnabled: "上架销售",
-  adminPrice: "年价（元）",
+  adminPrice: "年价（美元）",
   adminQuotas: "额度（token）",
   adminHostingSites: "网站个数",
   adminHostingFileMB: "文件合计 MB",
@@ -85,6 +92,10 @@ const ZH = {
   adminSaveHint:
     "未上架或没定价的套餐，前台只显示「即将推出」，不显示价格。托管限额与 OAuth 个数改动对已开通用户同样生效；文件与数据库限额都是所有站点合计。",
   adminOrders: "最近订单",
+  adminWaitlist: "订阅等候列表",
+  adminWaitlistCount: (n: number) => `共 ${n} 人`,
+  adminWaitlistExport: "导出 CSV",
+  adminWaitlistEmpty: "还没有人加入。",
   adminNoOrders: "还没有订单。",
   adminGrant: "手动开通 / 扣回",
   adminGrantHint:
@@ -128,7 +139,7 @@ const EN: typeof ZH = {
   aiQuotaTitle: "AI is a free service, same on every plan",
   aiFreeNote: (h5, day, week) =>
     `AI chat and image generation are free, with one shared quota on Free, Plus and Pro alike: ${h5} tokens per 5 hours, ${day} per day, ${week} per week. Paid benefits are only hosting expansion, fast cloud review and OAuth app allowance — no AI quota is sold.`,
-  total: (yuan) => `Total ¥${yuan}`,
+  total: (usd) => `Total $${usd}`,
   subscribe: "Coming soon",
   renew: "Coming soon",
   switchPlan: "Coming soon",
@@ -153,14 +164,21 @@ const EN: typeof ZH = {
     "After expiry there is a 7-day grace period with benefits unchanged. After that the account returns to Free limits: the two earliest websites stay online, over-limit websites are paused but their files are kept for 30 days and restored on renewal; over-limit content cannot grow. OAuth apps are disabled and their tokens stop working but are not deleted; renewal restores them, and Free cannot create new ones. Renewals extend from the original expiry date; upgrading Plus to Pro charges the difference. Activated subscriptions are not refundable (including bans).",
   regionsTitle: "Service regions",
   regionsIntro: (n) =>
-    `Paid subscriptions are offered in the ${n} countries and regions below (200+ countries and regions).`,
+    `Paid subscriptions cover 173 countries; the ${n} countries and regions below can be served.`,
   regionsSearch: "Search countries and regions",
   regionsSpecial: "Special region: mainland China (free service only)",
   regionsSpecialNote:
     "Users in mainland China can use every Free feature; Plus / Pro paid subscriptions are not offered in mainland China.",
   regionsUnserved: "Countries/regions not served",
   regionsUnservedList:
-    "North Korea, Iran, Cuba, Syria, Crimea, Donetsk, Luhansk, and Antarctica. Paid subscriptions are not offered in these regions.",
+    "Afghanistan, Burundi, Belarus, Central African Republic, DR Congo, Cuba, Guinea-Bissau, Haiti, Iran, Iraq, Lebanon, Libya, Mali, Myanmar, Nicaragua, North Korea, Russia, Sudan, Somalia, South Sudan, Syria, Ukraine, Yemen, Zimbabwe, plus Crimea, Donetsk, Luhansk, and Antarctica. Paid subscriptions are not offered in these regions.",
+  regionBlocked: "Sorry, subscriptions are not available in your region yet",
+  regionBlockedNote:
+    "You appear to be in mainland China, where Plus / Pro paid subscriptions are not offered yet; Free works as usual. If this is a proxy or location mistake, switch networks and retry.",
+  waitlistJoin: "Join the waitlist",
+  waitlistJoined: "We will email you if subscriptions open in your region",
+  waitlistEmail: "Email",
+  subscribeNow: "Subscribe",
   adminTitle: "Subscriptions & orders",
   adminDesc:
     "Plus / Pro prices and per-plan quotas, the order list, and manual grant/deduct.",
@@ -172,7 +190,7 @@ const EN: typeof ZH = {
   adminFreeQuotas:
     "Free AI quotas (tokens, same on all plans; no AI quota is sold)",
   adminEnabled: "On sale",
-  adminPrice: "Annual price (CNY)",
+  adminPrice: "Annual price (USD)",
   adminQuotas: "Quotas (tokens)",
   adminHostingSites: "Websites",
   adminHostingFileMB: "Files total MB",
@@ -183,6 +201,10 @@ const EN: typeof ZH = {
   adminSaveHint:
     "A plan that is off sale or unpriced shows only “Coming soon” with no price. Hosting limits and OAuth allowance changes also apply to existing subscribers; file and database caps are totals across all sites.",
   adminOrders: "Recent orders",
+  adminWaitlist: "Subscription waitlist",
+  adminWaitlistCount: (n) => `${n} people`,
+  adminWaitlistExport: "Export CSV",
+  adminWaitlistEmpty: "Nobody has joined yet.",
   adminNoOrders: "No orders yet.",
   adminGrant: "Manual grant / deduct",
   adminGrantHint:

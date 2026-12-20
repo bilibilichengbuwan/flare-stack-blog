@@ -62,12 +62,13 @@ const ZH = {
   regionsIntro: (n: number) =>
     `付费订阅覆盖 173 个国家，以下为可服务的 ${n} 个国家和地区。`,
   regionsSearch: "搜索国家或地区",
-  regionsSpecial: "特殊地区：中国大陆（仅免费服务）",
+  regionsSpecial: "特殊地区：🇨🇳 中国大陆（仅免费服务）",
   regionsSpecialNote:
     "中国大陆用户可正常使用免费版的全部功能；Plus / Pro 付费订阅不向中国大陆提供。",
   regionsUnserved: "不受服务的国家/地区",
-  regionsUnservedList:
-    "阿富汗、布隆迪、白俄罗斯、中非共和国、刚果民主共和国、古巴、几内亚比绍、海地、伊朗、伊拉克、黎巴嫩、利比亚、马里、缅甸、尼加拉瓜、朝鲜、俄罗斯、苏丹、索马里、南苏丹、叙利亚、乌克兰、也门、津巴布韦，以及克里米亚、顿涅茨克、卢甘斯克、南极洲。以上地区不提供付费订阅服务。",
+  regionsUnservedList: (list: string) =>
+    `${list}。以上地区不提供付费订阅服务。`,
+  regionsUnservedExtra: "🏳️ 克里米亚、🏳️ 顿涅茨克、🏳️ 卢甘斯克、🇦🇶 南极洲",
   regionBlocked: "抱歉，您所在的地区暂时不支持订阅",
   regionBlockedNote:
     "检测到您当前位于中国大陆，Plus / Pro 付费订阅暂不向中国大陆提供，免费版可正常使用。如为代理或定位误判，请切换网络后重试。",
@@ -172,12 +173,13 @@ const EN: typeof ZH = {
   regionsIntro: (n) =>
     `Paid subscriptions cover 173 countries; the ${n} countries and regions below can be served.`,
   regionsSearch: "Search countries and regions",
-  regionsSpecial: "Special region: mainland China (free service only)",
+  regionsSpecial: "Special region: 🇨🇳 mainland China (free service only)",
   regionsSpecialNote:
     "Users in mainland China can use every Free feature; Plus / Pro paid subscriptions are not offered in mainland China.",
   regionsUnserved: "Countries/regions not served",
-  regionsUnservedList:
-    "Afghanistan, Burundi, Belarus, Central African Republic, DR Congo, Cuba, Guinea-Bissau, Haiti, Iran, Iraq, Lebanon, Libya, Mali, Myanmar, Nicaragua, North Korea, Russia, Sudan, Somalia, South Sudan, Syria, Ukraine, Yemen, Zimbabwe, plus Crimea, Donetsk, Luhansk, and Antarctica. Paid subscriptions are not offered in these regions.",
+  regionsUnservedList: (list: string) =>
+    `${list}. Paid subscriptions are not offered in these regions.`,
+  regionsUnservedExtra: "🏳️ Crimea, 🏳️ Donetsk, 🏳️ Luhansk, 🇦🇶 Antarctica",
   regionBlocked: "Sorry, subscriptions are not available in your region yet",
   regionBlockedNote:
     "You appear to be in mainland China, where Plus / Pro paid subscriptions are not offered yet; Free works as usual. If this is a proxy or location mistake, switch networks and retry.",

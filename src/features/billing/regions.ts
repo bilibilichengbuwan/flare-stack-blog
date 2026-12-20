@@ -55,6 +55,15 @@ export const EXCLUDED_REGION_CODES = [
   "UA",
 ] as const;
 
+/** Flag emoji from an ISO alpha-2 code (regional indicators). */
+export function regionFlag(code: string): string {
+  if (!/^[A-Z]{2}$/.test(code)) return "🏳️";
+  return String.fromCodePoint(
+    0x1f1e6 + code.charCodeAt(0) - 65,
+    0x1f1e6 + code.charCodeAt(1) - 65,
+  );
+}
+
 export function regionName(code: string, locale: string): string {
   try {
     return (

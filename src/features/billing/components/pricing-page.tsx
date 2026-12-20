@@ -4,7 +4,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getLocale } from "@/paraglide/runtime";
 import { billingCopy, type BillingCopy } from "../billing-copy";
-import { PAID_REGIONS, regionName } from "../regions";
+import {
+  EXCLUDED_REGION_CODES,
+  PAID_REGIONS,
+  regionFlag,
+  regionName,
+} from "../regions";
 import "./pricing.css";
 
 interface HostingLimits {
@@ -213,7 +218,9 @@ function RegionsSection({
         />
         <ul className="pricing-regions-list">
           {shown.map((row) => (
-            <li key={row.code}>{row.name}</li>
+            <li key={row.code}>
+              {regionFlag(row.code)} {row.name}
+            </li>
           ))}
         </ul>
       </details>
@@ -223,7 +230,16 @@ function RegionsSection({
       </p>
       <p className="pricing-regions-row">
         <strong>{copy.regionsUnserved}</strong>
-        <span>{copy.regionsUnservedList}</span>
+        <span>
+          {copy.regionsUnservedList(
+            [
+              ...EXCLUDED_REGION_CODES.map(
+                (code) => `${regionFlag(code)} ${regionName(code, locale)}`,
+              ),
+              copy.regionsUnservedExtra,
+            ].join(locale === "en" ? ", " : "、"),
+          )}
+        </span>
       </p>
     </section>
   );

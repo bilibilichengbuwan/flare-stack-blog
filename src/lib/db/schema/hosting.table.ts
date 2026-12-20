@@ -62,3 +62,34 @@ export const hostingMeta = sqliteTable("hosting_meta", {
     .notNull()
     .$defaultFn(() => new Date()),
 });
+
+/**
+ * Custom-domain SSL state (freessl automation). One row per site that
+ * opted into SSL; private key AES-GCM encrypted, cert PEM as issued.
+ * The TLS termination machine syncs domain->cert from here.
+ */
+export const hostedSiteCert = sqliteTable("hosted_site_cert", {
+  siteId: integer("site_id")
+    .primaryKey()
+    .references(() => hostedSite.id, { onDelete: "cascade" }),
+  domain: text("domain").notNull(),
+  enabled: integer("enabled", { mode: "boolean" }).default(false).notNull(),
+  status: text("status", {
+    enum: ["none", "pending_dns", "challenge", "issuing", "issued", "failed"],
+  })
+    .default("none")
+    .notNull(),
+  freesslOrderId: text("freessl_order_id"),
+  challengeToken: text("challenge_token"),
+  challengeContent: text("challenge_content"),
+  certPem: text("cert_pem"),
+  keyEnc: text("key_enc"),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }),
+  forceHttps: integer("force_https", { mode: "boolean" })
+    .default(false)
+    .notNull(),
+  error: text("error"),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});

@@ -5,9 +5,17 @@ import { getDb } from "@/lib/db";
 import { user as userTable } from "@/lib/db/schema/auth.table";
 import {
   hostedSite,
+  hostedSiteCert,
   hostingMeta,
   moderationLog,
 } from "@/lib/db/schema/hosting.table";
+import {
+  decryptText,
+  getCert,
+  pollSslIssuance,
+  sslPayload,
+  startSslIssuance,
+} from "./hosting-ssl.server";
 import { serverEnv } from "@/lib/env/server.env";
 
 /**
@@ -280,6 +288,17 @@ async function originCall(
   }
 }
 
+/** Register/clear the ACME verification file on the origin site. */
+export async function originChallenge(
+  env: Env,
+  slug: string,
+  token: string,
+  content: string,
+): Promise<boolean> {
+  const res = await originCall(env, "acme-challenge", { slug, token, content });
+  return res.status === 200;
+}
+
 function slugError(slug: string): string | null {
   if (!SLUG_RE.test(slug)) {
     return "后缀只能用小写字母、数字、连字符和下划线，1-32 个字符，且以字母或数字开头。";
@@ -291,7 +310,10 @@ function slugError(slug: string): string | null {
   return null;
 }
 
-function sitePayload(row: typeof hostedSite.$inferSelect) {
+function sitePayload(
+  row: typeof hostedSite.$inferSelect,
+  cert?: typeof hostedSiteCert.$inferSelect | null,
+) {
   return {
     slug: row.slug,
     url: `https://${HOSTING_DOMAIN}/${row.slug}/`,
@@ -302,6 +324,7 @@ function sitePayload(row: typeof hostedSite.$inferSelect) {
     views: row.views,
     customDomain: row.customDomain,
     domainStatus: row.domainStatus,
+    ...sslPayload(cert),
     createdAt: row.createdAt.getTime(),
     updatedAt: row.updatedAt.getTime(),
   };
@@ -341,8 +364,10 @@ async function handleMe(user: SessionUser, env: Env): Promise<Response> {
     8_000,
   );
   const health = await originCall(env, "health", {}, 8_000);
+  const certs = await db.query.hostedSiteCert.findMany();
+  const certBySite = new Map(certs.map((c) => [c.siteId, c]));
   return json({
-    sites: rows.map(sitePayload),
+    sites: rows.map((r) => sitePayload(r, certBySite.get(r.id))),
     plan: benefits.plan,
     planExpiresAt: benefits.expiresAt,
     usage: {
@@ -906,6 +931,11 @@ async function handleDomain(
   const db = getDb(env);
   if (action === "domain-remove") {
     await originCall(env, "domain", { slug, domain: null });
+    await originChallenge(env, slug, "", "");
+    await originCall(env, "ssl-config", { slug, forceHttps: false });
+    await db
+      .delete(hostedSiteCert)
+      .where(eq(hostedSiteCert.siteId, row.id));
     await db
       .update(hostedSite)
       .set({ customDomain: null, domainStatus: null, updatedAt: new Date() })
@@ -917,7 +947,11 @@ async function handleDomain(
     if (
       !DOMAIN_RE.test(domain) ||
       domain.endsWith(`.${HOSTING_DOMAIN}`) ||
-      domain === HOSTING_DOMAIN
+      domain === HOSTING_DOMAIN ||
+      domain === "chengbuwan.com" ||
+      domain.endsWith(".chengbuwan.com") ||
+      domain === "chengbuwan.ink" ||
+      domain.endsWith(".chengbuwan.ink")
     ) {
       return fail("域名格式不对，填你自己的域名，如 www.example.com。");
     }
@@ -984,6 +1018,72 @@ async function handleDomain(
         ? "域名已生效。"
         : "解析验证通过，证书签发中，通常几分钟内生效。",
   });
+}
+
+async function handleSsl(
+  user: SessionUser,
+  env: Env,
+  request: Request,
+  action: string,
+): Promise<Response> {
+  const body = (await request.json().catch(() => ({}))) as Record<
+    string,
+    unknown
+  >;
+  const slug = str(body.slug).toLowerCase();
+  const row = await ownSite(user, env, slug);
+  if (!row) return fail("站点不存在。", 404);
+  const db = getDb(env);
+  if (action === "ssl-disable") {
+    await originChallenge(env, slug, "", "");
+    await originCall(env, "ssl-config", { slug, forceHttps: false });
+    await db
+      .delete(hostedSiteCert)
+      .where(eq(hostedSiteCert.siteId, row.id));
+    return json({ ok: true, ...sslPayload(null) });
+  }
+  if (!row.customDomain) return fail("先绑定自己的域名再启用 SSL。");
+  if (action === "ssl-enable") {
+    const existing = await getCert(env, row.id);
+    if (
+      existing?.enabled &&
+      existing.domain === row.customDomain &&
+      (existing.status === "issued" || existing.status === "issuing")
+    ) {
+      return json({ ok: true, ...sslPayload(existing) });
+    }
+    await originCall(env, "domain", { slug, domain: row.customDomain });
+    const result = await startSslIssuance(
+      env,
+      { id: row.id, slug, customDomain: row.customDomain },
+      (s2, token, content) => originChallenge(env, s2, token, content),
+    );
+    const cert = await getCert(env, row.id);
+    return json(
+      { ok: result.ok, message: result.message, ...sslPayload(cert) },
+      result.ok ? 200 : 502,
+    );
+  }
+  if (action === "ssl-status") {
+    let cert = await getCert(env, row.id);
+    if (cert && (cert.status === "challenge" || cert.status === "issuing")) {
+      await pollSslIssuance(env, cert);
+      cert = await getCert(env, row.id);
+    }
+    return json({ ok: true, ...sslPayload(cert) });
+  }
+  // ssl-force: only after issuance; user explicitly confirms in panel.
+  const cert = await getCert(env, row.id);
+  if (!cert || cert.status !== "issued") {
+    return fail("证书签发好之后才能开启强制 SSL。");
+  }
+  const force = body.forceHttps === true;
+  await db
+    .update(hostedSiteCert)
+    .set({ forceHttps: force, updatedAt: new Date() })
+    .where(eq(hostedSiteCert.siteId, row.id));
+  await originCall(env, "ssl-config", { slug, forceHttps: force });
+  return json({ ok: true, ...sslPayload({ ...cert, forceHttps: force }) });
 }
 
 async function handleDb(
@@ -1184,6 +1284,27 @@ export async function handleHosting(
     return json({ ok: true });
   }
 
+  if (action === "cert-sync" && request.method === "GET") {
+    const token = serverEnv(env).FREESSL_INTERNAL_TOKEN;
+    if (!token || request.headers.get("x-internal-token") !== token) {
+      return fail("unauthorized", 401);
+    }
+    const db = getDb(env);
+    const rows = await db.query.hostedSiteCert.findMany();
+    const certs = [];
+    for (const cert of rows) {
+      if (!cert.enabled || cert.status !== "issued" || !cert.certPem) continue;
+      certs.push({
+        domain: cert.domain,
+        certPem: cert.certPem,
+        keyPem: cert.keyEnc ? await decryptText(env, cert.keyEnc) : null,
+        forceHttps: cert.forceHttps,
+        expiresAt: cert.expiresAt?.getTime() ?? null,
+      });
+    }
+    return json({ ok: true, certs });
+  }
+
   const user = await requireUser(request, env);
   if (user instanceof Response) return user;
 
@@ -1202,6 +1323,14 @@ export async function handleHosting(
     request.method === "POST"
   ) {
     return handleDomain(user, env, request, action);
+  }
+  if (
+    ["ssl-enable", "ssl-disable", "ssl-status", "ssl-force"].includes(
+      action,
+    ) &&
+    request.method === "POST"
+  ) {
+    return handleSsl(user, env, request, action);
   }
   if (
     ["db-ensure", "db-reset-password"].includes(action) &&

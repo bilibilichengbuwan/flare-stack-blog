@@ -85,5 +85,13 @@ export default {
       executionCtx: ctx,
     });
     if (result.error) throw new Error("Post popularity sync failed");
+    // Hosting custom-domain SSL: poll issuance, renew before expiry.
+    const { runSslMaintenance } =
+      await import("@/features/hosting/hosting-ssl.server");
+    const { originChallenge } =
+      await import("@/features/hosting/hosting.server");
+    await runSslMaintenance(env, (slug, token, content) =>
+      originChallenge(env, slug, token, content),
+    );
   },
 } satisfies ExportedHandler<Env>;

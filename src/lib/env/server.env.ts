@@ -34,6 +34,8 @@ const serverEnvSchema = z.object({
   WAFFO_PRODUCT_PLUS: z.string().optional(),
   WAFFO_PRODUCT_PRO: z.string().optional(),
   WAFFO_ENVIRONMENT: z.string().optional(),
+  // freessl internal automation channel (hosting custom-domain SSL).
+  FREESSL_INTERNAL_TOKEN: z.string().optional(),
   // Checked where it is used: a value that is not https is ignored there.
   UPDATE_SOURCE_URL: z.string().optional(),
 });

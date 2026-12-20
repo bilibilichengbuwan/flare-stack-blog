@@ -17,6 +17,11 @@ interface Site {
   views: number;
   customDomain: string | null;
   domainStatus: string | null;
+  sslEnabled?: boolean;
+  sslStatus?: string;
+  sslExpiresAt?: number | null;
+  forceHttps?: boolean;
+  sslError?: string | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -267,6 +272,25 @@ export function HostingPage() {
         res.data.message ??
         res.data.error ??
         (res.ok ? "OK" : copy.loadError),
+    }));
+    await refresh();
+  }
+
+  async function sslAction(
+    site: Site,
+    action: string,
+    extra: Record<string, unknown> = {},
+  ) {
+    if (action === "ssl-force" && extra.forceHttps === true) {
+      if (!window.confirm(copy.sslForceConfirm)) return;
+    }
+    const res = await api<{ message?: string }>(action, {
+      method: "POST",
+      body: JSON.stringify({ slug: site.slug, ...extra }),
+    });
+    setDomainMsg((prev) => ({
+      ...prev,
+      [site.slug]: res.data.message ?? res.data.error ?? "",
     }));
     await refresh();
   }
@@ -561,6 +585,68 @@ export function HostingPage() {
                             <p className="hosting-hint">
                               {domainMsg[site.slug]}
                             </p>
+                          ) : null}
+                          {site.customDomain ? (
+                            <div className="hosting-ssl">
+                              <strong>{copy.sslTitle}</strong>
+                              <p className="hosting-card-meta">
+                                {!site.sslEnabled
+                                  ? copy.sslHint
+                                  : site.sslStatus === "issued"
+                                    ? `${copy.sslIssued}${site.sslExpiresAt ? ` · ${copy.sslExpires} ${new Date(site.sslExpiresAt).toLocaleDateString()}` : ""}。${copy.sslIssuedNote}`
+                                    : site.sslStatus === "failed"
+                                      ? `${copy.sslFailed}：${site.sslError ?? ""}`
+                                      : copy.sslIssuing}
+                              </p>
+                              <div className="hosting-domain-row">
+                                {!site.sslEnabled ||
+                                site.sslStatus === "failed" ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void sslAction(site, "ssl-enable")
+                                    }
+                                  >
+                                    {site.sslStatus === "failed"
+                                      ? copy.sslRetry
+                                      : copy.sslEnable}
+                                  </button>
+                                ) : (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void sslAction(site, "ssl-status")
+                                      }
+                                    >
+                                      {copy.domainVerify}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void sslAction(site, "ssl-disable")
+                                      }
+                                    >
+                                      {copy.sslDisable}
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                              {site.sslStatus === "issued" ? (
+                                <label className="hosting-ssl-force">
+                                  <input
+                                    type="checkbox"
+                                    checked={site.forceHttps === true}
+                                    onChange={(e) =>
+                                      void sslAction(site, "ssl-force", {
+                                        forceHttps: e.target.checked,
+                                      })
+                                    }
+                                  />
+                                  {copy.sslForce}
+                                </label>
+                              ) : null}
+                            </div>
                           ) : null}
                         </div>
                       </article>

@@ -27,6 +27,7 @@
   background: var(--theme-accent);
 }
 .privacy-heading p {
+  overflow-wrap: anywhere;
   color: var(--fuwari-fg-50);
   font-size: 15px;
   line-height: 1.65;
@@ -53,6 +54,7 @@
   margin: 26px 0 8px;
 }
 .privacy-body p {
+  overflow-wrap: anywhere;
   color: var(--fuwari-fg-75);
   font-size: 15.5px;
   line-height: 1.8;

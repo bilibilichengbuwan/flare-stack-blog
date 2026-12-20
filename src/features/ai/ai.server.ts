@@ -277,11 +277,26 @@ async function openAiChat(
  * account is banned. The ban is read from the database, not the session,
  * so it bites at once even while a session cookie cache is still warm.
  * Unlike upstream failures this message is shown to the user as-is.
+ *
+ * With `allowBearer`, an OAuth access token (欲蓝浏览器， scope `ai`) also
+ * signs the request in, against the same account and the same quota. A
+ * Bearer token that is present but bad is refused outright rather than
+ * falling back to the cookie. Chat-sync and file endpoints stay
+ * cookie-only.
  */
 async function requireUserId(
   request: Request,
   env: Env,
+  options: { allowBearer?: boolean } = {},
 ): Promise<string | Response | null> {
+  if (options.allowBearer) {
+    const { authenticateBearer } =
+      await import("@/features/oauth/oauth.server");
+    const bearer = await authenticateBearer(request, env, "ai");
+    if (bearer) {
+      return "response" in bearer ? bearer.response : bearer.userId;
+    }
+  }
   try {
     const db = getDb(env);
     const auth = getAuth({ db, env });
@@ -406,7 +421,7 @@ export async function handleAiQuota(
   request: Request,
   env: Env,
 ): Promise<Response> {
-  const userId = await requireUserId(request, env);
+  const userId = await requireUserId(request, env, { allowBearer: true });
   if (typeof userId !== "string") return userId ?? loginRequired();
   const windows = await peekQuota(userId);
   if (!windows) return upstream429();
@@ -425,7 +440,7 @@ export async function handleAiChat(
   env: Env,
 ): Promise<Response> {
   if (request.method !== "POST") return fail("只允许 POST。", 405);
-  const userId = await requireUserId(request, env);
+  const userId = await requireUserId(request, env, { allowBearer: true });
   if (typeof userId !== "string") return userId ?? loginRequired();
   const minute = await enforceIpRateLimit(request, {
     capacity: 6,
@@ -770,7 +785,7 @@ export async function handleAiImage(
   env: Env,
 ): Promise<Response> {
   if (request.method !== "POST") return fail("只允许 POST。", 405);
-  const userId = await requireUserId(request, env);
+  const userId = await requireUserId(request, env, { allowBearer: true });
   if (typeof userId !== "string") return userId ?? loginRequired();
   const minute = await enforceIpRateLimit(request, {
     capacity: 2,

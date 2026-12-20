@@ -1,0 +1,496 @@
+import { env } from "cloudflare:workers";
+import { eq } from "drizzle-orm";
+import { createMockAdminSession, seedUser } from "tests/test-utils";
+import { describe, expect, it, vi } from "vitest";
+import { handleAiQuota } from "@/features/ai/ai.server";
+import { getAuth } from "@/lib/auth/auth.server";
+import { getDb } from "@/lib/db";
+import { oauthCode, user as userTable } from "@/lib/db/schema";
+import { OAUTH_REDIRECT_URI, sha256Hex } from "./oauth-core";
+import {
+  handleOAuthAuthorize,
+  handleOAuthGrants,
+  handleOAuthRevoke,
+  handleOAuthToken,
+  handleOAuthUserinfo,
+} from "./oauth.server";
+
+// The 欲蓝浏览器 signs in through /oauth/authorize (code + PKCE) and then
+// spends the same AI quota as the website. These tests drive the real
+// handlers against the test D1 with a real session cookie.
+
+const db = getDb(env);
+const ORIGIN = "http://localhost:3000";
+
+async function signIn(id: string): Promise<string> {
+  const email = `${id}@example.com`;
+  await seedUser(db, {
+    ...createMockAdminSession().user,
+    id,
+    email,
+    name: `用户${id}`,
+    role: null,
+  });
+  const queueSend = vi.spyOn(env.QUEUE, "send").mockResolvedValue({
+    metadata: { metrics: { backlogBytes: 0, backlogCount: 0 } },
+  });
+  const auth = getAuth({ db, env });
+  await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" } });
+  const message = queueSend.mock.calls.at(-1)?.[0] as {
+    data: { html: string };
+  };
+  const otp = /letter-spacing:8px[^>]*>(\d{6})</.exec(message.data.html)?.[1];
+  if (!otp) throw new Error("No Sign-in Code in the queued email");
+  const { headers } = await auth.api.signInEmailOTP({
+    body: { email, otp },
+    returnHeaders: true,
+  });
+  return headers
+    .getSetCookie()
+    .map((cookie) => cookie.split(";")[0])
+    .join("; ");
+}
+
+async function pkcePair(): Promise<{ verifier: string; challenge: string }> {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  const verifier = btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(verifier),
+  );
+  const challenge = btoa(String.fromCharCode(...new Uint8Array(digest)))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
+  return { verifier, challenge };
+}
+
+function authorizeUrl(challenge: string, scope = "ai profile"): string {
+  const params = new URLSearchParams({
+    response_type: "code",
+    client_id: "yulan-browser",
+    redirect_uri: OAUTH_REDIRECT_URI,
+    scope,
+    state: "state-123",
+    code_challenge: challenge,
+    code_challenge_method: "S256",
+  });
+  return `${ORIGIN}/oauth/authorize?${params}`;
+}
+
+async function approve(
+  cookie: string,
+  challenge: string,
+  scope = "ai profile",
+): Promise<string> {
+  const response = await handleOAuthAuthorize(
+    new Request(authorizeUrl(challenge, scope), {
+      method: "POST",
+      headers: {
+        cookie,
+        origin: ORIGIN,
+        "content-type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams({ decision: "approve" }),
+    }),
+    env,
+  );
+  expect(response.status).toBe(302);
+  const location = new URL(response.headers.get("location")!);
+  expect(location.protocol).toBe("yulanbrowser:");
+  expect(location.searchParams.get("state")).toBe("state-123");
+  const code = location.searchParams.get("code");
+  if (!code) throw new Error("No code in the redirect");
+  return code;
+}
+
+async function tokenRequest(body: Record<string, unknown>): Promise<Response> {
+  return handleOAuthToken(
+    new Request(`${ORIGIN}/api/oauth/token`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ client_id: "yulan-browser", ...body }),
+    }),
+    env,
+  );
+}
+
+interface TokenPair {
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+  expires_in: number;
+  scope: string;
+}
+
+async function exchange(
+  code: string,
+  verifier: string,
+): Promise<{ response: Response; tokens: TokenPair }> {
+  const response = await tokenRequest({
+    grant_type: "authorization_code",
+    code,
+    redirect_uri: OAUTH_REDIRECT_URI,
+    code_verifier: verifier,
+  });
+  return { response, tokens: (await response.json()) as TokenPair };
+}
+
+async function fullGrant(
+  userId: string,
+  scope = "ai profile",
+): Promise<{ cookie: string; tokens: TokenPair }> {
+  const cookie = await signIn(userId);
+  const { verifier, challenge } = await pkcePair();
+  const code = await approve(cookie, challenge, scope);
+  const { response, tokens } = await exchange(code, verifier);
+  expect(response.status).toBe(200);
+  return { cookie, tokens };
+}
+
+function userinfo(accessToken?: string): Promise<Response> {
+  return handleOAuthUserinfo(
+    new Request(`${ORIGIN}/api/oauth/userinfo`, {
+      headers: accessToken ? { authorization: `Bearer ${accessToken}` } : {},
+    }),
+    env,
+  );
+}
+
+describe("authorize endpoint", () => {
+  it("sends a signed-out visitor to login and back", async () => {
+    const { challenge } = await pkcePair();
+    const response = await handleOAuthAuthorize(
+      new Request(authorizeUrl(challenge)),
+      env,
+    );
+    expect(response.status).toBe(302);
+    const location = response.headers.get("location")!;
+    expect(location.startsWith("/login?redirectTo=")).toBe(true);
+    const back = decodeURIComponent(location.split("redirectTo=")[1]!);
+    expect(back.startsWith("/oauth/authorize?")).toBe(true);
+    expect(back).toContain("client_id=yulan-browser");
+  });
+
+  it("shows an error page instead of redirecting on bad parameters", async () => {
+    const cookie = await signIn("oauth-bad-params");
+    const { challenge } = await pkcePair();
+    const evil = authorizeUrl(challenge).replace(
+      encodeURIComponent(OAUTH_REDIRECT_URI),
+      encodeURIComponent("https://evil.example/callback"),
+    );
+    for (const url of [
+      evil,
+      authorizeUrl(challenge, "ai admin"),
+      authorizeUrl(challenge).replace(
+        "code_challenge_method=S256",
+        "code_challenge_method=plain",
+      ),
+      authorizeUrl(challenge).replace(
+        "client_id=yulan-browser",
+        "client_id=other",
+      ),
+    ]) {
+      const response = await handleOAuthAuthorize(
+        new Request(url, { headers: { cookie } }),
+        env,
+      );
+      expect(response.status).toBe(400);
+      expect(response.headers.get("location")).toBeNull();
+    }
+  });
+
+  it("shows the consent page and honours deny", async () => {
+    const cookie = await signIn("oauth-consent");
+    const { challenge } = await pkcePair();
+    const page = await handleOAuthAuthorize(
+      new Request(authorizeUrl(challenge), { headers: { cookie } }),
+      env,
+    );
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).toContain("欲蓝浏览器");
+    expect(html).toContain("使用 AI 额度");
+    expect(html).toContain("昵称和头像");
+    expect(html).toContain("oauth-consent@example.com");
+
+    const denied = await handleOAuthAuthorize(
+      new Request(authorizeUrl(challenge), {
+        method: "POST",
+        headers: {
+          cookie,
+          origin: ORIGIN,
+          "content-type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ decision: "deny" }),
+      }),
+      env,
+    );
+    expect(denied.status).toBe(302);
+    const location = new URL(denied.headers.get("location")!);
+    expect(location.searchParams.get("error")).toBe("access_denied");
+    expect(location.searchParams.get("state")).toBe("state-123");
+    expect(location.searchParams.get("code")).toBeNull();
+  });
+});
+
+describe("token endpoint", () => {
+  it("exchanges a code for tokens and serves userinfo without email", async () => {
+    const { tokens } = await fullGrant("oauth-happy");
+    expect(tokens.token_type).toBe("Bearer");
+    expect(tokens.expires_in).toBe(3600);
+    expect(tokens.scope).toBe("ai profile");
+    expect(tokens.access_token).toBeTruthy();
+    expect(tokens.refresh_token).toBeTruthy();
+
+    const info = await userinfo(tokens.access_token);
+    expect(info.status).toBe(200);
+    const body = (await info.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({
+      id: "oauth-happy",
+      name: "用户oauth-happy",
+      plan: "free",
+    });
+    expect(body).not.toHaveProperty("email");
+  });
+
+  it("rejects a wrong PKCE verifier and a redirect mismatch", async () => {
+    const cookie = await signIn("oauth-pkce");
+    const { verifier, challenge } = await pkcePair();
+    const code = await approve(cookie, challenge);
+
+    const wrongVerifier = await exchange(code, "a".repeat(43));
+    expect(wrongVerifier.response.status).toBe(400);
+    expect(wrongVerifier.tokens).toMatchObject({ error: "invalid_grant" });
+
+    const wrongRedirect = await tokenRequest({
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: "yulanbrowser://oauth/other",
+      code_verifier: verifier,
+    });
+    expect(wrongRedirect.status).toBe(400);
+    expect(await wrongRedirect.json()).toMatchObject({
+      error: "invalid_grant",
+    });
+
+    const ok = await exchange(code, verifier);
+    expect(ok.response.status).toBe(200);
+  });
+
+  it("kills the issued family when a code is replayed", async () => {
+    const cookie = await signIn("oauth-code-reuse");
+    const { verifier, challenge } = await pkcePair();
+    const code = await approve(cookie, challenge);
+    const { tokens } = await exchange(code, verifier);
+    expect((await userinfo(tokens.access_token)).status).toBe(200);
+
+    const replay = await exchange(code, verifier);
+    expect(replay.response.status).toBe(400);
+    expect(replay.tokens).toMatchObject({ error: "invalid_grant" });
+    expect((await userinfo(tokens.access_token)).status).toBe(401);
+  });
+
+  it("rejects an expired code", async () => {
+    const cookie = await signIn("oauth-expired");
+    const { verifier, challenge } = await pkcePair();
+    const code = await approve(cookie, challenge);
+    await db
+      .update(oauthCode)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(oauthCode.codeHash, await sha256Hex(code)));
+    const { response, tokens } = await exchange(code, verifier);
+    expect(response.status).toBe(400);
+    expect(tokens).toMatchObject({ error: "invalid_grant" });
+  });
+
+  it("rotates refresh tokens and revokes the family on replay", async () => {
+    const { tokens } = await fullGrant("oauth-rotate");
+    const rotated = await tokenRequest({
+      grant_type: "refresh_token",
+      refresh_token: tokens.refresh_token,
+    });
+    expect(rotated.status).toBe(200);
+    const next = (await rotated.json()) as TokenPair;
+    expect(next.refresh_token).not.toBe(tokens.refresh_token);
+    expect((await userinfo(next.access_token)).status).toBe(200);
+
+    const replay = await tokenRequest({
+      grant_type: "refresh_token",
+      refresh_token: tokens.refresh_token,
+    });
+    expect(replay.status).toBe(400);
+    expect(await replay.json()).toMatchObject({ error: "invalid_grant" });
+
+    // The whole family is dead, including the newest pair.
+    expect((await userinfo(next.access_token)).status).toBe(401);
+    const deadRefresh = await tokenRequest({
+      grant_type: "refresh_token",
+      refresh_token: next.refresh_token,
+    });
+    expect(deadRefresh.status).toBe(400);
+  });
+
+  it("rejects bad client and grant types without detail", async () => {
+    const badClient = await handleOAuthToken(
+      new Request(`${ORIGIN}/api/oauth/token`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          grant_type: "refresh_token",
+          refresh_token: "whatever",
+          client_id: "other",
+        }),
+      }),
+      env,
+    );
+    expect(badClient.status).toBe(401);
+    const badGrant = await tokenRequest({ grant_type: "password" });
+    expect(badGrant.status).toBe(400);
+    expect(await badGrant.json()).toMatchObject({
+      error: "unsupported_grant_type",
+    });
+  });
+});
+
+describe("revoke and grants", () => {
+  it("revokes by refresh token, idempotently", async () => {
+    const { tokens } = await fullGrant("oauth-revoke");
+    const revoke = (token: string) =>
+      handleOAuthRevoke(
+        new Request(`${ORIGIN}/api/oauth/revoke`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ token }),
+        }),
+        env,
+      );
+    expect((await revoke(tokens.refresh_token)).status).toBe(200);
+    expect((await userinfo(tokens.access_token)).status).toBe(401);
+    expect((await revoke(tokens.refresh_token)).status).toBe(200);
+    expect((await revoke("never-issued")).status).toBe(200);
+  });
+
+  it("lists and deletes grants with the session cookie only", async () => {
+    const { cookie, tokens } = await fullGrant("oauth-grants");
+
+    const anonymous = await handleOAuthGrants(
+      new Request(`${ORIGIN}/api/oauth/grants`, {
+        headers: { authorization: `Bearer ${tokens.access_token}` },
+      }),
+      env,
+    );
+    expect(anonymous.status).toBe(401);
+
+    const listed = await handleOAuthGrants(
+      new Request(`${ORIGIN}/api/oauth/grants`, { headers: { cookie } }),
+      env,
+    );
+    expect(listed.status).toBe(200);
+    const { grants } = (await listed.json()) as {
+      grants: Array<{ id: string; appName: string; createdAt: string }>;
+    };
+    expect(grants).toHaveLength(1);
+    expect(grants[0]!.appName).toBe("欲蓝浏览器");
+    expect(grants[0]!.createdAt).toBeTruthy();
+
+    const deleted = await handleOAuthGrants(
+      new Request(`${ORIGIN}/api/oauth/grants?id=${grants[0]!.id}`, {
+        method: "DELETE",
+        headers: { cookie },
+      }),
+      env,
+    );
+    expect(deleted.status).toBe(200);
+    expect((await userinfo(tokens.access_token)).status).toBe(401);
+  });
+});
+
+describe("scope enforcement on the AI API", () => {
+  it("refuses a profile-only token and a missing token", async () => {
+    const { tokens } = await fullGrant("oauth-scope", "profile");
+    const quota = await handleAiQuota(
+      new Request(`${ORIGIN}/api/ai/quota`, {
+        headers: { authorization: `Bearer ${tokens.access_token}` },
+      }),
+      env,
+    );
+    expect(quota.status).toBe(403);
+    expect(await quota.json()).toMatchObject({
+      error: "insufficient_scope",
+    });
+
+    const anonymous = await handleAiQuota(
+      new Request(`${ORIGIN}/api/ai/quota`, {
+        headers: { authorization: "Bearer not-a-token" },
+      }),
+      env,
+    );
+    expect(anonymous.status).toBe(401);
+
+    expect((await userinfo()).status).toBe(401);
+  });
+
+  it("accepts an ai-scope token for quota", async () => {
+    const { tokens } = await fullGrant("oauth-ai-quota", "ai");
+    const quota = await handleAiQuota(
+      new Request(`${ORIGIN}/api/ai/quota`, {
+        headers: { authorization: `Bearer ${tokens.access_token}` },
+      }),
+      env,
+    );
+    expect(quota.status).toBe(200);
+    const body = (await quota.json()) as { quota: { plan: string } };
+    expect(body.quota.plan).toBe("free");
+
+    // ...but that token has no profile scope.
+    expect((await userinfo(tokens.access_token)).status).toBe(403);
+  });
+});
+
+describe("banned accounts", () => {
+  it("blocks authorize, token, refresh and Bearer AI use with the reason", async () => {
+    const { cookie, tokens } = await fullGrant("oauth-banned");
+    const { verifier, challenge } = await pkcePair();
+    const pendingCode = await approve(cookie, challenge);
+
+    await db
+      .update(userTable)
+      .set({ banned: true, banReason: "刷额度" })
+      .where(eq(userTable.id, "oauth-banned"));
+
+    const page = await handleOAuthAuthorize(
+      new Request(authorizeUrl(challenge), { headers: { cookie } }),
+      env,
+    );
+    expect(page.status).toBe(403);
+    expect(await page.text()).toContain("刷额度");
+
+    const exchangeAfterBan = await exchange(pendingCode, verifier);
+    expect(exchangeAfterBan.response.status).toBe(403);
+    expect(exchangeAfterBan.tokens).toMatchObject({
+      error: "access_denied",
+      code: "BANNED_USER",
+    });
+
+    const refresh = await tokenRequest({
+      grant_type: "refresh_token",
+      refresh_token: tokens.refresh_token,
+    });
+    expect(refresh.status).toBe(403);
+    expect(await refresh.json()).toMatchObject({ code: "BANNED_USER" });
+
+    const quota = await handleAiQuota(
+      new Request(`${ORIGIN}/api/ai/quota`, {
+        headers: { authorization: `Bearer ${tokens.access_token}` },
+      }),
+      env,
+    );
+    expect(quota.status).toBe(403);
+    expect(await quota.json()).toMatchObject({ code: "BANNED_USER" });
+  });
+});

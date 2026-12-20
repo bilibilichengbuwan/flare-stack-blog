@@ -48,6 +48,7 @@ import { Route as ImagesSplatRouteImport } from './routes/images.$'
 import { Route as MomentsAtomDotxmlRouteImport } from './routes/moments.atom[.]xml'
 import { Route as MomentsFeedDotjsonRouteImport } from './routes/moments.feed[.]json'
 import { Route as MomentsRssDotxmlRouteImport } from './routes/moments.rss[.]xml'
+import { Route as OauthAuthorizeRouteImport } from './routes/oauth.authorize'
 import { Route as PublicAuthForgotPasswordRouteImport } from './routes/_public/_auth/forgot-password'
 import { Route as PublicAuthLoginRouteImport } from './routes/_public/_auth/login'
 import { Route as PublicAuthRegisterRouteImport } from './routes/_public/_auth/register'
@@ -78,6 +79,10 @@ import { Route as ApiAiRelayRouteImport } from './routes/api.ai.relay'
 import { Route as ApiAuthSplatRouteImport } from './routes/api.auth.$'
 import { Route as ApiHostingSplatRouteImport } from './routes/api.hosting.$'
 import { Route as ApiHostingStatusRouteImport } from './routes/api.hosting.status'
+import { Route as ApiOauthGrantsRouteImport } from './routes/api.oauth.grants'
+import { Route as ApiOauthRevokeRouteImport } from './routes/api.oauth.revoke'
+import { Route as ApiOauthTokenRouteImport } from './routes/api.oauth.token'
+import { Route as ApiOauthUserinfoRouteImport } from './routes/api.oauth.userinfo'
 import { Route as AdminPostsEditIdRouteRouteImport } from './routes/admin/posts/edit.$id/route'
 import { Route as ApiAiChatsIdRouteImport } from './routes/api.ai.chats.$id'
 import { Route as ApiAiFilesIdRouteImport } from './routes/api.ai.files.$id'
@@ -277,6 +282,11 @@ const MomentsRssDotxmlRoute = MomentsRssDotxmlRouteImport.update({
   path: '/moments/rss.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
+  id: '/oauth/authorize',
+  path: '/oauth/authorize',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PublicAuthForgotPasswordRoute =
   PublicAuthForgotPasswordRouteImport.update({
     id: '/forgot-password',
@@ -431,6 +441,26 @@ const ApiHostingStatusRoute = ApiHostingStatusRouteImport.update({
   path: '/api/hosting/status',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOauthGrantsRoute = ApiOauthGrantsRouteImport.update({
+  id: '/api/oauth/grants',
+  path: '/api/oauth/grants',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOauthRevokeRoute = ApiOauthRevokeRouteImport.update({
+  id: '/api/oauth/revoke',
+  path: '/api/oauth/revoke',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOauthTokenRoute = ApiOauthTokenRouteImport.update({
+  id: '/api/oauth/token',
+  path: '/api/oauth/token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOauthUserinfoRoute = ApiOauthUserinfoRouteImport.update({
+  id: '/api/oauth/userinfo',
+  path: '/api/oauth/userinfo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminPostsEditIdRouteRoute = AdminPostsEditIdRouteRouteImport.update({
   id: '/edit/$id',
   path: '/edit/$id',
@@ -499,6 +529,7 @@ export interface FileRoutesByFullPath {
   '/moments/atom.xml': typeof MomentsAtomDotxmlRoute
   '/moments/feed.json': typeof MomentsFeedDotjsonRoute
   '/moments/rss.xml': typeof MomentsRssDotxmlRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
   '/admin/': typeof AdminIndexRoute
   '/forgot-password': typeof PublicAuthForgotPasswordRoute
   '/login': typeof PublicAuthLoginRoute
@@ -524,6 +555,10 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/hosting/$': typeof ApiHostingSplatRoute
   '/api/hosting/status': typeof ApiHostingStatusRoute
+  '/api/oauth/grants': typeof ApiOauthGrantsRoute
+  '/api/oauth/revoke': typeof ApiOauthRevokeRoute
+  '/api/oauth/token': typeof ApiOauthTokenRoute
+  '/api/oauth/userinfo': typeof ApiOauthUserinfoRoute
   '/moments/': typeof PublicMomentsIndexRoute
   '/admin/access/': typeof AdminAccessIndexRoute
   '/admin/friend-links/': typeof AdminFriendLinksIndexRoute
@@ -569,6 +604,7 @@ export interface FileRoutesByTo {
   '/moments/atom.xml': typeof MomentsAtomDotxmlRoute
   '/moments/feed.json': typeof MomentsFeedDotjsonRoute
   '/moments/rss.xml': typeof MomentsRssDotxmlRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
   '/admin': typeof AdminIndexRoute
   '/forgot-password': typeof PublicAuthForgotPasswordRoute
   '/login': typeof PublicAuthLoginRoute
@@ -594,6 +630,10 @@ export interface FileRoutesByTo {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/hosting/$': typeof ApiHostingSplatRoute
   '/api/hosting/status': typeof ApiHostingStatusRoute
+  '/api/oauth/grants': typeof ApiOauthGrantsRoute
+  '/api/oauth/revoke': typeof ApiOauthRevokeRoute
+  '/api/oauth/token': typeof ApiOauthTokenRoute
+  '/api/oauth/userinfo': typeof ApiOauthUserinfoRoute
   '/moments': typeof PublicMomentsIndexRoute
   '/admin/access': typeof AdminAccessIndexRoute
   '/admin/friend-links': typeof AdminFriendLinksIndexRoute
@@ -645,6 +685,7 @@ export interface FileRoutesById {
   '/moments/atom.xml': typeof MomentsAtomDotxmlRoute
   '/moments/feed.json': typeof MomentsFeedDotjsonRoute
   '/moments/rss.xml': typeof MomentsRssDotxmlRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
   '/_public/': typeof PublicIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/_public/_auth/forgot-password': typeof PublicAuthForgotPasswordRoute
@@ -671,6 +712,10 @@ export interface FileRoutesById {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/hosting/$': typeof ApiHostingSplatRoute
   '/api/hosting/status': typeof ApiHostingStatusRoute
+  '/api/oauth/grants': typeof ApiOauthGrantsRoute
+  '/api/oauth/revoke': typeof ApiOauthRevokeRoute
+  '/api/oauth/token': typeof ApiOauthTokenRoute
+  '/api/oauth/userinfo': typeof ApiOauthUserinfoRoute
   '/_public/moments/': typeof PublicMomentsIndexRoute
   '/admin/access/': typeof AdminAccessIndexRoute
   '/admin/friend-links/': typeof AdminFriendLinksIndexRoute
@@ -722,6 +767,7 @@ export interface FileRouteTypes {
     | '/moments/atom.xml'
     | '/moments/feed.json'
     | '/moments/rss.xml'
+    | '/oauth/authorize'
     | '/admin/'
     | '/forgot-password'
     | '/login'
@@ -747,6 +793,10 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/hosting/$'
     | '/api/hosting/status'
+    | '/api/oauth/grants'
+    | '/api/oauth/revoke'
+    | '/api/oauth/token'
+    | '/api/oauth/userinfo'
     | '/moments/'
     | '/admin/access/'
     | '/admin/friend-links/'
@@ -792,6 +842,7 @@ export interface FileRouteTypes {
     | '/moments/atom.xml'
     | '/moments/feed.json'
     | '/moments/rss.xml'
+    | '/oauth/authorize'
     | '/admin'
     | '/forgot-password'
     | '/login'
@@ -817,6 +868,10 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/hosting/$'
     | '/api/hosting/status'
+    | '/api/oauth/grants'
+    | '/api/oauth/revoke'
+    | '/api/oauth/token'
+    | '/api/oauth/userinfo'
     | '/moments'
     | '/admin/access'
     | '/admin/friend-links'
@@ -867,6 +922,7 @@ export interface FileRouteTypes {
     | '/moments/atom.xml'
     | '/moments/feed.json'
     | '/moments/rss.xml'
+    | '/oauth/authorize'
     | '/_public/'
     | '/admin/'
     | '/_public/_auth/forgot-password'
@@ -893,6 +949,10 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/hosting/$'
     | '/api/hosting/status'
+    | '/api/oauth/grants'
+    | '/api/oauth/revoke'
+    | '/api/oauth/token'
+    | '/api/oauth/userinfo'
     | '/_public/moments/'
     | '/admin/access/'
     | '/admin/friend-links/'
@@ -924,6 +984,7 @@ export interface RootRouteChildren {
   MomentsAtomDotxmlRoute: typeof MomentsAtomDotxmlRoute
   MomentsFeedDotjsonRoute: typeof MomentsFeedDotjsonRoute
   MomentsRssDotxmlRoute: typeof MomentsRssDotxmlRoute
+  OauthAuthorizeRoute: typeof OauthAuthorizeRoute
   ApiAiChatRoute: typeof ApiAiChatRoute
   ApiAiChatsRoute: typeof ApiAiChatsRouteWithChildren
   ApiAiFilesRoute: typeof ApiAiFilesRouteWithChildren
@@ -932,6 +993,10 @@ export interface RootRouteChildren {
   ApiAiRelayRoute: typeof ApiAiRelayRoute
   ApiHostingSplatRoute: typeof ApiHostingSplatRoute
   ApiHostingStatusRoute: typeof ApiHostingStatusRoute
+  ApiOauthGrantsRoute: typeof ApiOauthGrantsRoute
+  ApiOauthRevokeRoute: typeof ApiOauthRevokeRoute
+  ApiOauthTokenRoute: typeof ApiOauthTokenRoute
+  ApiOauthUserinfoRoute: typeof ApiOauthUserinfoRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1209,6 +1274,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MomentsRssDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/oauth/authorize': {
+      id: '/oauth/authorize'
+      path: '/oauth/authorize'
+      fullPath: '/oauth/authorize'
+      preLoaderRoute: typeof OauthAuthorizeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_public/_auth/forgot-password': {
       id: '/_public/_auth/forgot-password'
       path: '/forgot-password'
@@ -1417,6 +1489,34 @@ declare module '@tanstack/react-router' {
       path: '/api/hosting/status'
       fullPath: '/api/hosting/status'
       preLoaderRoute: typeof ApiHostingStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/oauth/grants': {
+      id: '/api/oauth/grants'
+      path: '/api/oauth/grants'
+      fullPath: '/api/oauth/grants'
+      preLoaderRoute: typeof ApiOauthGrantsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/oauth/revoke': {
+      id: '/api/oauth/revoke'
+      path: '/api/oauth/revoke'
+      fullPath: '/api/oauth/revoke'
+      preLoaderRoute: typeof ApiOauthRevokeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/oauth/token': {
+      id: '/api/oauth/token'
+      path: '/api/oauth/token'
+      fullPath: '/api/oauth/token'
+      preLoaderRoute: typeof ApiOauthTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/oauth/userinfo': {
+      id: '/api/oauth/userinfo'
+      path: '/api/oauth/userinfo'
+      fullPath: '/api/oauth/userinfo'
+      preLoaderRoute: typeof ApiOauthUserinfoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/posts/edit/$id': {
@@ -1692,6 +1792,7 @@ const rootRouteChildren: RootRouteChildren = {
   MomentsAtomDotxmlRoute: MomentsAtomDotxmlRoute,
   MomentsFeedDotjsonRoute: MomentsFeedDotjsonRoute,
   MomentsRssDotxmlRoute: MomentsRssDotxmlRoute,
+  OauthAuthorizeRoute: OauthAuthorizeRoute,
   ApiAiChatRoute: ApiAiChatRoute,
   ApiAiChatsRoute: ApiAiChatsRouteWithChildren,
   ApiAiFilesRoute: ApiAiFilesRouteWithChildren,
@@ -1700,6 +1801,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiRelayRoute: ApiAiRelayRoute,
   ApiHostingSplatRoute: ApiHostingSplatRoute,
   ApiHostingStatusRoute: ApiHostingStatusRoute,
+  ApiOauthGrantsRoute: ApiOauthGrantsRoute,
+  ApiOauthRevokeRoute: ApiOauthRevokeRoute,
+  ApiOauthTokenRoute: ApiOauthTokenRoute,
+  ApiOauthUserinfoRoute: ApiOauthUserinfoRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

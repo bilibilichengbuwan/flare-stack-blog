@@ -24,7 +24,10 @@ export function normalizeRedirectUrl(
       return safeFallback;
     }
 
-    if (normalizedUrl.pathname.startsWith("/api/")) {
+    if (
+      normalizedUrl.pathname.startsWith("/api/") ||
+      normalizedUrl.pathname.startsWith("/oauth/")
+    ) {
       return `${normalizedUrl.pathname}${normalizedUrl.search}${normalizedUrl.hash}`;
     }
 

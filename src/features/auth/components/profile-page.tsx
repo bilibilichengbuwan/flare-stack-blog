@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import type { useProfileForm } from "../hooks/use-profile-form";
 import type { useNotificationToggle } from "../hooks/use-notification-toggle";
 import { StatusText } from "@/components/ui/status-text";
+import { AuthorizedDevices } from "@/features/oauth/components/authorized-devices";
 import { m } from "@/paraglide/messages";
 import "./profile-page.css";
 
@@ -172,6 +173,7 @@ export function ProfilePage({
           )}
         </div>
       </section>
+      <AuthorizedDevices />
       <footer className="account-footer">
         <Button
           variant="plain"

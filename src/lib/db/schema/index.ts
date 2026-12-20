@@ -10,3 +10,4 @@ export * from "./posts.table";
 export * from "./search.table";
 export * from "./user-ban-log.table";
 export * from "./hosting.table";
+export * from "./oauth.table";

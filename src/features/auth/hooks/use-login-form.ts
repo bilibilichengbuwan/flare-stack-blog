@@ -69,7 +69,9 @@ export function useLoginForm(options: UseLoginFormOptions) {
   ) => {
     const target = normalizeRedirectUrl(redirectTarget, fallback);
 
-    if (target.startsWith("/api/")) {
+    // Server-only routes (the OAuth consent page) need a full load; a
+    // client-side navigation has no component to render for them.
+    if (target.startsWith("/api/") || target.startsWith("/oauth/")) {
       window.location.assign(target);
       return;
     }

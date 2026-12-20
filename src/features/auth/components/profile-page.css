@@ -112,3 +112,39 @@
     gap: 16px;
   }
 }
+.account-devices-head {
+  padding-bottom: 4px;
+}
+.account-devices {
+  padding: 8px 20px 24px;
+}
+.account-devices > p {
+  color: var(--fuwari-fg-50);
+  font-size: 14px;
+  line-height: 1.65;
+}
+.account-device-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 12px 0;
+}
+.account-device-name {
+  font-size: 15px;
+  font-weight: 600;
+}
+.account-device-row p {
+  color: var(--fuwari-fg-50);
+  font-size: 13px;
+  line-height: 1.6;
+  margin-top: 2px;
+}
+@media (max-width: 639px) {
+  .account-devices {
+    padding: 8px 0 22px;
+  }
+  .account-device-row {
+    gap: 16px;
+  }
+}

@@ -77,12 +77,12 @@ const ZH = {
   dbPassword: "密码",
   domainTitle: "绑定自己的域名",
   domainHint:
-    "在你的域名 DNS 里加一条 CNAME 指向 chengbuwan.de5.net，验证解析通过后签发证书生效。自定义域名同样走 CDN。",
+    "填域名点绑定，再在你的域名 DNS 里加一条 CNAME 指向 chengbuwan.de5.net，证书自动签发，几分钟后刷新页面看状态。自定义域名同样走 CDN。",
   domainPlaceholder: "如 www.example.com",
   domainBind: "绑定",
-  domainVerify: "验证解析",
+  domainVerify: "刷新状态",
   domainRemove: "解绑",
-  domainPendingDns: "待验证解析",
+  domainPendingDns: "待加 CNAME 解析",
   domainPendingActivation: "证书签发中",
   domainActive: "已生效",
   rules:
@@ -197,12 +197,12 @@ const EN: typeof ZH = {
   dbPassword: "Password",
   domainTitle: "Custom domain",
   domainHint:
-    "Add a CNAME record pointing your domain to chengbuwan.de5.net, verify DNS, and a certificate is issued. Custom domains use the CDN too.",
+    "Enter your domain and bind it, then add one CNAME record pointing to chengbuwan.de5.net. The certificate is issued automatically; refresh in a few minutes. Custom domains use the CDN too.",
   domainPlaceholder: "e.g. www.example.com",
   domainBind: "Bind",
-  domainVerify: "Verify DNS",
+  domainVerify: "Refresh status",
   domainRemove: "Unbind",
-  domainPendingDns: "Awaiting DNS",
+  domainPendingDns: "Awaiting CNAME",
   domainPendingActivation: "Issuing certificate",
   domainActive: "Active",
   rules:

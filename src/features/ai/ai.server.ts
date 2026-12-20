@@ -6,9 +6,8 @@ import { serverEnv } from "@/lib/env/server.env";
 import { enforceIpRateLimit } from "@/lib/http/rate-limit";
 import { getRateLimiter } from "@/lib/do/rate-limiter-binding";
 import {
-  AI_PLANS,
-  AI_QUOTA_WINDOWS,
   type AiPlan,
+  type AiQuotaWindow,
   AI_IMAGE_TOKEN_COST,
   AI_MODELS,
   aiImageSize,
@@ -164,15 +163,22 @@ function cleanMessages(body: unknown): ChatMessage[] | Response {
   return clean;
 }
 
+interface ChatCallOptions {
+  maxTokens?: number;
+  temperature?: number;
+  timeoutMs?: number;
+}
+
 async function nvidiaChat(
   apiKey: string,
   messages: ChatMessage[],
   model: string = NVIDIA_CHAT_MODEL,
+  options: ChatCallOptions = {},
 ): Promise<{ reply: string; usage?: number; finishReason?: string }> {
   const response = await fetch(NVIDIA_CHAT_URL, {
     method: "POST",
     // A full HTML page at 8192 tokens takes well over 20s to generate.
-    signal: AbortSignal.timeout(120_000),
+    signal: AbortSignal.timeout(options.timeoutMs ?? 120_000),
     headers: {
       "content-type": "application/json",
       authorization: `Bearer ${apiKey}`,
@@ -180,8 +186,8 @@ async function nvidiaChat(
     body: JSON.stringify({
       model,
       messages,
-      max_tokens: CHAT_LIMITS.maxTokens,
-      temperature: 0.6,
+      max_tokens: options.maxTokens ?? CHAT_LIMITS.maxTokens,
+      temperature: options.temperature ?? 0.6,
       stream: false,
     }),
   });
@@ -224,6 +230,7 @@ async function openAiChat(
   model: string,
   messages: ChatMessage[],
   apiKey?: string,
+  options: ChatCallOptions = {},
 ): Promise<{
   reply: string;
   model: string;
@@ -232,7 +239,7 @@ async function openAiChat(
 }> {
   const response = await fetch(url, {
     method: "POST",
-    signal: AbortSignal.timeout(120_000),
+    signal: AbortSignal.timeout(options.timeoutMs ?? 120_000),
     headers: {
       "content-type": "application/json",
       ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
@@ -240,8 +247,8 @@ async function openAiChat(
     body: JSON.stringify({
       model,
       messages,
-      max_tokens: CHAT_LIMITS.maxTokens,
-      temperature: 0.6,
+      max_tokens: options.maxTokens ?? CHAT_LIMITS.maxTokens,
+      temperature: options.temperature ?? 0.6,
       stream: false,
     }),
   });
@@ -334,26 +341,115 @@ type QuotaWindowState = {
   resetAt: number | null;
 };
 
+/**
+ * Cloud-model content classification for paid hosting publishes (the
+ * fast moderation lane). Same prompt and category set as the local
+ * model on the Europe server; thresholds are applied by the caller,
+ * identically. Tries the existing /ai channels server-side and never
+ * names them to the user. Null = every channel failed, caller falls
+ * back to local/manual review — never a default pass.
+ */
+export async function classifyModerationText(
+  env: Env,
+  text: string,
+): Promise<{ cat: string; conf: number } | null> {
+  const envVars = serverEnv(env);
+  const messages: ChatMessage[] = [
+    {
+      role: "system",
+      content:
+        "你是网站内容审核员。判断文本类别，只输出JSON:" +
+        '{"cat":"normal|porn|gambling|fraud|illegal|unsure","conf":0到1}。' +
+        "porn=涉黄色情，gambling=赌博博彩，fraud=诈骗钓鱼仿冒，" +
+        "illegal=其他违法（毒品枪支黑产侵权等），normal=正常内容，拿不准用unsure。",
+    },
+    { role: "user", content: text.slice(0, 1600) },
+  ];
+  const options: ChatCallOptions = {
+    maxTokens: 60,
+    temperature: 0,
+    timeoutMs: 25_000,
+  };
+  const attempts: Array<() => Promise<{ reply: string }>> = [];
+  if (envVars.NVIDIA_API_KEY) {
+    const key = envVars.NVIDIA_API_KEY;
+    attempts.push(() => nvidiaChat(key, messages, NVIDIA_CHAT_MODEL, options));
+  }
+  if (envVars.GOOGLE_AI_API_KEY) {
+    const key = envVars.GOOGLE_AI_API_KEY;
+    attempts.push(() =>
+      openAiChat(
+        GOOGLE_CHAT_URL,
+        AI_TIER_ROUTES["tier-lite"].model,
+        messages,
+        key,
+        options,
+      ),
+    );
+  }
+  attempts.push(() =>
+    openAiChat(
+      KILO_CHAT_URL,
+      AI_TIER_ROUTES["tier-fast"].model,
+      messages,
+      undefined,
+      options,
+    ),
+  );
+  for (const attempt of attempts) {
+    try {
+      const { reply } = await attempt();
+      const match = /\{[^}]+\}/.exec(reply);
+      if (!match) continue;
+      const parsed = JSON.parse(match[0]) as { cat?: unknown; conf?: unknown };
+      const cat =
+        typeof parsed.cat === "string" &&
+        ["normal", "porn", "gambling", "fraud", "illegal", "unsure"].includes(
+          parsed.cat,
+        )
+          ? parsed.cat
+          : "unsure";
+      const conf =
+        typeof parsed.conf === "number" && Number.isFinite(parsed.conf)
+          ? Math.min(1, Math.max(0, parsed.conf))
+          : 0;
+      return { cat, conf };
+    } catch (error) {
+      console.log(
+        `moderation classify failed err=${error instanceof Error ? error.message : "unknown"}`,
+      );
+    }
+  }
+  return null;
+}
+
 async function quotaLimiter(userId: string) {
   return getRateLimiter(`ai-quota:${userId}`);
 }
 
-/** Plan lookup: everyone is free until Plus/Pro launch (then read the
- * account's plan from the DB here). */
-function userPlan(_userId: string): AiPlan {
-  return "free";
+/**
+ * Plan + quota windows in force for this account, from subscriptions
+ * (/pricing): an expired Plus/Pro falls back to free at this judgement
+ * point, and per-plan limits are the admin-configured ones.
+ */
+interface QuotaContext {
+  plan: AiPlan;
+  expiresAt: number | null;
+  windows: AiQuotaWindow[];
 }
 
-function planWindows(userId: string) {
-  return (AI_PLANS[userPlan(userId)].windows ?? AI_QUOTA_WINDOWS).map((w) => ({
-    ...w,
-  }));
+async function quotaContext(env: Env, userId: string): Promise<QuotaContext> {
+  const { resolveAiQuota } = await import("@/features/billing/billing.server");
+  return resolveAiQuota(env, userId);
 }
 
-async function peekQuota(userId: string): Promise<QuotaWindowState[] | null> {
+async function peekQuota(
+  userId: string,
+  context: QuotaContext,
+): Promise<QuotaWindowState[] | null> {
   try {
     const limiter = await quotaLimiter(userId);
-    return await limiter.peekQuotaWindows({ windows: planWindows(userId) });
+    return await limiter.peekQuotaWindows({ windows: context.windows });
   } catch (error) {
     console.log(
       `ai quota peek failed err=${error instanceof Error ? error.message : "unknown"}`,
@@ -365,18 +461,20 @@ async function peekQuota(userId: string): Promise<QuotaWindowState[] | null> {
 async function chargeQuota(
   userId: string,
   cost: number,
+  context: QuotaContext,
 ): Promise<QuotaWindowState[]> {
   const limiter = await quotaLimiter(userId);
-  return limiter.chargeQuotaWindows({ windows: planWindows(userId), cost });
+  return limiter.chargeQuotaWindows({ windows: context.windows, cost });
 }
 
 function quotaPayload(
   windows: QuotaWindowState[],
   charged?: number,
-  plan: AiPlan = "free",
+  context?: QuotaContext,
 ) {
   return {
-    plan,
+    plan: context?.plan ?? "free",
+    planExpiresAt: context?.expiresAt ?? null,
     windows: windows.map((w) => ({
       name: w.name,
       limit: w.limit,
@@ -389,22 +487,29 @@ function quotaPayload(
 }
 
 /** 429 naming the exhausted window and when it frees up. */
-function quotaExceeded(windows: QuotaWindowState[]): Response {
+function quotaExceeded(
+  windows: QuotaWindowState[],
+  context: QuotaContext,
+): Response {
   const hit = windows.find((w) => w.remaining <= 0) ?? windows[0];
   const label =
-    AI_QUOTA_WINDOWS.find((w) => w.name === hit.name)?.label.zh ?? hit.name;
+    context.windows.find((w) => w.name === hit.name)?.label.zh ?? hit.name;
   const wait = hit.resetAt
     ? Math.max(1, Math.ceil((hit.resetAt - Date.now()) / 60_000))
     : null;
+  const planName =
+    context.plan === "free"
+      ? "免费额度"
+      : `${context.plan === "plus" ? "Plus" : "Pro"} 额度`;
   return json(
     {
-      error: `免费额度用完了（${label}窗口 ${hit.limit.toLocaleString()} token）${
+      error: `${planName}用完了（${label}窗口 ${hit.limit.toLocaleString()} token）${
         wait ? `，约 ${wait} 分钟后恢复` : "，过会儿再来"
       }。`,
       code: "QUOTA_EXCEEDED",
       window: hit.name,
       resetAt: hit.resetAt,
-      quota: quotaPayload(windows),
+      quota: quotaPayload(windows, undefined, context),
     },
     429,
   );
@@ -423,10 +528,11 @@ export async function handleAiQuota(
 ): Promise<Response> {
   const userId = await requireUserId(request, env, { allowBearer: true });
   if (typeof userId !== "string") return userId ?? loginRequired();
-  const windows = await peekQuota(userId);
+  const context = await quotaContext(env, userId);
+  const windows = await peekQuota(userId, context);
   if (!windows) return upstream429();
   return json({
-    quota: quotaPayload(windows, undefined, userPlan(userId)),
+    quota: quotaPayload(windows, undefined, context),
     imageCost: AI_IMAGE_TOKEN_COST,
   });
 }
@@ -448,10 +554,11 @@ export async function handleAiChat(
     key: `ai-chat-minute:${userId}`,
   });
   if (minute) return upstream429();
-  const quotaBefore = await peekQuota(userId);
+  const context = await quotaContext(env, userId);
+  const quotaBefore = await peekQuota(userId, context);
   if (!quotaBefore) return upstream429();
   if (quotaBefore.some((w) => w.remaining <= 0)) {
-    return quotaExceeded(quotaBefore);
+    return quotaExceeded(quotaBefore, context);
   }
 
   const body = await readJsonBody(request, CHAT_LIMITS.bodyBytes);
@@ -638,7 +745,7 @@ export async function handleAiChat(
           incomplete = true;
         }
       }
-      const windows = await chargeQuota(userId, charged);
+      const windows = await chargeQuota(userId, charged, context);
       return json({
         reply,
         tier: candidate.tier,
@@ -646,7 +753,7 @@ export async function handleAiChat(
         switched: candidate.id !== picked.id,
         ...(incomplete ? { incomplete: true } : {}),
         ...(pkg ? { package: pkg } : {}),
-        quota: quotaPayload(windows, charged, userPlan(userId)),
+        quota: quotaPayload(windows, charged, context),
       });
     } catch (error) {
       console.log(
@@ -793,10 +900,11 @@ export async function handleAiImage(
     key: `ai-image-minute:${userId}`,
   });
   if (minute) return upstream429();
-  const quotaBefore = await peekQuota(userId);
+  const context = await quotaContext(env, userId);
+  const quotaBefore = await peekQuota(userId, context);
   if (!quotaBefore) return upstream429();
   if (quotaBefore.some((w) => w.remaining < AI_IMAGE_TOKEN_COST)) {
-    return quotaExceeded(quotaBefore);
+    return quotaExceeded(quotaBefore, context);
   }
 
   const body = await readJsonBody(request, 8 * 1024);
@@ -887,7 +995,7 @@ export async function handleAiImage(
       return upstream429();
     }
     console.log(`ai image tier=${picked.tier} model=${source}`);
-    const windows = await chargeQuota(userId, AI_IMAGE_TOKEN_COST);
+    const windows = await chargeQuota(userId, AI_IMAGE_TOKEN_COST, context);
     return json({
       image,
       tier: picked.tier,
@@ -895,7 +1003,7 @@ export async function handleAiImage(
       width: size.width,
       height: size.height,
       nativeSize: true,
-      quota: quotaPayload(windows, AI_IMAGE_TOKEN_COST, userPlan(userId)),
+      quota: quotaPayload(windows, AI_IMAGE_TOKEN_COST, context),
     });
   } catch (error) {
     console.log(

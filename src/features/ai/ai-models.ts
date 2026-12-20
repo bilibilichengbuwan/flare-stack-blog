@@ -113,8 +113,9 @@ export interface AiQuotaWindow {
 }
 
 /**
- * Plan quota table. Only free is open; plus/pro are reserved for later
- * (no purchase, no prices yet) — fill their windows when they launch.
+ * Plan labels and the free default windows. Live limits for every plan
+ * are admin-configured subscription settings (features/billing);
+ * these free windows are the fallback when nothing is configured.
  */
 export const AI_PLANS: Record<
   AiPlan,

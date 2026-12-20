@@ -850,11 +850,11 @@ export async function handleOAuthAuthorize(
 // ---------------------------------------------------------------------------
 
 /**
- * Whether regular users may create apps. Off for now — the table and
- * permission checks already carry owner/status, so opening it later is
- * a switch plus a user-facing form, not a remodel.
+ * Regular users create apps from their account page, within their
+ * subscription allowance (see handleUserOAuthApps); new apps start
+ * pending admin review.
  */
-export const USER_APP_CREATION_OPEN = false;
+export const USER_APP_CREATION_OPEN = true;
 
 function adminAppView(row: OAuthAppRow, grantUsers: number) {
   const config = appConfig(row);
@@ -1032,8 +1032,6 @@ export async function handleAdminOAuthApps(
       scopes: input.scopes,
       isPublic: input.isPublic,
       clientSecretHash: secret ? await sha256Hex(secret) : null,
-      // Admin-created for now; user creation (when opened) sets the
-      // owner and starts pending review.
       ownerUserId: null,
       status: input.status,
       disabled: input.disabled,
@@ -1103,6 +1101,199 @@ export async function handleAdminOAuthApps(
     if (existing.clientId === OAUTH_CLIENT_ID) {
       return json({ error: "欲蓝浏览器是内置应用，不能删除，可以禁用。" }, 400);
     }
+    const now = new Date();
+    await db
+      .update(oauthGrant)
+      .set({ revokedAt: now })
+      .where(
+        and(
+          eq(oauthGrant.clientId, existing.clientId),
+          isNull(oauthGrant.revokedAt),
+        ),
+      );
+    await db
+      .update(oauthToken)
+      .set({ revokedAt: now })
+      .where(
+        and(
+          eq(oauthToken.clientId, existing.clientId),
+          isNull(oauthToken.revokedAt),
+        ),
+      );
+    await db.delete(oauthCode).where(eq(oauthCode.clientId, existing.clientId));
+    await db.delete(oauthApp).where(eq(oauthApp.clientId, existing.clientId));
+    return json({ ok: true });
+  }
+
+  return oauthError("invalid_request", 405);
+}
+
+// ---------------------------------------------------------------------------
+// User-created OAuth applications (subscription benefit)
+// ---------------------------------------------------------------------------
+
+/**
+ * GET/POST/PATCH/DELETE /api/oauth/apps — the signed-in user's own
+ * apps. Allowance comes from the subscription plan (free 0, Plus 2,
+ * Pro unlimited; admin-editable in billing settings). New apps start
+ * `pending`: a paid account must not be able to put a lookalike
+ * consent screen in front of other users before the admin has seen
+ * it, and authorize already refuses unapproved apps. Editing an
+ * approved app's redirect URIs or scopes sends it back to pending;
+ * name/description/icon edits do not. Admin disable/delete rules are
+ * unchanged, and owners may disable or delete their own apps (delete
+ * revokes every grant and token, same as the admin path).
+ */
+export async function handleUserOAuthApps(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const account = await sessionAccount(request, env);
+  if (!account)
+    return json({ error: "请先登录。", code: "LOGIN_REQUIRED" }, 401);
+  if (account.banned)
+    return bannedResponse(account.banReason ?? "违反服务条款");
+  const db = getDb(env);
+  const url = new URL(request.url);
+  const { resolvePlanBenefits } =
+    await import("@/features/billing/billing.server");
+  const benefits = await resolvePlanBenefits(env, account.id);
+  const allowance = account.role === "admin" ? null : benefits.oauthApps;
+
+  const mine = () =>
+    db.query.oauthApp.findMany({
+      where: eq(oauthApp.ownerUserId, account.id),
+      orderBy: [oauthApp.createdAt],
+    });
+  // Rejected apps do not consume the allowance.
+  const usedCount = (apps: Array<OAuthAppRow>) =>
+    apps.filter((app) => app.status !== "rejected").length;
+
+  if (request.method === "GET") {
+    const apps = await mine();
+    return json({
+      apps: apps.map((row) => adminAppView(row, 0)),
+      plan: benefits.plan,
+      allowance,
+      used: usedCount(apps),
+      availableScopes: Object.entries(OAUTH_SCOPES).map(([id, copy]) => ({
+        id,
+        title: copy.title,
+        desc: copy.desc,
+      })),
+    });
+  }
+
+  const body = await readJsonBody(request);
+  if (!body) return oauthError("invalid_request");
+
+  if (request.method === "POST") {
+    const apps = await mine();
+    if (allowance !== null && usedCount(apps) >= allowance) {
+      return json(
+        {
+          error:
+            allowance === 0
+              ? "免费版不能创建 OAuth 应用，升级 Plus（2 个）或 Pro（不限）后可创建。"
+              : `当前套餐最多创建 ${allowance} 个 OAuth 应用，已用满。`,
+          code: "OAUTH_APP_LIMIT",
+        },
+        403,
+      );
+    }
+    const clientId = stringField(body, "clientId")?.trim() ?? "";
+    if (!/^[a-z0-9][a-z0-9-]{2,63}$/.test(clientId)) {
+      return json(
+        { error: "client_id 用小写字母、数字和连字符，3–64 位。" },
+        400,
+      );
+    }
+    const input = parseAppInput(body, false);
+    if (typeof input === "string") return json({ error: input }, 400);
+    if (await loadApp(db, clientId)) {
+      return json({ error: "这个 client_id 已存在。" }, 409);
+    }
+    const secret = input.isPublic ? null : randomToken("yulan_secret_");
+    const now = new Date();
+    await db.insert(oauthApp).values({
+      clientId,
+      name: input.name,
+      iconUrl: input.iconUrl,
+      description: input.description,
+      redirectUris: JSON.stringify(input.redirectUris),
+      scopes: input.scopes,
+      isPublic: input.isPublic,
+      clientSecretHash: secret ? await sha256Hex(secret) : null,
+      ownerUserId: account.id,
+      status: "pending",
+      disabled: false,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const row = await loadApp(db, clientId);
+    return json({
+      app: adminAppView(row!, 0),
+      ...(secret ? { clientSecret: secret } : {}),
+    });
+  }
+
+  const clientId =
+    url.searchParams.get("clientId") ?? stringField(body, "clientId");
+  const existing = await loadApp(db, clientId);
+  if (!existing || existing.ownerUserId !== account.id) {
+    return json({ error: "应用不存在。" }, 404);
+  }
+
+  if (request.method === "PATCH") {
+    const input = parseAppInput(body, true);
+    if (typeof input === "string") return json({ error: input }, 400);
+    const patch: Partial<OAuthAppRow> = { updatedAt: new Date() };
+    if (body.name !== undefined) patch.name = input.name || existing.name;
+    if (body.iconUrl !== undefined) patch.iconUrl = input.iconUrl;
+    if (body.description !== undefined) patch.description = input.description;
+    let sensitiveChange = false;
+    if (body.redirectUris !== undefined) {
+      if (input.redirectUris.length < 1) {
+        return json({ error: "回调地址至少留一个。" }, 400);
+      }
+      patch.redirectUris = JSON.stringify(input.redirectUris);
+      sensitiveChange =
+        patch.redirectUris !== existing.redirectUris || sensitiveChange;
+    }
+    if (body.scopes !== undefined) {
+      patch.scopes = input.scopes;
+      sensitiveChange = input.scopes !== existing.scopes || sensitiveChange;
+    }
+    if (body.disabled !== undefined) patch.disabled = input.disabled;
+    // Redirect/scope changes on an approved app need a fresh look.
+    if (sensitiveChange && existing.status === "approved")
+      patch.status = "pending";
+    let secret: string | null = null;
+    if (body.isPublic !== undefined) patch.isPublic = input.isPublic;
+    const becomesConfidential = patch.isPublic === false && existing.isPublic;
+    if (body.rotateSecret === true || becomesConfidential) {
+      if (patch.isPublic ?? existing.isPublic) {
+        return json(
+          { error: "公开客户端没有 secret，先改成机密客户端。" },
+          400,
+        );
+      }
+      secret = randomToken("yulan_secret_");
+      patch.clientSecretHash = await sha256Hex(secret);
+    }
+    if (patch.isPublic === true) patch.clientSecretHash = null;
+    await db
+      .update(oauthApp)
+      .set(patch)
+      .where(eq(oauthApp.clientId, existing.clientId));
+    const row = await loadApp(db, existing.clientId);
+    return json({
+      app: adminAppView(row!, 0),
+      ...(secret ? { clientSecret: secret } : {}),
+    });
+  }
+
+  if (request.method === "DELETE") {
     const now = new Date();
     await db
       .update(oauthGrant)

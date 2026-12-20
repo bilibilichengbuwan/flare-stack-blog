@@ -26,6 +26,7 @@ import { Route as PublicAiRouteImport } from './routes/_public/ai'
 import { Route as PublicFriendLinksRouteImport } from './routes/_public/friend-links'
 import { Route as PublicHostingRouteImport } from './routes/_public/hosting'
 import { Route as PublicPostsRouteImport } from './routes/_public/posts'
+import { Route as PublicPricingRouteImport } from './routes/_public/pricing'
 import { Route as PublicPrivacyRouteImport } from './routes/_public/privacy'
 import { Route as PublicSearchRouteImport } from './routes/_public/search'
 import { Route as PublicTermsRouteImport } from './routes/_public/terms'
@@ -34,6 +35,7 @@ import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminSplatRouteImport } from './routes/admin/$'
 import { Route as AdminAccessRouteRouteImport } from './routes/admin/access/route'
 import { Route as AdminAiUsersRouteImport } from './routes/admin/ai-users'
+import { Route as AdminBillingRouteImport } from './routes/admin/billing'
 import { Route as AdminCommentsRouteImport } from './routes/admin/comments'
 import { Route as AdminHostingRouteImport } from './routes/admin/hosting'
 import { Route as AdminMutedUsersRouteImport } from './routes/admin/muted-users'
@@ -79,8 +81,10 @@ import { Route as ApiAiImageRouteImport } from './routes/api.ai.image'
 import { Route as ApiAiQuotaRouteImport } from './routes/api.ai.quota'
 import { Route as ApiAiRelayRouteImport } from './routes/api.ai.relay'
 import { Route as ApiAuthSplatRouteImport } from './routes/api.auth.$'
+import { Route as ApiBillingSplatRouteImport } from './routes/api.billing.$'
 import { Route as ApiHostingSplatRouteImport } from './routes/api.hosting.$'
 import { Route as ApiHostingStatusRouteImport } from './routes/api.hosting.status'
+import { Route as ApiOauthAppsRouteImport } from './routes/api.oauth.apps'
 import { Route as ApiOauthGrantsRouteImport } from './routes/api.oauth.grants'
 import { Route as ApiOauthRevokeRouteImport } from './routes/api.oauth.revoke'
 import { Route as ApiOauthTokenRouteImport } from './routes/api.oauth.token'
@@ -174,6 +178,11 @@ const PublicPostsRoute = PublicPostsRouteImport.update({
   path: '/posts',
   getParentRoute: () => PublicRouteRoute,
 } as any)
+const PublicPricingRoute = PublicPricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
+  getParentRoute: () => PublicRouteRoute,
+} as any)
 const PublicPrivacyRoute = PublicPrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
@@ -212,6 +221,11 @@ const AdminAccessRouteRoute = AdminAccessRouteRouteImport.update({
 const AdminAiUsersRoute = AdminAiUsersRouteImport.update({
   id: '/ai-users',
   path: '/ai-users',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminBillingRoute = AdminBillingRouteImport.update({
+  id: '/billing',
+  path: '/billing',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminCommentsRoute = AdminCommentsRouteImport.update({
@@ -443,6 +457,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/$',
   getParentRoute: () => ApiAuthRoute,
 } as any)
+const ApiBillingSplatRoute = ApiBillingSplatRouteImport.update({
+  id: '/api/billing/$',
+  path: '/api/billing/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiHostingSplatRoute = ApiHostingSplatRouteImport.update({
   id: '/api/hosting/$',
   path: '/api/hosting/$',
@@ -451,6 +470,11 @@ const ApiHostingSplatRoute = ApiHostingSplatRouteImport.update({
 const ApiHostingStatusRoute = ApiHostingStatusRouteImport.update({
   id: '/api/hosting/status',
   path: '/api/hosting/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOauthAppsRoute = ApiOauthAppsRouteImport.update({
+  id: '/api/oauth/apps',
+  path: '/api/oauth/apps',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiOauthGrantsRoute = ApiOauthGrantsRouteImport.update({
@@ -523,12 +547,14 @@ export interface FileRoutesByFullPath {
   '/friend-links': typeof PublicFriendLinksRoute
   '/hosting': typeof PublicHostingRoute
   '/posts': typeof PublicPostsRoute
+  '/pricing': typeof PublicPricingRoute
   '/privacy': typeof PublicPrivacyRoute
   '/search': typeof PublicSearchRoute
   '/terms': typeof PublicTermsRoute
   '/unsubscribe': typeof PublicUnsubscribeRoute
   '/admin/$': typeof AdminSplatRoute
   '/admin/ai-users': typeof AdminAiUsersRoute
+  '/admin/billing': typeof AdminBillingRoute
   '/admin/comments': typeof AdminCommentsRoute
   '/admin/hosting': typeof AdminHostingRoute
   '/admin/muted-users': typeof AdminMutedUsersRoute
@@ -567,8 +593,10 @@ export interface FileRoutesByFullPath {
   '/api/ai/quota': typeof ApiAiQuotaRoute
   '/api/ai/relay': typeof ApiAiRelayRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/billing/$': typeof ApiBillingSplatRoute
   '/api/hosting/$': typeof ApiHostingSplatRoute
   '/api/hosting/status': typeof ApiHostingStatusRoute
+  '/api/oauth/apps': typeof ApiOauthAppsRoute
   '/api/oauth/grants': typeof ApiOauthGrantsRoute
   '/api/oauth/revoke': typeof ApiOauthRevokeRoute
   '/api/oauth/token': typeof ApiOauthTokenRoute
@@ -600,12 +628,14 @@ export interface FileRoutesByTo {
   '/friend-links': typeof PublicFriendLinksRoute
   '/hosting': typeof PublicHostingRoute
   '/posts': typeof PublicPostsRoute
+  '/pricing': typeof PublicPricingRoute
   '/privacy': typeof PublicPrivacyRoute
   '/search': typeof PublicSearchRoute
   '/terms': typeof PublicTermsRoute
   '/unsubscribe': typeof PublicUnsubscribeRoute
   '/admin/$': typeof AdminSplatRoute
   '/admin/ai-users': typeof AdminAiUsersRoute
+  '/admin/billing': typeof AdminBillingRoute
   '/admin/comments': typeof AdminCommentsRoute
   '/admin/hosting': typeof AdminHostingRoute
   '/admin/muted-users': typeof AdminMutedUsersRoute
@@ -644,8 +674,10 @@ export interface FileRoutesByTo {
   '/api/ai/quota': typeof ApiAiQuotaRoute
   '/api/ai/relay': typeof ApiAiRelayRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/billing/$': typeof ApiBillingSplatRoute
   '/api/hosting/$': typeof ApiHostingSplatRoute
   '/api/hosting/status': typeof ApiHostingStatusRoute
+  '/api/oauth/apps': typeof ApiOauthAppsRoute
   '/api/oauth/grants': typeof ApiOauthGrantsRoute
   '/api/oauth/revoke': typeof ApiOauthRevokeRoute
   '/api/oauth/token': typeof ApiOauthTokenRoute
@@ -683,12 +715,14 @@ export interface FileRoutesById {
   '/_public/friend-links': typeof PublicFriendLinksRoute
   '/_public/hosting': typeof PublicHostingRoute
   '/_public/posts': typeof PublicPostsRoute
+  '/_public/pricing': typeof PublicPricingRoute
   '/_public/privacy': typeof PublicPrivacyRoute
   '/_public/search': typeof PublicSearchRoute
   '/_public/terms': typeof PublicTermsRoute
   '/_public/unsubscribe': typeof PublicUnsubscribeRoute
   '/admin/$': typeof AdminSplatRoute
   '/admin/ai-users': typeof AdminAiUsersRoute
+  '/admin/billing': typeof AdminBillingRoute
   '/admin/comments': typeof AdminCommentsRoute
   '/admin/hosting': typeof AdminHostingRoute
   '/admin/muted-users': typeof AdminMutedUsersRoute
@@ -728,8 +762,10 @@ export interface FileRoutesById {
   '/api/ai/quota': typeof ApiAiQuotaRoute
   '/api/ai/relay': typeof ApiAiRelayRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/billing/$': typeof ApiBillingSplatRoute
   '/api/hosting/$': typeof ApiHostingSplatRoute
   '/api/hosting/status': typeof ApiHostingStatusRoute
+  '/api/oauth/apps': typeof ApiOauthAppsRoute
   '/api/oauth/grants': typeof ApiOauthGrantsRoute
   '/api/oauth/revoke': typeof ApiOauthRevokeRoute
   '/api/oauth/token': typeof ApiOauthTokenRoute
@@ -767,12 +803,14 @@ export interface FileRouteTypes {
     | '/friend-links'
     | '/hosting'
     | '/posts'
+    | '/pricing'
     | '/privacy'
     | '/search'
     | '/terms'
     | '/unsubscribe'
     | '/admin/$'
     | '/admin/ai-users'
+    | '/admin/billing'
     | '/admin/comments'
     | '/admin/hosting'
     | '/admin/muted-users'
@@ -811,8 +849,10 @@ export interface FileRouteTypes {
     | '/api/ai/quota'
     | '/api/ai/relay'
     | '/api/auth/$'
+    | '/api/billing/$'
     | '/api/hosting/$'
     | '/api/hosting/status'
+    | '/api/oauth/apps'
     | '/api/oauth/grants'
     | '/api/oauth/revoke'
     | '/api/oauth/token'
@@ -844,12 +884,14 @@ export interface FileRouteTypes {
     | '/friend-links'
     | '/hosting'
     | '/posts'
+    | '/pricing'
     | '/privacy'
     | '/search'
     | '/terms'
     | '/unsubscribe'
     | '/admin/$'
     | '/admin/ai-users'
+    | '/admin/billing'
     | '/admin/comments'
     | '/admin/hosting'
     | '/admin/muted-users'
@@ -888,8 +930,10 @@ export interface FileRouteTypes {
     | '/api/ai/quota'
     | '/api/ai/relay'
     | '/api/auth/$'
+    | '/api/billing/$'
     | '/api/hosting/$'
     | '/api/hosting/status'
+    | '/api/oauth/apps'
     | '/api/oauth/grants'
     | '/api/oauth/revoke'
     | '/api/oauth/token'
@@ -926,12 +970,14 @@ export interface FileRouteTypes {
     | '/_public/friend-links'
     | '/_public/hosting'
     | '/_public/posts'
+    | '/_public/pricing'
     | '/_public/privacy'
     | '/_public/search'
     | '/_public/terms'
     | '/_public/unsubscribe'
     | '/admin/$'
     | '/admin/ai-users'
+    | '/admin/billing'
     | '/admin/comments'
     | '/admin/hosting'
     | '/admin/muted-users'
@@ -971,8 +1017,10 @@ export interface FileRouteTypes {
     | '/api/ai/quota'
     | '/api/ai/relay'
     | '/api/auth/$'
+    | '/api/billing/$'
     | '/api/hosting/$'
     | '/api/hosting/status'
+    | '/api/oauth/apps'
     | '/api/oauth/grants'
     | '/api/oauth/revoke'
     | '/api/oauth/token'
@@ -1016,8 +1064,10 @@ export interface RootRouteChildren {
   ApiAiImageRoute: typeof ApiAiImageRoute
   ApiAiQuotaRoute: typeof ApiAiQuotaRoute
   ApiAiRelayRoute: typeof ApiAiRelayRoute
+  ApiBillingSplatRoute: typeof ApiBillingSplatRoute
   ApiHostingSplatRoute: typeof ApiHostingSplatRoute
   ApiHostingStatusRoute: typeof ApiHostingStatusRoute
+  ApiOauthAppsRoute: typeof ApiOauthAppsRoute
   ApiOauthGrantsRoute: typeof ApiOauthGrantsRoute
   ApiOauthRevokeRoute: typeof ApiOauthRevokeRoute
   ApiOauthTokenRoute: typeof ApiOauthTokenRoute
@@ -1145,6 +1195,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PublicPostsRouteImport
       parentRoute: typeof PublicRouteRoute
     }
+    '/_public/pricing': {
+      id: '/_public/pricing'
+      path: '/pricing'
+      fullPath: '/pricing'
+      preLoaderRoute: typeof PublicPricingRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
     '/_public/privacy': {
       id: '/_public/privacy'
       path: '/privacy'
@@ -1199,6 +1256,13 @@ declare module '@tanstack/react-router' {
       path: '/ai-users'
       fullPath: '/admin/ai-users'
       preLoaderRoute: typeof AdminAiUsersRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/billing': {
+      id: '/admin/billing'
+      path: '/billing'
+      fullPath: '/admin/billing'
+      preLoaderRoute: typeof AdminBillingRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/admin/comments': {
@@ -1516,6 +1580,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof ApiAuthRoute
     }
+    '/api/billing/$': {
+      id: '/api/billing/$'
+      path: '/api/billing/$'
+      fullPath: '/api/billing/$'
+      preLoaderRoute: typeof ApiBillingSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/hosting/$': {
       id: '/api/hosting/$'
       path: '/api/hosting/$'
@@ -1528,6 +1599,13 @@ declare module '@tanstack/react-router' {
       path: '/api/hosting/status'
       fullPath: '/api/hosting/status'
       preLoaderRoute: typeof ApiHostingStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/oauth/apps': {
+      id: '/api/oauth/apps'
+      path: '/api/oauth/apps'
+      fullPath: '/api/oauth/apps'
+      preLoaderRoute: typeof ApiOauthAppsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/oauth/grants': {
@@ -1645,6 +1723,7 @@ interface PublicRouteRouteChildren {
   PublicFriendLinksRoute: typeof PublicFriendLinksRoute
   PublicHostingRoute: typeof PublicHostingRoute
   PublicPostsRoute: typeof PublicPostsRoute
+  PublicPricingRoute: typeof PublicPricingRoute
   PublicPrivacyRoute: typeof PublicPrivacyRoute
   PublicSearchRoute: typeof PublicSearchRoute
   PublicTermsRoute: typeof PublicTermsRoute
@@ -1664,6 +1743,7 @@ const PublicRouteRouteChildren: PublicRouteRouteChildren = {
   PublicFriendLinksRoute: PublicFriendLinksRoute,
   PublicHostingRoute: PublicHostingRoute,
   PublicPostsRoute: PublicPostsRoute,
+  PublicPricingRoute: PublicPricingRoute,
   PublicPrivacyRoute: PublicPrivacyRoute,
   PublicSearchRoute: PublicSearchRoute,
   PublicTermsRoute: PublicTermsRoute,
@@ -1749,6 +1829,7 @@ interface AdminRouteRouteChildren {
   AdminSettingsRouteRoute: typeof AdminSettingsRouteRouteWithChildren
   AdminSplatRoute: typeof AdminSplatRoute
   AdminAiUsersRoute: typeof AdminAiUsersRoute
+  AdminBillingRoute: typeof AdminBillingRoute
   AdminCommentsRoute: typeof AdminCommentsRoute
   AdminHostingRoute: typeof AdminHostingRoute
   AdminMutedUsersRoute: typeof AdminMutedUsersRoute
@@ -1766,6 +1847,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminSettingsRouteRoute: AdminSettingsRouteRouteWithChildren,
   AdminSplatRoute: AdminSplatRoute,
   AdminAiUsersRoute: AdminAiUsersRoute,
+  AdminBillingRoute: AdminBillingRoute,
   AdminCommentsRoute: AdminCommentsRoute,
   AdminHostingRoute: AdminHostingRoute,
   AdminMutedUsersRoute: AdminMutedUsersRoute,
@@ -1841,8 +1923,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiImageRoute: ApiAiImageRoute,
   ApiAiQuotaRoute: ApiAiQuotaRoute,
   ApiAiRelayRoute: ApiAiRelayRoute,
+  ApiBillingSplatRoute: ApiBillingSplatRoute,
   ApiHostingSplatRoute: ApiHostingSplatRoute,
   ApiHostingStatusRoute: ApiHostingStatusRoute,
+  ApiOauthAppsRoute: ApiOauthAppsRoute,
   ApiOauthGrantsRoute: ApiOauthGrantsRoute,
   ApiOauthRevokeRoute: ApiOauthRevokeRoute,
   ApiOauthTokenRoute: ApiOauthTokenRoute,

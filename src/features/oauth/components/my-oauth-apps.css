@@ -1,0 +1,74 @@
+.my-oauth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 12px 0;
+  min-width: 0;
+}
+
+.my-oauth-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13.5px;
+  min-width: 0;
+}
+
+.my-oauth-form input:not([type="checkbox"]),
+.my-oauth-form textarea {
+  border: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 30%, transparent));
+  border-radius: 9px;
+  padding: 8px 11px;
+  font-size: 14px;
+  background: transparent;
+  color: inherit;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+.my-oauth-form fieldset {
+  border: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.my-oauth-form legend {
+  font-size: 13.5px;
+  padding: 0;
+  margin-bottom: 6px;
+}
+
+.my-oauth-scope {
+  flex-direction: row !important;
+  align-items: flex-start;
+  gap: 8px !important;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.my-oauth-actions {
+  display: inline-flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.my-oauth-secret {
+  overflow-wrap: anywhere;
+}
+
+.my-oauth-secret code {
+  font-size: 13px;
+  word-break: break-all;
+}
+
+.my-oauth-error {
+  color: #c0392b;
+  overflow-wrap: anywhere;
+}

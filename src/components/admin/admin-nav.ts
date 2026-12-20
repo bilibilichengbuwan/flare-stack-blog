@@ -1,5 +1,6 @@
 import {
   AppWindow,
+  CreditCard,
   FileText,
   Globe,
   Image as ImageIcon,
@@ -111,6 +112,13 @@ export const ADMIN_NAV: ReadonlyArray<AdminNavGroup> = [
         prefix: "/admin/hosting",
         label: () => m.admin_sidebar_hosting(),
         icon: Globe,
+      },
+      {
+        id: "billing",
+        to: "/admin/billing",
+        prefix: "/admin/billing",
+        label: () => m.admin_sidebar_billing(),
+        icon: CreditCard,
       },
       {
         id: "oauth-apps",

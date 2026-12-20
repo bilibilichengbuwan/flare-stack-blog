@@ -1,0 +1,352 @@
+.pricing-page {
+  padding: 32px var(--theme-panel-pad-x, 32px);
+  max-width: 960px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.pricing-heading {
+  padding-bottom: 24px;
+  border-bottom: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 20%, transparent));
+}
+
+.pricing-heading h1 {
+  position: relative;
+  font-family: var(--theme-heading-font);
+  letter-spacing: var(--theme-heading-tracking);
+  padding-left: 22px;
+  color: var(--fuwari-fg);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0;
+}
+
+.pricing-heading h1::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.18em;
+  height: 0.95em;
+  width: 5px;
+  border-radius: 4px;
+  background: var(--theme-accent);
+}
+
+.pricing-heading p {
+  color: var(--fuwari-fg-50);
+  font-size: 15px;
+  line-height: 1.7;
+  padding-left: 22px;
+  margin: 10px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-top: 24px;
+}
+
+.pricing-card {
+  border: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 20%, transparent));
+  border-radius: 14px;
+  padding: 20px;
+  min-width: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.pricing-card[data-current] {
+  border-color: var(--theme-accent);
+}
+
+.pricing-skeleton {
+  min-height: 220px;
+  opacity: 0.5;
+}
+
+.pricing-card header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pricing-card h2 {
+  color: var(--fuwari-fg);
+  font-size: 19px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.pricing-badge {
+  font-size: 12px;
+  color: var(--theme-accent);
+  border: 1px solid var(--theme-accent);
+  border-radius: 999px;
+  padding: 1px 9px;
+  white-space: nowrap;
+}
+
+.pricing-price {
+  margin: 14px 0 0;
+  color: var(--fuwari-fg-50);
+  font-size: 14px;
+}
+
+.pricing-price strong {
+  color: var(--fuwari-fg);
+  font-size: 30px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pricing-soon {
+  font-size: 17px;
+  padding: 7px 0;
+}
+
+.pricing-expiry {
+  margin: 6px 0 0;
+  color: var(--fuwari-fg-50);
+  font-size: 13.5px;
+}
+
+.pricing-benefits {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 16%, transparent));
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  flex: 1;
+}
+
+.pricing-benefits li {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--fuwari-fg-75);
+  overflow-wrap: anywhere;
+}
+
+.pricing-buy {
+  margin-top: 18px;
+}
+
+.pricing-months {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pricing-months button {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 25%, transparent));
+  background: none;
+  color: var(--fuwari-fg-75);
+  border-radius: 9px;
+  padding: 7px 6px;
+  font-size: 13.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pricing-months button[data-active] {
+  border-color: var(--theme-accent);
+  color: var(--theme-accent);
+}
+
+.pricing-total {
+  margin: 12px 0 0;
+  color: var(--fuwari-fg-50);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pricing-submit {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 10px;
+  border: none;
+  border-radius: 10px;
+  padding: 11px 14px;
+  background: var(--theme-accent);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  text-decoration: none;
+}
+
+.pricing-submit:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.pricing-login {
+  margin-top: 18px;
+}
+
+.pricing-note {
+  margin: 20px 0 0;
+  color: var(--fuwari-fg-50);
+  font-size: 13.5px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.pricing-error {
+  margin-top: 24px;
+  color: var(--fuwari-fg-75);
+  font-size: 15px;
+}
+
+.pricing-orders {
+  margin-top: 32px;
+}
+
+.pricing-orders h2 {
+  color: var(--fuwari-fg);
+  font-size: 17px;
+  margin: 0 0 12px;
+}
+
+.pricing-orders ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 16%, transparent));
+}
+
+.pricing-orders li {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 11px 2px;
+  border-bottom: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 16%, transparent));
+  font-size: 14px;
+  color: var(--fuwari-fg-75);
+  font-variant-numeric: tabular-nums;
+}
+
+.pricing-order-meta {
+  color: var(--fuwari-fg-50);
+}
+
+.pricing-result-links {
+  display: flex;
+  gap: 22px;
+  flex-wrap: wrap;
+  margin-top: 24px;
+}
+
+.pricing-result-links a {
+  color: var(--theme-accent);
+  font-size: 15px;
+}
+
+@media (max-width: 760px) {
+  .pricing-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pricing-page {
+    padding: 24px 18px;
+  }
+
+  .pricing-heading h1 {
+    font-size: 26px;
+  }
+}
+
+.pricing-ai-note {
+  margin-top: 26px;
+  border-top: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 16%, transparent));
+  padding-top: 18px;
+}
+
+.pricing-ai-note h2 {
+  color: var(--fuwari-fg);
+  font-size: 16px;
+  margin: 0 0 8px;
+}
+
+.pricing-ai-note p {
+  margin: 0;
+  color: var(--fuwari-fg-50);
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.pricing-regions {
+  margin-top: 26px;
+  border-top: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 16%, transparent));
+  padding-top: 18px;
+}
+.pricing-regions h2 {
+  color: var(--fuwari-fg);
+  font-size: 16px;
+  margin: 0 0 8px;
+}
+.pricing-regions p {
+  margin: 0 0 10px;
+  color: var(--fuwari-fg-50);
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.pricing-regions-fold {
+  margin: 4px 0 12px;
+}
+.pricing-regions-fold summary {
+  cursor: pointer;
+  color: var(--theme-accent);
+  font-size: 14px;
+  padding: 6px 0;
+}
+.pricing-regions-search {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 8px 0;
+}
+.pricing-regions-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 4px 14px;
+  max-height: 320px;
+  overflow: auto;
+}
+.pricing-regions-list li {
+  font-size: 13.5px;
+  color: var(--fuwari-fg-75);
+  overflow-wrap: anywhere;
+}
+.pricing-regions-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pricing-regions-row strong {
+  color: var(--fuwari-fg);
+  font-size: 14px;
+}

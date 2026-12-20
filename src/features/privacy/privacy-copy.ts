@@ -52,7 +52,8 @@ const ZH: PrivacyCopy = {
       heading: "5. 免费主机",
       paragraphs: [
         "使用 /hosting 免费主机时，你发布的站点文件与 MySQL 数据库保存在站长位于欧洲（阿姆斯特丹）的服务器上，站点元数据（后缀、状态、访问量、绑定域名）保存在本站数据库。站点经 Cloudflare CDN 对外提供访问，访客访问站点时产生常规边缘日志。",
-        "发布与更新站点时，站点文本内容会经自动审核扫描：先做关键词预筛，再由同一台欧洲服务器上的本地模型分类判定；审核判定与理由会记录在后台供复核，内容不会因此发送给第三方 AI 服务商。审核不通过的版本不会上线。",
+        "发布与更新站点时，站点文本内容会经自动审核扫描：先做关键词预筛，再由模型分类判定——免费版由同一台欧洲服务器上的本地模型判定，内容不发送给第三方；Plus / Pro 订阅走云端快速通道，站点文本会发送给第三方 AI 服务商的云端模型做分类判定（不附带你的邮箱等账号信息），判定标准与本地相同，云端不可用时回退本地或人工审核。审核判定与理由会记录在后台供复核。审核不通过的版本不会上线。",
+        "订阅 Plus / Pro 时，本站保存订单与开通记录（套餐、时长、金额、开通与到期时间）用于开通权益与对账；在线支付开放后，付款在支付服务商处完成，本站不接触你的支付账号与支付密码。付费订阅不向中国大陆提供，中国大陆仅提供免费服务；不受服务的国家/地区见订阅页与服务条款。",
         "你可以在托管面板随时删除站点，删除后站点文件从欧洲服务器一并移除；数据库连接信息只在你登录后于面板显示。服务器存在故障或重置导致数据丢失的可能，请自行保留站点与数据库的副本。",
       ],
     },
@@ -125,7 +126,8 @@ const EN: PrivacyCopy = {
       heading: "5. Free hosting",
       paragraphs: [
         "When you use the /hosting free hosting, your site files and MySQL database are stored on the owner's server in Europe (Amsterdam); site metadata (suffix, status, view counts, bound domain) is kept in this site's database. Sites are served through the Cloudflare CDN, and visits generate standard edge logs.",
-        "When you publish or update a site, its text content is scanned by automated review: a keyword prescreen, then classification by a local model on the same Europe server. Verdicts and reasons are logged in the admin panel for review; content is not sent to third-party AI providers for this. Versions that fail review never go live.",
+        "When you publish or update a site, its text content is scanned by automated review: a keyword prescreen, then model classification — on Free, a local model on the same Europe server, with nothing sent to third parties; Plus / Pro subscriptions take a cloud fast lane, where the site text is sent to a third-party AI provider's cloud model for classification (without your email or other account details), under the same criteria, falling back to local or manual review when the cloud is unavailable. Verdicts and reasons are logged in the admin panel. Versions that fail review never go live.",
+        "For Plus / Pro subscriptions this site stores order and activation records (plan, duration, amount, activation and expiry) to grant benefits and reconcile payments; once online payment opens, payment itself happens with the payment provider, and this site never sees your payment account or password. Paid subscriptions are not offered in mainland China, which is free-service only; see the pricing page and Terms for countries/regions not served.",
         "You can delete a site in the hosting panel at any time, which removes its files from the Europe server. Database credentials are shown only to you, signed in, in the panel. Server failure or reset can lose data, so keep your own copy of your site and database.",
       ],
     },

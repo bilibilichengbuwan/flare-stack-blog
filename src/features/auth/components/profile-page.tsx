@@ -1,6 +1,6 @@
 import { LogOut, UserRound } from "lucide-react";
 import { lazy, Suspense, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClass } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { ThemedPageHeading } from "@/features/theme/components/themed-page-heading";
@@ -9,6 +9,7 @@ import type { useProfileForm } from "../hooks/use-profile-form";
 import type { useNotificationToggle } from "../hooks/use-notification-toggle";
 import { StatusText } from "@/components/ui/status-text";
 import { AuthorizedDevices } from "@/features/oauth/components/authorized-devices";
+import { MyOAuthApps } from "@/features/oauth/components/my-oauth-apps";
 import { m } from "@/paraglide/messages";
 import "./profile-page.css";
 
@@ -173,7 +174,19 @@ export function ProfilePage({
           )}
         </div>
       </section>
+      <section className="account-setting">
+        <div className="account-setting-row">
+          <div>
+            <h2>{m.profile_pricing()}</h2>
+            <p>{m.profile_pricing_desc()}</p>
+          </div>
+          <a className={buttonClass({ variant: "text" })} href="/pricing">
+            {m.profile_pricing_open()}
+          </a>
+        </div>
+      </section>
       <AuthorizedDevices />
+      <MyOAuthApps />
       <footer className="account-footer">
         <Button
           variant="plain"

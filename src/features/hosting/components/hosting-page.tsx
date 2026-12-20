@@ -22,6 +22,8 @@ interface Site {
 }
 
 interface Me {
+  plan?: "free" | "plus" | "pro";
+  planExpiresAt?: number | null;
   sites: Site[];
   usage: {
     sites: number;
@@ -381,17 +383,31 @@ export function HostingPage() {
                   label={copy.usageFiles}
                   used={me.usage.fileBytes}
                   max={me.usage.maxFileBytes}
-                  text={`${formatBytes(me.usage.fileBytes)} / 5 MB`}
+                  text={`${formatBytes(me.usage.fileBytes)} / ${formatBytes(me.usage.maxFileBytes)}`}
                 />
                 <UsageBar
                   label={copy.usageDb}
                   used={me.usage.dbBytes}
                   max={me.usage.maxDbBytes}
-                  text={`${formatBytes(me.usage.dbBytes)} / 5 MB`}
+                  text={`${formatBytes(me.usage.dbBytes)} / ${formatBytes(me.usage.maxDbBytes)}`}
                 />
                 {me.usage.dbReadonly ? (
                   <p className="hosting-hint">{copy.dbReadonly}</p>
                 ) : null}
+                <p className="hosting-hint">
+                  {copy.planLine(
+                    me.plan === "plus"
+                      ? "Plus"
+                      : me.plan === "pro"
+                        ? "Pro"
+                        : copy.freePlanName,
+                  )}
+                  {me.planExpiresAt
+                    ? ` · ${new Date(me.planExpiresAt).toLocaleDateString()}`
+                    : ""}
+                  {" · "}
+                  <a href="/pricing">{copy.planUpgrade}</a>
+                </p>
               </section>
 
               <section className="hosting-section">

@@ -1,0 +1,168 @@
+.billing-admin-payment {
+  margin: 0 0 8px;
+  font-size: 14px;
+  opacity: 0.8;
+  overflow-wrap: anywhere;
+}
+
+.billing-admin-title {
+  margin: 28px 0 12px;
+  font-size: 16px;
+}
+
+.billing-admin-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.billing-admin-plan {
+  border: 1px solid var(--admin-border, rgba(0, 0, 0, 0.1));
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.billing-admin-plan-head {
+  display: flex;
+  gap: 10px 22px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.billing-admin-plan-head label,
+.billing-admin-plan-quotas > span {
+  font-size: 13.5px;
+  opacity: 0.85;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.billing-admin-check {
+  cursor: pointer;
+}
+
+.billing-admin-plan input[type="number"],
+.billing-admin-grant input,
+.billing-admin-grant select {
+  border: 1px solid var(--admin-border, rgba(0, 0, 0, 0.16));
+  border-radius: 9px;
+  padding: 7px 10px;
+  font-size: 14px;
+  background: transparent;
+  color: inherit;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.billing-admin-plan input[type="number"] {
+  width: 130px;
+  font-variant-numeric: tabular-nums;
+}
+
+.billing-admin-plan-quotas {
+  display: flex;
+  gap: 10px 18px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.billing-admin-quotas {
+  display: inline-flex;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+}
+
+.billing-admin-quotas label {
+  font-size: 13.5px;
+  opacity: 0.85;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.billing-admin-hint {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  opacity: 0.7;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.billing-admin-save {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+
+.billing-admin-grant {
+  display: flex;
+  gap: 12px 18px;
+  align-items: end;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.billing-admin-grant label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13.5px;
+  opacity: 0.9;
+  min-width: 0;
+}
+
+.billing-admin-grant input[type="email"] {
+  width: 260px;
+  max-width: 100%;
+}
+
+.billing-admin-grant input[type="number"] {
+  width: 130px;
+}
+
+.billing-admin-grant-actions {
+  display: inline-flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.billing-admin-orders {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.billing-admin-orders li {
+  border: 1px solid var(--admin-border, rgba(0, 0, 0, 0.1));
+  border-radius: 14px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.billing-admin-order-main {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.billing-admin-order-meta {
+  font-size: 13px;
+  opacity: 0.65;
+  overflow-wrap: anywhere;
+}

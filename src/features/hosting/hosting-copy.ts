@@ -21,7 +21,12 @@ const ZH = {
   usageSites: "站点",
   usageFiles: "网站文件",
   usageDb: "数据库",
-  dbReadonly: "数据库已超 5MB，当前只读，删掉一些数据后自动恢复写入。",
+  dbReadonly:
+    "数据库已超当前套餐限额，当前只读，删掉一些数据或升级/续费后自动恢复写入。",
+  freePlanName: "免费版",
+  planLine: (plan: string) => `当前套餐：${plan}`,
+  planUpgrade:
+    "升级 Plus / Pro：5 个站点、文件 20MB、数据库 10MB、审核快速通道",
   mySites: "我的站点",
   emptyTitle: "还没有站点",
   emptyHint:
@@ -136,7 +141,11 @@ const EN: typeof ZH = {
   usageFiles: "Site files",
   usageDb: "Database",
   dbReadonly:
-    "Database is over 5MB and read-only; delete some data to restore writes.",
+    "Database is over your plan limit and read-only; delete some data or upgrade/renew to restore writes.",
+  freePlanName: "Free",
+  planLine: (plan: string) => `Current plan: ${plan}`,
+  planUpgrade:
+    "Upgrade to Plus / Pro: 5 sites, 20MB files, 10MB database, fast-lane review",
   mySites: "My sites",
   emptyTitle: "No sites yet",
   emptyHint:

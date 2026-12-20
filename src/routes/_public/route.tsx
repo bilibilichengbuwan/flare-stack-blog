@@ -130,6 +130,12 @@ function PublicLayout() {
       : []),
     { id: "ai", label: m.nav_ai(), href: "/ai", external: false },
     {
+      id: "pricing",
+      label: m.nav_pricing(),
+      href: "/pricing",
+      external: false,
+    },
+    {
       id: "hosting",
       label: m.nav_hosting(),
       href: "/hosting",

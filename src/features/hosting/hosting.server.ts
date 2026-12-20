@@ -24,9 +24,38 @@ import { serverEnv } from "@/lib/env/server.env";
  */
 
 export const HOSTING_DOMAIN = "chengbuwan.de5.net";
+/** Free-plan defaults; live limits come from subscription settings. */
 export const MAX_SITES = 2;
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const MAX_DB_BYTES = 5 * 1024 * 1024;
+
+interface HostingBenefits {
+  plan: "free" | "plus" | "pro";
+  expiresAt: number | null;
+  hosting: { sites: number; fileBytes: number; dbBytes: number };
+  fastModeration: boolean;
+}
+
+/**
+ * The caller's plan limits right now. This Worker is the authority:
+ * it passes the caps to the origin on every publish/db call, and the
+ * origin enforces what it is told (its admin API is token-guarded).
+ * An expired plan reads as free here, so over-limit sites/data stay
+ * put but cannot grow until renewal.
+ */
+async function planBenefits(
+  env: Env,
+  userId: string,
+): Promise<HostingBenefits> {
+  const { resolvePlanBenefits } =
+    await import("@/features/billing/billing.server");
+  return resolvePlanBenefits(env, userId);
+}
+
+function mb(bytes: number): string {
+  const value = bytes / (1024 * 1024);
+  return `${Number.isInteger(value) ? value : value.toFixed(1)}MB`;
+}
 const MAX_FILES = 200;
 const PUBLISH_PER_HOUR = 10;
 
@@ -300,17 +329,29 @@ async function handleMe(user: SessionUser, env: Env): Promise<Response> {
         .where(eq(hostedSite.id, row.id));
     }
   }
-  const dbInfo = await originCall(env, "db-info", { ownerId: user.id }, 8_000);
+  const benefits = await planBenefits(env, user.id);
+  const dbInfo = await originCall(
+    env,
+    "db-info",
+    {
+      ownerId: user.id,
+      dbQuotaBytes: benefits.hosting.dbBytes,
+      planExpiresAt: benefits.expiresAt,
+    },
+    8_000,
+  );
   const health = await originCall(env, "health", {}, 8_000);
   return json({
     sites: rows.map(sitePayload),
+    plan: benefits.plan,
+    planExpiresAt: benefits.expiresAt,
     usage: {
       sites: rows.length,
-      maxSites: MAX_SITES,
+      maxSites: benefits.hosting.sites,
       fileBytes: rows.reduce((sum, r) => sum + r.sizeBytes, 0),
-      maxFileBytes: MAX_FILE_BYTES,
+      maxFileBytes: benefits.hosting.fileBytes,
       dbBytes: typeof dbInfo.data.size === "number" ? dbInfo.data.size : 0,
-      maxDbBytes: MAX_DB_BYTES,
+      maxDbBytes: benefits.hosting.dbBytes,
       dbReadonly: dbInfo.data.readonly === true,
     },
     database: dbInfo.data.exists
@@ -384,7 +425,10 @@ const ZIP_JUNK = new Set([".ds_store", "thumbs.db", "desktop.ini"]);
  * the target path as content (fflate exposes no unix mode, and the
  * origin writes regular files only), then face the same validation.
  */
-function unzipCapped(bytes: Uint8Array): PublishFile[] | string {
+function unzipCapped(
+  bytes: Uint8Array,
+  maxBytes: number,
+): PublishFile[] | string {
   const files: PublishFile[] = [];
   const seen = new Set<string>();
   let entries = 0;
@@ -422,11 +466,8 @@ function unzipCapped(bytes: Uint8Array): PublishFile[] | string {
     seen.add(path.toLowerCase());
     if (file.originalSize !== undefined) {
       declaredTotal += file.originalSize;
-      if (
-        file.originalSize > MAX_FILE_BYTES ||
-        declaredTotal > MAX_FILE_BYTES
-      ) {
-        failure = "站点文件总大小超过 5MB。";
+      if (file.originalSize > maxBytes || declaredTotal > maxBytes) {
+        failure = `站点文件总大小超过 ${mb(maxBytes)}。`;
         return;
       }
     }
@@ -440,8 +481,8 @@ function unzipCapped(bytes: Uint8Array): PublishFile[] | string {
       }
       size += chunk.length;
       actualTotal += chunk.length;
-      if (size > MAX_FILE_BYTES || actualTotal > MAX_FILE_BYTES) {
-        failure = "站点文件总大小超过 5MB。";
+      if (size > maxBytes || actualTotal > maxBytes) {
+        failure = `站点文件总大小超过 ${mb(maxBytes)}。`;
         chunks.length = 0;
         return;
       }
@@ -476,6 +517,7 @@ function unzipCapped(bytes: Uint8Array): PublishFile[] | string {
 /** Normalize the three publish modes into a file list, or an error. */
 export function collectFiles(
   body: Record<string, unknown>,
+  maxBytes: number = MAX_FILE_BYTES,
 ): PublishFile[] | string {
   const mode = body.mode;
   if (mode === "paste") {
@@ -496,8 +538,9 @@ export function collectFiles(
     return [{ path: `index.${ext === "htm" ? "html" : ext}`, data: bytes }];
   }
   if (mode === "zip") {
-    if (bytes.length > 8 * 1024 * 1024) return "zip 文件超过 8MB。";
-    const unzipped = unzipCapped(bytes);
+    const zipCap = maxBytes + 3 * 1024 * 1024;
+    if (bytes.length > zipCap) return `zip 文件超过 ${mb(zipCap)}。`;
+    const unzipped = unzipCapped(bytes, maxBytes);
     if (typeof unzipped === "string") return unzipped;
     const files = unzipped;
     // A single top-level folder wrapping everything is unwrapped.
@@ -515,7 +558,10 @@ export function collectFiles(
   return "发布方式不对。";
 }
 
-export function validateFiles(files: PublishFile[]): string | null {
+export function validateFiles(
+  files: PublishFile[],
+  maxBytes: number = MAX_FILE_BYTES,
+): string | null {
   if (files.length === 0) return "没有可发布的文件。";
   if (files.length > MAX_FILES) return `文件数超过 ${MAX_FILES} 个。`;
   let total = 0;
@@ -558,7 +604,7 @@ export function validateFiles(files: PublishFile[]): string | null {
     seen.add(f.path.toLowerCase());
     total += f.data.length;
   }
-  if (total > MAX_FILE_BYTES) return "站点文件总大小超过 5MB。";
+  if (total > maxBytes) return `站点文件总大小超过 ${mb(maxBytes)}。`;
   if (
     !files.some((f) =>
       ["index.html", "index.htm", "index.php"].includes(f.path),
@@ -567,6 +613,92 @@ export function validateFiles(files: PublishFile[]): string | null {
     return "缺少入口文件 index.html 或 index.php（放在 zip 根目录）。";
   }
   return null;
+}
+
+const MODERATION_TEXT_EXT = new Set([
+  "html",
+  "htm",
+  "php",
+  "txt",
+  "md",
+  "js",
+  "mjs",
+  "json",
+  "xml",
+  "css",
+  "svg",
+  "csv",
+  "webmanifest",
+  "map",
+]);
+
+/** Page text roughly as a browser shows it, mirroring the origin. */
+function extractModerationText(files: PublishFile[]): string {
+  const chunks: string[] = [];
+  for (const file of files) {
+    const ext = file.path.split(".").pop()?.toLowerCase() ?? "";
+    if (!MODERATION_TEXT_EXT.has(ext)) continue;
+    const text = new TextDecoder("utf-8", { fatal: false })
+      .decode(file.data)
+      .replace(/<\?(?:php|=)?|\?>/g, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (text) chunks.push(text);
+  }
+  return chunks.join("\n");
+}
+
+interface PreVerdict {
+  verdict: "pass" | "reject" | "pending";
+  category: string;
+  detail: string;
+}
+
+/**
+ * Paid fast lane: classify with a cloud model (existing /ai channels,
+ * server-side only) using the same prompt, chunk sampling and
+ * thresholds as the origin's local model. Any failure returns null
+ * and the origin runs its local review instead — never a default
+ * pass. The origin still keyword-prescreens the full text either way.
+ */
+async function cloudPreModerate(
+  env: Env,
+  files: PublishFile[],
+): Promise<PreVerdict | null> {
+  const text = extractModerationText(files);
+  if (!text.trim())
+    return { verdict: "pass", category: "normal", detail: "无文本内容" };
+  const { classifyModerationText } = await import("@/features/ai/ai.server");
+  const allPieces: string[] = [];
+  for (let i = 0; i < text.length; i += 1400)
+    allPieces.push(text.slice(i, i + 1400));
+  const pieces =
+    allPieces.length <= 8
+      ? allPieces
+      : Array.from(
+          { length: 8 },
+          (_, i) => allPieces[Math.round((i * (allPieces.length - 1)) / 7)],
+        );
+  for (const piece of pieces) {
+    const result = await classifyModerationText(env, piece);
+    if (!result) return null;
+    const { cat, conf } = result;
+    if (cat === "normal" && conf >= 0.6) continue;
+    if (["porn", "gambling", "fraud", "illegal"].includes(cat) && conf >= 0.7) {
+      return {
+        verdict: "reject",
+        category: cat,
+        detail: `云端模型判定 ${cat} conf=${conf}`,
+      };
+    }
+    return {
+      verdict: "pending",
+      category: "unsure",
+      detail: `云端模型判定 ${cat} conf=${conf}`,
+    };
+  }
+  return { verdict: "pass", category: "normal", detail: "云端模型判定正常" };
 }
 
 async function handlePublish(
@@ -582,9 +714,10 @@ async function handlePublish(
   const slug = str(body.slug).toLowerCase().trim();
   const err = slugError(slug);
   if (err) return fail(err);
-  const collected = collectFiles(body);
+  const benefits = await planBenefits(env, user.id);
+  const collected = collectFiles(body, benefits.hosting.fileBytes);
   if (typeof collected === "string") return fail(collected);
-  const invalid = validateFiles(collected);
+  const invalid = validateFiles(collected, benefits.hosting.fileBytes);
   if (invalid) return fail(invalid);
 
   const db = getDb(env);
@@ -598,15 +731,24 @@ async function handlePublish(
   if (taken && taken.ownerId !== user.id) {
     return fail("这个后缀已被占用，换一个吧。", 409);
   }
-  if (!existing && mine.length >= MAX_SITES) {
-    return fail(`免费版最多 ${MAX_SITES} 个站点，先删掉一个再发布。`, 409);
+  if (!existing && mine.length >= benefits.hosting.sites) {
+    return fail(
+      benefits.plan === "free"
+        ? `免费版最多 ${benefits.hosting.sites} 个站点，先删掉一个，或升级 Plus / Pro（5 个站点）。`
+        : `当前套餐最多 ${benefits.hosting.sites} 个站点，先删掉一个再发布。`,
+      409,
+    );
   }
   const otherBytes = mine
     .filter((r) => r.slug !== slug)
     .reduce((sum, r) => sum + r.sizeBytes, 0);
   const total = collected.reduce((sum, f) => sum + f.data.length, 0);
-  if (total + otherBytes > MAX_FILE_BYTES) {
-    return fail("文件总空间超过 5MB（所有站点合计），精简后再发布。");
+  if (total + otherBytes > benefits.hosting.fileBytes) {
+    return fail(
+      benefits.plan === "free"
+        ? `文件总空间超过 ${mb(benefits.hosting.fileBytes)}（所有站点合计），精简后再发布，或升级 Plus / Pro 扩到 20MB。`
+        : `文件总空间超过 ${mb(benefits.hosting.fileBytes)}（所有站点合计），精简后再发布。`,
+    );
   }
   const hourAgo = new Date(Date.now() - 3600_000);
   const recent = await db.query.moderationLog.findMany({
@@ -622,7 +764,11 @@ async function handlePublish(
     );
   }
 
-  // Moderation runs on Altare and can take a while on the local model.
+  // Paid plans pre-moderate on a cloud model (fast lane); free plans
+  // and any cloud failure fall through to the origin's local model.
+  const preVerdict = benefits.fastModeration
+    ? await cloudPreModerate(env, collected).catch(() => null)
+    : null;
   const res = await originCall(
     env,
     "publish",
@@ -630,6 +776,8 @@ async function handlePublish(
       slug,
       ownerId: user.id,
       otherSitesBytes: otherBytes,
+      maxFileBytes: benefits.hosting.fileBytes,
+      ...(preVerdict ? { preVerdict } : {}),
       files: collected.map((f) => ({
         path: f.path,
         contentB64: bytesToBase64(f.data),
@@ -843,10 +991,15 @@ async function handleDb(
   env: Env,
   action: string,
 ): Promise<Response> {
+  const benefits = await planBenefits(env, user.id);
   const res = await originCall(
     env,
     action === "db-reset-password" ? "db-reset-password" : "db-ensure",
-    { ownerId: user.id },
+    {
+      ownerId: user.id,
+      dbQuotaBytes: benefits.hosting.dbBytes,
+      planExpiresAt: benefits.expiresAt,
+    },
   );
   if (res.status !== 200) {
     return fail(
@@ -861,7 +1014,7 @@ async function handleDb(
     user: res.data.user,
     password: res.data.password,
     sizeBytes: res.data.size,
-    maxDbBytes: MAX_DB_BYTES,
+    maxDbBytes: benefits.hosting.dbBytes,
     readonly: res.data.readonly === true,
     note: "数据库只允许站点 PHP 本机连接（127.0.0.1:3307），不开放远程连接。",
   });

@@ -30,6 +30,9 @@ const ZH = {
         ? "不能创建 OAuth 应用"
         : `可创建 ${n} 个 OAuth 应用`,
   aiQuotaTitle: "AI 是免费服务，三档相同",
+  aiModelsNote:
+    "对话模型：Qwen4-35B-A3B、Nemotron 3 Nano Omni 30B-A3B、Nemotron 3.5 Super VL 120B-A12B、Laguna XS 2.1、Solar Mini 4.5、Intellect-4、Gemini 2.5 Flash、Gemini 2.5 Flash-Lite。生图模型：FLUX.2 Klein 4B、FLUX 3 Image Klein、Qwen-Image、Stable Diffusion 3.5 Large、ERNIE Image、Gemini 2.5 Flash Image。禁止生成的内容、举报与审核机制见",
+  aigcLink: "《AIGC 使用规范》",
   aiFreeNote: (h5: string, day: string, week: string) =>
     `AI 对话与生图不收费，免费版、Plus、Pro 共用同一份额度：5 小时 ${h5}、一天 ${day}、一周 ${week} token。付费权益只有托管扩容、云端快速审核和 OAuth 应用数，不含 AI 额度。`,
   total: (usd: string) => `合计 $${usd}`,
@@ -137,6 +140,9 @@ const EN: typeof ZH = {
         ? "No OAuth app creation"
         : `Create up to ${n} OAuth apps`,
   aiQuotaTitle: "AI is a free service, same on every plan",
+  aiModelsNote:
+    "Chat models: Qwen4-35B-A3B, Nemotron 3 Nano Omni 30B-A3B, Nemotron 3.5 Super VL 120B-A12B, Laguna XS 2.1, Solar Mini 4.5, Intellect-4, Gemini 2.5 Flash, Gemini 2.5 Flash-Lite. Image models: FLUX.2 Klein 4B, FLUX 3 Image Klein, Qwen-Image, Stable Diffusion 3.5 Large, ERNIE Image, Gemini 2.5 Flash Image. For prohibited content, reporting and moderation, see the",
+  aigcLink: "AIGC Usage Policy",
   aiFreeNote: (h5, day, week) =>
     `AI chat and image generation are free, with one shared quota on Free, Plus and Pro alike: ${h5} tokens per 5 hours, ${day} per day, ${week} per week. Paid benefits are only hosting expansion, fast cloud review and OAuth app allowance — no AI quota is sold.`,
   total: (usd) => `Total $${usd}`,

@@ -128,6 +128,9 @@ export function FooterBand({ navOptions }: FooterFormProps) {
             <Link to="/terms" className={QUIET_LINK}>
               {m.footer_terms()}
             </Link>
+            <Link to="/aigc" className={QUIET_LINK}>
+              {m.footer_aigc()}
+            </Link>
           </div>
         </div>
       </div>

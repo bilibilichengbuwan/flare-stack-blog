@@ -38,6 +38,10 @@ export function FeedLinks({ className }: { className?: string }) {
         <ScrollText size={14} strokeWidth={2} aria-hidden="true" />
         {m.footer_terms()}
       </Link>
+      <Link to="/aigc" className={LINK}>
+        <ScrollText size={14} strokeWidth={2} aria-hidden="true" />
+        {m.footer_aigc()}
+      </Link>
     </div>
   );
 }

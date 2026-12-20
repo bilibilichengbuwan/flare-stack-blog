@@ -925,6 +925,8 @@ export function AiPage() {
       <p className="ai-legal">
         <a href="/terms">{copy.termsLink}</a>
         <span aria-hidden="true">·</span>
+        <a href="/aigc">{copy.aigcLink}</a>
+        <span aria-hidden="true">·</span>
         <a href="/privacy">{copy.privacyLink}</a>
       </p>
     </section>

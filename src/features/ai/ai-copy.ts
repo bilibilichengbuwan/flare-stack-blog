@@ -63,6 +63,7 @@ export function aiCopy(locale: string) {
       compressedNote:
         "Saved copy is compressed; download the fresh image for full size.",
       termsLink: "Terms of Service",
+      aigcLink: "AIGC Usage Policy (underlying models)",
       privacyLink: "Privacy Policy",
     };
   }
@@ -124,6 +125,7 @@ export function aiCopy(locale: string) {
     trainWarning: "提示词可能用于训练",
     compressedNote: "历史里存的是压缩图，要原图请在生成后直接下载。",
     termsLink: "服务条款",
+    aigcLink: "AIGC 使用规范（底层模型）",
     privacyLink: "隐私政策",
   };
 }

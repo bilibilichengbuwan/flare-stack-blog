@@ -357,6 +357,9 @@ export function PricingPage() {
                 data.plans.free.quotas.week.toLocaleString(),
               )}
             </p>
+            <p>
+              {copy.aiModelsNote} <a href="/aigc">{copy.aigcLink}</a>。
+            </p>
           </section>
           <section className="pricing-ai-note">
             <h2>{copy.expiryTitle}</h2>

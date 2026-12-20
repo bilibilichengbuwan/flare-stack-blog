@@ -50,6 +50,8 @@ const serverEnvSchema = z.object({
   EDGEONE_ZONE_ID: z.string().optional(),
   // Checked where it is used: a value that is not https is ignored there.
   UPDATE_SOURCE_URL: z.string().optional(),
+  // AdSense publisher ID (pub-xxxxxxxxxxxxxxxx) for /ads.txt; unset = no ads.
+  ADSENSE_PUBLISHER_ID: z.string().optional(),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

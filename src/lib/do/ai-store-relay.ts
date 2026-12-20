@@ -34,13 +34,16 @@ export class AiStoreRelay extends DurableObject {
   private pending = new Map<string, Pending>();
   private pollWaiters: Array<(req: AiStoreRequest | null) => void> = [];
 
-  submit(req: Omit<AiStoreRequest, "id">): Promise<AiStoreResponse> {
+  submit(
+    req: Omit<AiStoreRequest, "id">,
+    timeoutMs = 20_000,
+  ): Promise<AiStoreResponse> {
     const id = crypto.randomUUID();
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
         resolve({ status: 503, json: { error: "云端存储暂时连不上。" } });
-      }, 20_000);
+      }, timeoutMs);
       this.pending.set(id, { resolve, timer });
       const full = { ...req, id };
       const waiter = this.pollWaiters.shift();

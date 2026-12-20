@@ -525,24 +525,21 @@ async function googleImage(
   return `data:${part.inlineData.mimeType ?? "image/png"};base64,${part.inlineData.data}`;
 }
 
-function toBase64(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  return btoa(binary);
-}
-
 /**
  * Last-resort image fallback (owner-approved 2026-12-20). The anonymous
- * source stamps a small logo in the bottom-right corner (top edge within
- * ~3.9% of the height, measured) and embeds generation metadata in EXIF;
- * official logo removal needs a registered account. So we request ~6%
- * extra height and have the Europe store crop the bottom 6% and
- * re-encode (EXIF stripped) before returning — the user only ever sees
- * a clean image at the size they picked. Anonymous rate limit is about
- * one image per 45s per network; on a short retry-after we wait once.
+ * source stamps a small logo in the bottom-right corner and embeds
+ * generation metadata in EXIF; official logo removal needs a registered
+ * account. The Europe store fetches the image itself, crops the logo
+ * strip and re-encodes (EXIF stripped) — the user only ever sees a
+ * clean image at the size they picked.
+ *
+ * The fetch must not happen here: the source allows one anonymous image
+ * per 45s per network IP, and this Worker's shared Cloudflare egress
+ * IPs are permanently saturated by other tenants — every request came
+ * back 402 with a "free limit" placeholder image (no retry-after text,
+ * measured 2026-12-20), which is why users only ever saw 429. The
+ * store's own IP carries only our traffic; it serializes fetches and
+ * spaces them past the 45s window, so allow a long relay timeout.
  */
 async function fallbackImage(
   userId: string,
@@ -550,49 +547,17 @@ async function fallbackImage(
   width: number,
   height: number,
 ): Promise<string> {
-  const requestHeight = Math.round(height / 0.94);
-  const url =
-    `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}` +
-    `?width=${width}&height=${requestHeight}` +
-    `&nologo=true&private=true&referrer=www.chengbuwan.com`;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const response = await fetch(url, {
-      signal: AbortSignal.timeout(60_000),
-      headers: { accept: "image/*" },
-    });
-    const contentType = response.headers.get("content-type") ?? "";
-    if (response.ok && contentType.startsWith("image/")) {
-      const buffer = await response.arrayBuffer();
-      if (buffer.byteLength < 8000 || buffer.byteLength > 4 * 1024 * 1024) {
-        throw new Error(`fallback image size ${buffer.byteLength}`);
-      }
-      const cleaned = await storeCall(userId, "POST", "/clean-image", {
-        image: toBase64(buffer),
-        width,
-        height,
-      });
-      if (cleaned.status === 200 && cleaned.blob) {
-        return `data:image/jpeg;base64,${cleaned.blob}`;
-      }
-      throw new Error(`clean-image http ${cleaned.status}`);
-    }
-    const detail = await response.text().catch(() => "");
-    const retryAfter = Number(detail.match(/retry after (\d+)s/i)?.[1] ?? NaN);
-    if (
-      response.status === 402 &&
-      attempt === 0 &&
-      Number.isFinite(retryAfter) &&
-      retryAfter <= 45
-    ) {
-      console.log(`ai image fallback rate limited, retry in ${retryAfter}s`);
-      await new Promise((resolve) =>
-        setTimeout(resolve, (retryAfter + 1) * 1000),
-      );
-      continue;
-    }
-    throw new Error(`fallback image http ${response.status}`);
+  const cleaned = await storeCall(
+    userId,
+    "POST",
+    "/fallback-image",
+    { prompt, width, height },
+    240_000,
+  );
+  if (cleaned.status === 200 && cleaned.blob) {
+    return `data:image/jpeg;base64,${cleaned.blob}`;
   }
-  throw new Error("fallback image exhausted");
+  throw new Error(`fallback-image http ${cleaned.status}`);
 }
 
 export async function handleAiImage(
@@ -737,9 +702,13 @@ async function storeCall(
   method: string,
   path: string,
   body?: unknown,
+  timeoutMs?: number,
 ) {
   const relay = await getAiStoreRelay();
-  return relay.submit({ method, path, uid: userId, body }) as Promise<{
+  return relay.submit(
+    { method, path, uid: userId, body },
+    timeoutMs,
+  ) as Promise<{
     status: number;
     json?: unknown;
     blob?: string;

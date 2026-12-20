@@ -14,7 +14,6 @@ import {
   commentThreadQuery,
   threadRepliesQuery,
 } from "@/features/comments/queries";
-import { isMuted } from "@/features/muted-users/muted-users";
 import { formatDate } from "@/lib/utils";
 import { m } from "@/paraglide/messages";
 
@@ -58,8 +57,8 @@ function fromThread(
     id: comment.id,
     name: comment.user?.name ?? null,
     image: comment.user?.image ?? null,
-    isAdmin: comment.user?.role === "admin",
-    muted: isMuted(comment.user?.mutedAt),
+    isAdmin: comment.user?.isAdmin ?? false,
+    muted: comment.user?.muted ?? false,
     deleted: comment.status === "deleted",
     content: comment.content,
     createdAt: comment.createdAt,

@@ -151,3 +151,37 @@ export const AI_PLANS: Record<
 export const AI_QUOTA_WINDOWS = AI_PLANS.free.windows!;
 export const AI_DAILY_TOKEN_QUOTA = 100_000;
 export const AI_IMAGE_TOKEN_COST = 5_000;
+
+/**
+ * Conservative token estimate for text when a channel returns no usage,
+ * and for sizing quota reservations before a call. CJK characters cost
+ * roughly one token each; other text roughly three characters per
+ * token. The old flat chars/2 undercounted Chinese replies by ~2x.
+ */
+export function estimateTokenCount(text: string): number {
+  let cjk = 0;
+  for (const ch of text) {
+    const code = ch.codePointAt(0) ?? 0;
+    if (
+      (code >= 0x3400 && code <= 0x9fff) ||
+      (code >= 0x3040 && code <= 0x30ff) ||
+      (code >= 0xac00 && code <= 0xd7af)
+    ) {
+      cjk++;
+    }
+  }
+  const rest = text.length - cjk;
+  return Math.max(1, cjk + Math.ceil(rest / 3));
+}
+
+/**
+ * Reservation size for one chat call: estimated input (with margin for
+ * tokenizer differences) plus the full output cap. Continuations and
+ * failover attempts extend the reservation before they run.
+ */
+export function estimateChatReserve(
+  inputText: string,
+  maxTokens: number,
+): number {
+  return Math.ceil(estimateTokenCount(inputText) * 1.2) + maxTokens + 256;
+}

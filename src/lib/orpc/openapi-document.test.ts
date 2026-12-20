@@ -13,10 +13,25 @@ import { router } from "./router";
 
 const generate = vi.spyOn(OpenAPIGenerator.prototype, "generate");
 
-function get(path: string, method = "GET") {
+function contextAs(role: "admin" | "user" | null) {
+  return {
+    headers: new Headers(),
+    getAuth: async () => ({
+      api: {
+        getSession: async () => (role ? { user: { id: "u1", role } } : null),
+      },
+    }),
+  } as never;
+}
+
+function get(
+  path: string,
+  method = "GET",
+  role: "admin" | "user" | null = "admin",
+) {
   return handleApiRequest(
     new Request(`http://localhost/api${path}`, { method }),
-    {} as never,
+    contextAs(role),
   );
 }
 
@@ -132,9 +147,24 @@ describe("the whole document", () => {
     const response = await get("/docs");
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("text/html");
-    expect(await response.text()).toContain(
-      '"url":"http://localhost/api/spec.json"',
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    const html = await response.text();
+    expect(html).toContain('"url":"http://localhost/api/spec.json"');
+    // Scalar is pinned to one version and integrity-checked, never the
+    // floating latest the CDN would serve that day.
+    expect(html).toMatch(
+      /cdn\.jsdelivr\.net\/npm\/@scalar\/api-reference@\d+\.\d+\.\d+"/,
     );
+    expect(html).toContain('integrity="sha384-');
+    expect(html).toContain('crossorigin="anonymous"');
+  });
+
+  it("keeps the reference page Admin-only, the document readable", async () => {
+    expect((await get("/docs", "GET", null)).status).toBe(401);
+    expect((await get("/docs", "GET", "user")).status).toBe(403);
+    // Agents read the document with their API Key, no session needed.
+    expect((await get("/spec.json", "GET", null)).status).toBe(200);
+    expect((await get("/spec/index.json", "GET", null)).status).toBe(200);
   });
 });
 

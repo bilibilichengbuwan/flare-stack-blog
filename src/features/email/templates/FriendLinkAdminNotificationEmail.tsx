@@ -1,3 +1,4 @@
+import { safeHttpUrl } from "@/features/friend-links/friend-link-url";
 import type { Locale } from "@/lib/i18n";
 import { m } from "@/paraglide/messages";
 import {
@@ -53,7 +54,7 @@ export const FriendLinkAdminNotificationEmail = ({
         <strong>
           {m.email_friend_link_submitted_site_url({}, { locale })}
         </strong>
-        <EmailLink href={siteUrl}>{siteUrl}</EmailLink>
+        <EmailLink href={safeHttpUrl(siteUrl) ?? "#"}>{siteUrl}</EmailLink>
         {description && (
           <>
             <br />

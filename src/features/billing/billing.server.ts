@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, lt } from "drizzle-orm";
 import { getAuth } from "@/lib/auth/auth.server";
 import { getDb } from "@/lib/db";
 import { user as userTable } from "@/lib/db/schema/auth.table";
@@ -13,8 +13,12 @@ import {
   addMonths,
   adjustedExpiry,
   confirmOrderPaid,
+  csvCell,
   effectivePlan,
   newOrderId,
+  ORDER_TTL_MS,
+  orderExpired,
+  parseDisplayAmountToCents,
   normalizeBillingSettings,
   type BillingSettings,
   type BillingStore,
@@ -26,6 +30,9 @@ import {
 } from "./billing-core";
 import type { AiPlan, AiQuotaWindow } from "@/features/ai/ai-models";
 import { requestCountry } from "@/lib/http/request-country";
+import { getRateLimiter } from "@/lib/do/rate-limiter-binding";
+import { enforceIpRateLimit } from "@/lib/http/rate-limit";
+import { isPaidRegion } from "./regions";
 
 export { requestCountry };
 
@@ -329,7 +336,7 @@ async function handlePlans(request: Request, env: Env): Promise<Response> {
   }
   return json({
     paymentOpen: waffoConfig(env) !== null,
-    regionBlocked: requestCountry(request) === "CN",
+    regionBlocked: !isPaidRegion(requestCountry(request)),
     plans: {
       free: {
         quotas: settings.free.quotas,
@@ -389,14 +396,17 @@ async function waffoClient(config: WaffoConfig) {
 /**
  * Create a Waffo checkout for an annual one-time product. The amount
  * and product come from server settings; the browser only sends the
- * plan code. Mainland-China IPs are refused here (not just hidden in
- * the UI) and offered the waitlist instead.
+ * plan code. Non-whitelisted regions are refused here (not just
+ * hidden in the UI) and offered the waitlist instead.
  */
 async function handleCheckout(request: Request, env: Env): Promise<Response> {
   if (!originOk(request)) return fail("请求来源不正确。", 403);
   const user = await requireUser(request, env);
   if (user instanceof Response) return user;
-  if (requestCountry(request) === "CN") {
+  // Region whitelist, fail closed: only a known PAID_REGIONS country
+  // may buy. Mainland China, unsupported/sanctioned regions and
+  // unknown geography (null) all land on the waitlist instead.
+  if (!isPaidRegion(requestCountry(request))) {
     return json(
       {
         error: "抱歉，您所在的地区暂时不支持订阅",
@@ -417,17 +427,55 @@ async function handleCheckout(request: Request, env: Env): Promise<Response> {
   if (!setting.enabled || setting.priceCents === null)
     return fail("这个套餐还没有上架。", 503);
 
-  const orderId = newOrderId();
+  // Per-user checkout rate limit (shared DO limiter, not isolate
+  // memory): 5 attempts/hour however the orders below resolve.
+  const limiter = await getRateLimiter(`billing-checkout:${user.id}`);
+  const limit = await limiter.checkLimit({ capacity: 5, interval: "1h" });
+  if (!limit.allowed) return fail("操作太频繁，稍后再试。", 429);
+
   const db = getDb(env);
-  await db.insert(billingOrder).values({
-    id: orderId,
-    userId: user.id,
-    plan,
-    months: 12,
-    amountCents: setting.priceCents,
-    status: "pending",
-    createdAt: new Date(),
+  const now = Date.now();
+  // Lazy cleanup: this user's pending orders past the 2-hour life
+  // close here (runBillingOrderMaintenance sweeps the rest daily
+  // once wired into the scheduled handler).
+  await db
+    .update(billingOrder)
+    .set({ status: "closed" })
+    .where(
+      and(
+        eq(billingOrder.userId, user.id),
+        eq(billingOrder.status, "pending"),
+        lt(billingOrder.createdAt, new Date(now - ORDER_TTL_MS)),
+      ),
+    );
+  // Reuse an unexpired pending order for the same plan/amount
+  // instead of minting a fresh row per click; the new Waffo session
+  // still binds to the same merchant order id, and the grant stays
+  // exactly-once via the pending->paid transition.
+  const reusable = await db.query.billingOrder.findFirst({
+    where: and(
+      eq(billingOrder.userId, user.id),
+      eq(billingOrder.plan, plan),
+      eq(billingOrder.amountCents, setting.priceCents),
+      eq(billingOrder.status, "pending"),
+    ),
+    orderBy: desc(billingOrder.createdAt),
   });
+  let orderId: string;
+  if (reusable && !orderExpired(toOrderRow(reusable), now)) {
+    orderId = reusable.id;
+  } else {
+    orderId = newOrderId();
+    await db.insert(billingOrder).values({
+      id: orderId,
+      userId: user.id,
+      plan,
+      months: 12,
+      amountCents: setting.priceCents,
+      status: "pending",
+      createdAt: new Date(now),
+    });
+  }
   const client = await waffoClient(config);
   const result = await client.checkout.authenticated.create({
     productId: config.products[plan],
@@ -435,16 +483,103 @@ async function handleCheckout(request: Request, env: Env): Promise<Response> {
     buyerIdentity: user.id,
     buyerEmail: user.email ?? undefined,
     orderMerchantExternalId: orderId,
+    // Session dies with the order (2h), and the metadata binds the
+    // session to plan/product/buyer so the webhook can verify the
+    // payment was for exactly this order's product and account.
+    expiresInSeconds: ORDER_TTL_MS / 1000,
+    metadata: {
+      plan,
+      productId: config.products[plan],
+      userId: user.id,
+    },
     includePaymentMethods: ["wechat", "card", "applepay", "googlepay"],
   });
   return json({ checkoutUrl: result.checkoutUrl, orderId });
 }
 
 /**
+ * Daily sweep for the scheduled handler: close pending orders past
+ * the 2-hour life so they never grant and stop showing as payable.
+ * (Wiring lives in src/server.ts; checkout/webhook also clean up
+ * lazily, so an unwired sweep only affects stale-row visibility.)
+ */
+export async function runBillingOrderMaintenance(env: Env): Promise<void> {
+  const db = getDb(env);
+  await db
+    .update(billingOrder)
+    .set({ status: "closed" })
+    .where(
+      and(
+        eq(billingOrder.status, "pending"),
+        lt(billingOrder.createdAt, new Date(Date.now() - ORDER_TTL_MS)),
+      ),
+    );
+}
+
+/**
+ * Deduct a paid order's months exactly once (refund / chargeback /
+ * dispute). The paid->closed transition is the idempotency gate
+ * across all three event families, so a refund followed by a
+ * chargeback never deducts twice.
+ */
+async function deductPaidOrder(
+  env: Env,
+  order: OrderRow,
+  action: string,
+): Promise<void> {
+  if (order.status !== "paid") return;
+  const db = getDb(env);
+  const store = billingStore(env);
+  const closed = await db
+    .update(billingOrder)
+    .set({ status: "closed" })
+    .where(and(eq(billingOrder.id, order.id), eq(billingOrder.status, "paid")))
+    .returning({ id: billingOrder.id });
+  if (closed.length === 0) return;
+  const current = await store.getUserPlan(order.userId);
+  if (current && current.plan === order.plan) {
+    const expiresAt = addMonths(current.expiresAt, -order.months);
+    await store.setUserPlan(
+      order.userId,
+      expiresAt > Date.now() ? order.plan : "free",
+      expiresAt,
+    );
+  }
+  await store.log({
+    userId: order.userId,
+    action,
+    plan: order.plan,
+    detail: `order=${order.id} months=${order.months} deducted`,
+  });
+}
+
+async function logWebhookRefusal(
+  env: Env,
+  order: OrderRow,
+  reason: string,
+): Promise<void> {
+  console.log(`billing webhook refused order=${order.id} reason=${reason}`);
+  await billingStore(env)
+    .log({
+      userId: order.userId,
+      action: "order-webhook-refused",
+      plan: order.plan,
+      detail: `order=${order.id} reason=${reason}`,
+    })
+    .catch(() => {});
+}
+
+/**
  * Waffo webhook: RSA signature verification (SDK embedded keys) plus
  * an active GraphQL payment lookup must both confirm before a plan
- * is granted. Idempotent via the pending->paid transition; refunds
- * deduct the granted months back.
+ * is granted, and the payment must bind to this order on every
+ * axis — amount and currency from the GraphQL snapshot (never the
+ * order's own amount compared with itself), buyer identity and
+ * product/plan metadata from the signed event. Anything missing or
+ * mismatched refuses the grant and is logged; only a not-yet-visible
+ * GraphQL payment answers 409 so Waffo retries. Expired orders
+ * (2h) and banned accounts never grant. Refunds, chargebacks and
+ * disputes deduct the granted months back, exactly once.
  */
 async function handleWaffoWebhook(
   request: Request,
@@ -470,69 +605,165 @@ async function handleWaffoWebhook(
     currency?: string;
     amount?: string;
     chargedAmount?: string;
+    orderMetadata?: Record<string, string>;
+    dispute?: { orderId?: string | null; status?: string };
+    chargeback?: { status?: string | null };
   };
-  const externalId = data.orderMerchantExternalId ?? "";
   const store = billingStore(env);
-  const order = externalId ? await store.getOrder(externalId) : null;
+  const externalId = data.orderMerchantExternalId ?? "";
+  let order = externalId ? await store.getOrder(externalId) : null;
+  if (!order && data.dispute?.orderId) {
+    // Dispute events carry only the Waffo order id; it was stored
+    // as providerRef when the plan was granted.
+    const db = getDb(env);
+    const row = await db.query.billingOrder.findFirst({
+      where: eq(billingOrder.providerRef, data.dispute.orderId),
+    });
+    order = row ? toOrderRow(row) : null;
+  }
   if (!order) return json({ received: true, ignored: "unknown-order" });
 
   if (event.eventType === WebhookEventType.OrderCompleted) {
     if (order.status === "paid") return json({ received: true });
-    // Double-confirm server-to-server; webhook data alone never grants.
-    const client = await waffoClient(config);
-    const queried = await client.graphql.query<{
-      payments: Array<{ id: string; orderId: string; status: string }>;
-    }>({
-      query: `query ($ref: String!) {
-        payments(filter: { orderMerchantExternalId: { eq: $ref } }) {
-          id orderId status
-        }
-      }`,
-      variables: { ref: order.id },
+    if (order.status !== "pending") {
+      await logWebhookRefusal(env, order, `order-${order.status}`);
+      return json({ received: true, ignored: "order-closed" });
+    }
+    if (orderExpired(order, Date.now())) {
+      const db = getDb(env);
+      await db
+        .update(billingOrder)
+        .set({ status: "closed" })
+        .where(
+          and(
+            eq(billingOrder.id, order.id),
+            eq(billingOrder.status, "pending"),
+          ),
+        );
+      await logWebhookRefusal(env, order, "order-expired");
+      return json({ received: true, ignored: "order-expired" });
+    }
+    // Banned accounts never grant, however valid the payment is.
+    const db = getDb(env);
+    const buyer = await db.query.user.findFirst({
+      where: eq(userTable.id, order.userId),
+      columns: { banned: true, banExpires: true },
     });
-    const payment = queried.data?.payments?.find(
+    if (
+      !buyer ||
+      (buyer.banned &&
+        !(buyer.banExpires && buyer.banExpires.getTime() < Date.now()))
+    ) {
+      await logWebhookRefusal(
+        env,
+        order,
+        buyer ? "buyer-banned" : "buyer-gone",
+      );
+      return json({ received: true, ignored: "buyer-banned" });
+    }
+    // Buyer + product binding from the signed event: the checkout
+    // session was created for this account, plan and product, and
+    // the event must echo all three back.
+    const metadata = data.orderMetadata ?? {};
+    if (
+      data.merchantProvidedBuyerIdentity !== order.userId ||
+      metadata.userId !== order.userId ||
+      metadata.plan !== order.plan ||
+      metadata.productId !== config.products[order.plan] ||
+      (data.currency ?? "").toUpperCase() !== "USD"
+    ) {
+      await logWebhookRefusal(env, order, "event-binding-mismatch");
+      return json({ received: true, ignored: "binding-mismatch" });
+    }
+    const eventCents = parseDisplayAmountToCents(
+      data.chargedAmount ?? data.amount,
+    );
+    if (eventCents !== order.amountCents) {
+      await logWebhookRefusal(env, order, "event-amount-mismatch");
+      return json({ received: true, ignored: "amount-mismatch" });
+    }
+    // Double-confirm server-to-server; webhook data alone never
+    // grants. The GraphQL snapshot is the amount/currency source
+    // of truth — fields we cannot read refuse the grant.
+    const client = await waffoClient(config);
+    const queried = await client.graphql
+      .query<{
+        payments: Array<{
+          id: string;
+          orderId: string;
+          status: string;
+          orderMerchantExternalId?: string | null;
+          snapshotAmountDetails?: {
+            total?: string | number | null;
+            currency?: string | null;
+          } | null;
+        }>;
+      }>({
+        query: `query ($ref: String!) {
+          payments(filter: { orderMerchantExternalId: { eq: $ref } }) {
+            id orderId status orderMerchantExternalId
+            snapshotAmountDetails { total currency }
+          }
+        }`,
+        variables: { ref: order.id },
+      })
+      .catch(() => null);
+    const payment = queried?.data?.payments?.find(
       (row) => row.status === "succeeded",
     );
-    if (!payment) return fail("Payment not confirmed", 409);
-    await confirmOrderPaid(
+    if (!payment) {
+      // Not visible yet (or GraphQL unreachable): 409 so Waffo
+      // retries instead of the grant being lost or guessed.
+      await logWebhookRefusal(env, order, "payment-not-confirmed");
+      return fail("Payment not confirmed", 409);
+    }
+    const snapshotCents = parseDisplayAmountToCents(
+      payment.snapshotAmountDetails?.total,
+    );
+    if (
+      payment.orderMerchantExternalId !== order.id ||
+      (data.orderId && payment.orderId !== data.orderId) ||
+      snapshotCents !== order.amountCents ||
+      (payment.snapshotAmountDetails?.currency ?? "").toUpperCase() !== "USD"
+    ) {
+      await logWebhookRefusal(env, order, "graphql-binding-mismatch");
+      return json({ received: true, ignored: "binding-mismatch" });
+    }
+    const result = await confirmOrderPaid(
       store,
       order,
       {
         tradeNo: data.orderId ?? payment.orderId,
-        amountCents: order.amountCents,
+        amountCents: snapshotCents,
       },
       Date.now(),
     );
+    if (result === "expired" || result === "mismatch") {
+      await logWebhookRefusal(env, order, `confirm-${result}`);
+      return json({ received: true, ignored: result });
+    }
     return json({ received: true });
   }
 
   if (event.eventType === WebhookEventType.RefundSucceeded) {
-    if (order.status !== "paid") return json({ received: true });
-    const db = getDb(env);
-    const closed = await db
-      .update(billingOrder)
-      .set({ status: "closed" })
-      .where(
-        and(eq(billingOrder.id, order.id), eq(billingOrder.status, "paid")),
-      )
-      .returning({ id: billingOrder.id });
-    if (closed.length > 0) {
-      const current = await store.getUserPlan(order.userId);
-      if (current && current.plan === order.plan) {
-        const expiresAt = addMonths(current.expiresAt, -order.months);
-        await store.setUserPlan(
-          order.userId,
-          expiresAt > Date.now() ? order.plan : "free",
-          expiresAt,
-        );
-      }
-      await store.log({
-        userId: order.userId,
-        action: "order-refunded",
-        plan: order.plan,
-        detail: `order=${order.id} months=${order.months} deducted`,
-      });
-    }
+    await deductPaidOrder(env, order, "order-refunded");
+    return json({ received: true });
+  }
+  if (
+    event.eventType === WebhookEventType.ChargebackFiled ||
+    event.eventType === WebhookEventType.ChargebackUpdated
+  ) {
+    // Money is pulled back by the channel; deduct on filing rather
+    // than waiting out the case (a later win is restored manually
+    // from the admin panel — the log entry names the order).
+    await deductPaidOrder(env, order, "order-chargeback");
+    return json({ received: true });
+  }
+  if (
+    event.eventType === WebhookEventType.DisputeCreated ||
+    event.eventType === WebhookEventType.DisputeUpdated
+  ) {
+    await deductPaidOrder(env, order, "order-disputed");
     return json({ received: true });
   }
   return json({ received: true, ignored: event.eventType });
@@ -541,17 +772,21 @@ async function handleWaffoWebhook(
 // ------------------------------------------------------------- waitlist
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const waitlistHits = new Map<string, number[]>();
-
-/** Join the subscription waitlist (idempotent on email, rate-limited). */
+/**
+ * Join the subscription waitlist (idempotent on email). Rate limit
+ * is the shared Durable Object limiter (10/hour/IP, IPv6 /64-aware)
+ * — an isolate-local Map reset per isolate and never held.
+ * NOTE: addresses are not double-opt-in verified; the admin notify
+ * action is the only sender and requires explicit confirmation.
+ */
 async function handleWaitlist(request: Request, env: Env): Promise<Response> {
   if (!originOk(request)) return fail("请求来源不正确。", 403);
-  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
-  const now = Date.now();
-  const hits = (waitlistHits.get(ip) ?? []).filter((t) => now - t < 3600_000);
-  if (hits.length >= 10) return fail("操作太频繁，稍后再试。", 429);
-  hits.push(now);
-  waitlistHits.set(ip, hits);
+  const limited = await enforceIpRateLimit(request, {
+    capacity: 10,
+    interval: "1h",
+    key: "billing-waitlist",
+  });
+  if (limited) return fail("操作太频繁，稍后再试。", 429);
 
   const body = (await request.json().catch(() => null)) as {
     email?: unknown;
@@ -741,9 +976,15 @@ async function handleAdmin(
     const csv =
       "email,region,created_at,notified_at\n" +
       rows
-        .map(
-          (row) =>
-            `${row.email},${row.region ?? ""},${row.createdAt.toISOString()},${row.notifiedAt?.toISOString() ?? ""}`,
+        .map((row) =>
+          [
+            row.email,
+            row.region ?? "",
+            row.createdAt.toISOString(),
+            row.notifiedAt?.toISOString() ?? "",
+          ]
+            .map(csvCell)
+            .join(","),
         )
         .join("\n");
     return new Response(csv, {

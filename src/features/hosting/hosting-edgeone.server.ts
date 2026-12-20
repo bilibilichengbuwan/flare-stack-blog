@@ -171,8 +171,9 @@ export async function edgeOneCertState(
   const list = (result.data.HostCertificates ??
     result.data.Certificates ??
     []) as Array<Record<string, unknown>>;
+  const str = (v: unknown) => (typeof v === "string" ? v : "");
   const row = list.find(
-    (r) => String(r.Host ?? r.host ?? "").toLowerCase() === host.toLowerCase(),
+    (r) => str(r.Host ?? r.host).toLowerCase() === host.toLowerCase(),
   );
   if (!row) return { found: false };
   const infos = (row.HostCertInfo ?? row.hostCertInfo ?? []) as Array<
@@ -181,8 +182,34 @@ export async function edgeOneCertState(
   const info = infos[0] ?? {};
   return {
     found: true,
-    mode: String(row.Mode ?? row.mode ?? ""),
-    status: String(info.Status ?? info.status ?? ""),
-    expireTime: String(info.ExpireTime ?? info.expireTime ?? ""),
+    mode: str(row.Mode ?? row.mode),
+    status: str(info.Status ?? info.status),
+    expireTime: str(info.ExpireTime ?? info.expireTime),
   };
+}
+
+/**
+ * Best-effort EdgeOne cache purge for one host (site deleted /
+ * disabled / republished). The CAM sub-user is cert-scoped, so this
+ * may be refused until teo:CreatePurgeTask is granted; failures are
+ * logged and never block the operation — the de5 distribution purge
+ * and short TTLs remain the floor.
+ */
+export async function edgeOnePurgeHost(
+  env: Env,
+  host: string,
+): Promise<boolean> {
+  const zoneId = serverEnv(env).EDGEONE_ZONE_ID;
+  if (!zoneId || !edgeOneConfigured(env)) return false;
+  const result = await edgeOneCall(env, "CreatePurgeTask", {
+    ZoneId: zoneId,
+    Type: "purge_host",
+    Targets: [host],
+  });
+  if (!result.ok) {
+    console.log(
+      `hosting edgeone purge host=${host} failed err=${result.error ?? "unknown"}`,
+    );
+  }
+  return result.ok;
 }

@@ -103,6 +103,66 @@ export function parseScopes(raw: string | null | undefined): string | null {
   return ALLOWED_SCOPES.filter((scope) => unique.includes(scope)).join(" ");
 }
 
+/**
+ * Schemes that must never receive an authorization code: script /
+ * document / browser-internal schemes turn the redirect into XSS or
+ * local-file access, and network/system schemes hand the code to
+ * whatever handler claims them.
+ */
+const DANGEROUS_REDIRECT_SCHEMES = new Set([
+  "javascript",
+  "data",
+  "vbscript",
+  "file",
+  "blob",
+  "about",
+  "chrome",
+  "chrome-extension",
+  "moz-extension",
+  "view-source",
+  "ws",
+  "wss",
+  "ftp",
+  "intent",
+  "market",
+  "tel",
+  "sms",
+  "mailto",
+  "ssh",
+  "git",
+]);
+
+/**
+ * A redirect URI an app may register (and the authorize endpoint
+ * will honour): https anywhere, http only on loopback, or a custom
+ * app scheme of at least 3 chars. Dangerous schemes and lookalikes
+ * of http/https (httpsx, http-foo, …) are refused, as are embedded
+ * credentials, fragments, whitespace/control characters and
+ * backslashes (parser-differential tricks).
+ */
+export function validateRedirectUri(uri: string): boolean {
+  if (!uri || uri.length > 2048) return false;
+  // eslint-disable-next-line no-control-regex
+  if (/[\s\\\u0000-\u001f\u007f]/.test(uri)) return false;
+  let parsed: URL;
+  try {
+    parsed = new URL(uri);
+  } catch {
+    return false;
+  }
+  if (parsed.hash || parsed.username || parsed.password) return false;
+  const scheme = parsed.protocol.slice(0, -1).toLowerCase();
+  if (DANGEROUS_REDIRECT_SCHEMES.has(scheme)) return false;
+  if (scheme === "https") return !!parsed.hostname;
+  if (scheme === "http") {
+    return ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
+  }
+  // Custom app scheme (e.g. yulanbrowser://oauth/callback).
+  if (!/^[a-z][a-z0-9+.-]{2,}$/.test(scheme)) return false;
+  if (scheme.startsWith("http")) return false; // http lookalike
+  return uri.slice(scheme.length + 1).length > 0;
+}
+
 export interface AuthorizeParams {
   clientId: string;
   redirectUri: string;
@@ -124,6 +184,9 @@ export function parseAuthorizeParams(
   if (params.get("client_id") !== app.clientId) return null;
   const redirectUri = params.get("redirect_uri");
   if (!redirectUri || !app.redirectUris.includes(redirectUri)) return null;
+  // Re-check at authorize time too: rows registered before the
+  // scheme rules existed must not keep a dangerous redirect alive.
+  if (!validateRedirectUri(redirectUri)) return null;
   if (params.get("code_challenge_method") !== "S256") return null;
   const codeChallenge = params.get("code_challenge");
   if (!codeChallenge || !/^[A-Za-z0-9\-_]{43,128}$/.test(codeChallenge)) {

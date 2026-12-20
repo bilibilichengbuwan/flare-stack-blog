@@ -9,6 +9,7 @@ import {
 import { postPopularityService } from "@/features/post-popularity/service/post-popularity.service";
 import { getDb } from "@/lib/db";
 import { stampRequestCountry } from "@/lib/http/request-country";
+import { applySecurityHeaders } from "@/lib/http/security-headers";
 import { isRoutedPath, probeNotFoundResponse } from "@/lib/probe-404";
 import { handleQueueBatch } from "@/lib/queue/queue.handler";
 import { extractLocaleFromRequest } from "@/paraglide/runtime";
@@ -43,7 +44,12 @@ export class App extends WorkerEntrypoint<Env, AppProps> {
         },
       }),
     );
-    return applyWorkersCachePolicy(request, response);
+    // Security headers go on before the cache policy, so the copy the
+    // edge cache stores carries them too.
+    return applyWorkersCachePolicy(
+      request,
+      applySecurityHeaders(request, response),
+    );
   }
 
   async purgeCache(target: WorkersCachePurgeTarget) {
@@ -56,11 +62,14 @@ export default {
   async fetch(request, _env, ctx) {
     // Scanner probes would each cost an SSR render, so answer them here.
     if (!isRoutedPath(new URL(request.url).pathname)) {
-      return probeNotFoundResponse(request);
+      return applySecurityHeaders(request, probeNotFoundResponse(request));
     }
     const locale = extractLocaleFromRequest(request);
     const app = ctx.exports.App({ props: { locale } });
-    const route = workersCacheRoute(request, __BUILD_ID__);
+    // The locale rides in the cache key: it comes from a cookie or
+    // Accept-Language, not the URL, so one language must not be served
+    // from the other language's cached copy.
+    const route = workersCacheRoute(request, __BUILD_ID__, locale);
     // `request.cf` (incl. the visitor country) does not survive the
     // hop into the App entrypoint; stamp the country into a header
     // here, where the edge geography is still attached. Geo-dependent
@@ -98,5 +107,9 @@ export default {
     const { runOAuthPlanMaintenance } =
       await import("@/features/oauth/oauth.server");
     await runOAuthPlanMaintenance(env);
+    // Billing: sweep expired pending orders.
+    const { runBillingOrderMaintenance } =
+      await import("@/features/billing/billing.server");
+    await runBillingOrderMaintenance(env);
   },
 } satisfies ExportedHandler<Env>;

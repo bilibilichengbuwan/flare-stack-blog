@@ -16,6 +16,7 @@ import {
   parseScopes,
   randomToken,
   sha256Hex,
+  validateRedirectUri,
   verifyPkce,
   type AuthorizeParams,
   type OAuthAppConfig,
@@ -228,7 +229,16 @@ async function appPlanSuspended(
 ): Promise<boolean> {
   if (!app.ownerUserId) return false;
   const owner = await loadAccount(db, app.ownerUserId);
-  if (!owner || owner.role === "admin") {
+  // Owner deleted (row gone) or banned: the app stops working at
+  // authorize/token/Bearer time, admin-owned or not. Note the FK is
+  // ON DELETE SET NULL, so a deleted owner whose id was nulled is
+  // indistinguishable from an admin-created app here — closing that
+  // hole needs the schema change flagged to the parent batch.
+  if (!owner || owner.banned) {
+    await syncPlanSuspended(db, app, true);
+    return true;
+  }
+  if (owner.role === "admin") {
     await syncPlanSuspended(db, app, false);
     return false;
   }
@@ -260,10 +270,12 @@ export async function runOAuthPlanMaintenance(env: Env): Promise<void> {
   }
   for (const [ownerUserId, owned] of byOwner) {
     const owner = await loadAccount(db, ownerUserId);
+    if (!owner || owner.banned) {
+      for (const app of owned) await syncPlanSuspended(db, app, true);
+      continue;
+    }
     const allowance =
-      !owner || owner.role === "admin"
-        ? null
-        : await ownerAllowance(env, ownerUserId);
+      owner.role === "admin" ? null : await ownerAllowance(env, ownerUserId);
     const suspended = suspendedClientIds(owned, allowance);
     for (const app of owned) {
       await syncPlanSuspended(db, app, suspended.has(app.clientId));
@@ -804,6 +816,10 @@ function htmlPage(title: string, body: string, status = 200): Response {
         "cache-control": "no-store",
         "x-content-type-options": "nosniff",
         "referrer-policy": "no-referrer",
+        // Clickjacking: the consent page must never render framed.
+        "x-frame-options": "DENY",
+        "content-security-policy":
+          "default-src 'none'; style-src 'unsafe-inline'; img-src https:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
       },
     },
   );
@@ -863,6 +879,9 @@ function redirectToApp(
   redirectUri: string,
   params: Record<string, string>,
 ): Response {
+  if (!validateRedirectUri(redirectUri)) {
+    return errorPage("回调地址不合法，无法继续。");
+  }
   const url = new URL(redirectUri);
   for (const [key, value] of Object.entries(params)) {
     url.searchParams.set(key, value);
@@ -906,7 +925,7 @@ export async function handleOAuthAuthorize(
   }
   if (await appPlanSuspended(env, db, appRow)) {
     return errorPage(
-      "这个应用所属账号的订阅已到期，应用已被停用。应用所有者续费后会自动恢复，请稍后再试。",
+      "这个应用已被停用（所属账号订阅到期或账号状态异常）。恢复后会自动可用，请稍后再试。",
       403,
     );
   }
@@ -1061,21 +1080,8 @@ function parseAppInput(
     return "回调地址填 1–10 个。";
   }
   for (const uri of redirectUris) {
-    let parsed: URL;
-    try {
-      parsed = new URL(uri);
-    } catch {
-      return `回调地址不合法：${uri}`;
-    }
-    if (parsed.hash) return "回调地址不能带 # 片段。";
-    if (
-      parsed.protocol !== "https:" &&
-      !/^[a-z][a-z0-9+.-]*:$/i.test(parsed.protocol)
-    ) {
-      return `回调地址不合法：${uri}`;
-    }
-    if (parsed.protocol === "http:" && parsed.hostname !== "localhost") {
-      return "http 回调只允许 localhost，其余用 https 或应用 scheme。";
+    if (!validateRedirectUri(uri)) {
+      return `回调地址不合法（https、localhost http 或应用 scheme；javascript:/data: 等危险 scheme 与 http 仿冒 scheme 不允许）：${uri}`;
     }
   }
   const scopesRaw = body.scopes;
@@ -1284,8 +1290,9 @@ export async function handleAdminOAuthApps(
  * `pending`: a paid account must not be able to put a lookalike
  * consent screen in front of other users before the admin has seen
  * it, and authorize already refuses unapproved apps. Editing an
- * approved app's redirect URIs or scopes sends it back to pending;
- * name/description/icon edits do not. Admin disable/delete rules are
+ * approved app's name, icon, description, redirect URIs or scopes
+ * sends it back to pending (the consent page shows the identity
+ * fields, so rebranding must be re-reviewed). Admin disable/delete rules are
  * unchanged, and owners may disable or delete their own apps (delete
  * revokes every grant and token, same as the admin path).
  */
@@ -1405,7 +1412,14 @@ export async function handleUserOAuthApps(
     if (body.name !== undefined) patch.name = input.name || existing.name;
     if (body.iconUrl !== undefined) patch.iconUrl = input.iconUrl;
     if (body.description !== undefined) patch.description = input.description;
-    let sensitiveChange = false;
+    // Name/icon/description are what the consent page shows: an
+    // approved app that changes any of them goes back to pending,
+    // so a reviewed app cannot rebrand into a lookalike unreviewed.
+    let sensitiveChange =
+      (patch.name !== undefined && patch.name !== existing.name) ||
+      (patch.iconUrl !== undefined && patch.iconUrl !== existing.iconUrl) ||
+      (patch.description !== undefined &&
+        patch.description !== existing.description);
     if (body.redirectUris !== undefined) {
       if (input.redirectUris.length < 1) {
         return json({ error: "回调地址至少留一个。" }, 400);
@@ -1419,7 +1433,7 @@ export async function handleUserOAuthApps(
       sensitiveChange = input.scopes !== existing.scopes || sensitiveChange;
     }
     if (body.disabled !== undefined) patch.disabled = input.disabled;
-    // Redirect/scope changes on an approved app need a fresh look.
+    // Identity/redirect/scope changes on an approved app need a fresh look.
     if (sensitiveChange && existing.status === "approved")
       patch.status = "pending";
     let secret: string | null = null;

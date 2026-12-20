@@ -45,6 +45,34 @@ function badRequest(message: string) {
 }
 
 /**
+ * Who may open the API reference page. The document itself stays readable
+ * (agents fetch the index and subsets with their API Key), but the
+ * interactive page can send requests with the visitor's own session, so
+ * it is Admin-only. No authorizer configured means nobody: fail closed.
+ */
+export type DocsAccess = "admin" | "signed-in" | "anonymous";
+
+function docsDenied(access: DocsAccess): StandardResponse {
+  const error =
+    access === "anonymous"
+      ? new ORPCError("UNAUTHORIZED", {
+          status: 401,
+          message: "Sign in as the Admin to open the API reference.",
+        })
+      : new ORPCError("FORBIDDEN", {
+          status: 403,
+          message: "The API reference is for the Admin only.",
+        });
+  return {
+    status: error.status,
+    headers: { "cache-control": "private, no-store" },
+    body: new File([JSON.stringify(error.toJSON())], "error.json", {
+      type: "application/json",
+    }),
+  };
+}
+
+/**
  * Serves the OpenAPI document, its index and subsets of it, and an API
  * reference page that renders it. The document is generated on the first
  * request for it and kept for the life of the isolate.
@@ -55,18 +83,22 @@ export class OpenAPIDocumentPlugin<
   readonly #generator: OpenAPIGenerator;
   readonly #generateOptions: OpenAPIGeneratorGenerateOptions;
   readonly #docsTitle: string;
+  readonly #authorizeDocs: ((context: T) => Promise<DocsAccess>) | undefined;
   #documents: Promise<Documents> | undefined;
 
   constructor(
     options: OpenAPIGeneratorOptions & {
       generateOptions: OpenAPIGeneratorGenerateOptions;
       docsTitle: string;
+      authorizeDocs?: (context: T) => Promise<DocsAccess>;
     },
   ) {
-    const { generateOptions, docsTitle, ...generatorOptions } = options;
+    const { generateOptions, docsTitle, authorizeDocs, ...generatorOptions } =
+      options;
     this.#generator = new OpenAPIGenerator(generatorOptions);
     this.#generateOptions = generateOptions;
     this.#docsTitle = docsTitle;
+    this.#authorizeDocs = authorizeDocs;
   }
 
   init(...[options, appRouter]: PluginInit<T>) {
@@ -109,10 +141,14 @@ export class OpenAPIDocumentPlugin<
           const { index } = await this.#documentsOf(wholeRouter);
           return respond(jsonResponse(200, withServer(index, server)));
         }
-        case `${prefix}${DOCUMENT_PATHS.docs}`:
+        case `${prefix}${DOCUMENT_PATHS.docs}`: {
+          const access = this.#authorizeDocs
+            ? await this.#authorizeDocs(interception.context)
+            : "anonymous";
+          if (access !== "admin") return respond(docsDenied(access));
           return respond({
             status: 200,
-            headers: {},
+            headers: { "cache-control": "private, no-store" },
             body: new File(
               [
                 docsHtml(
@@ -127,6 +163,7 @@ export class OpenAPIDocumentPlugin<
               { type: "text/html" },
             ),
           });
+        }
         default:
           return result;
       }
@@ -237,6 +274,19 @@ function escapeHtml(text: string) {
     .replace(/>/g, "&gt;");
 }
 
+/**
+ * The Scalar bundle, pinned to one version with its Subresource
+ * Integrity hash: an unpinned CDN script would run whatever the CDN
+ * serves that day, in a page that can call the API as the Admin.
+ * Upgrading means bumping both together (hash of the file jsDelivr
+ * serves for that exact version).
+ */
+const SCALAR_SCRIPT = {
+  src: "https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.89.0",
+  integrity:
+    "sha384-xe2T/vWpnA8/GyHv6E94/qAF/Ajwj9UzVI2Q5fRon0voFzu5RRIIc+3+XDsFp5zB",
+} as const;
+
 /** An API reference page that loads the document from `specUrl`. */
 function docsHtml(title: string, specUrl: string) {
   return `<!doctype html>
@@ -248,7 +298,7 @@ function docsHtml(title: string, specUrl: string) {
   </head>
   <body>
     <div id="app"></div>
-    <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
+    <script src="${SCALAR_SCRIPT.src}" integrity="${SCALAR_SCRIPT.integrity}" crossorigin="anonymous"></script>
     <script>
       const scalarConfig = ${scriptJson({ url: specUrl })};
       Scalar.createApiReference("#app", scalarConfig);

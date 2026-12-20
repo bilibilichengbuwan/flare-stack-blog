@@ -109,17 +109,27 @@ export function workersCacheKey(
  * assets of the build that rendered them, and a deploy removes those assets,
  * so each build gets its own keys; images do not depend on the build and keep
  * theirs across deploys.
+ *
+ * The locale is part of the key for everything but images: it comes from a
+ * cookie or Accept-Language, not the URL, so without it the first visitor's
+ * language would be served to everyone. Only the site's own locales name a
+ * key; anything else falls back to the base locale rather than letting a
+ * cookie value mint unbounded keys.
  */
+const CACHE_LOCALES = new Set(["zh", "en"]);
+const BASE_CACHE_LOCALE = "zh";
+
 export function workersEdgeCacheKey(
   url: string | URL,
   accept: string,
   buildId: string,
+  locale: string = BASE_CACHE_LOCALE,
 ): string {
   const parsed = typeof url === "string" ? new URL(url) : url;
   const key = workersCacheKey(parsed, accept);
-  return parsed.pathname.startsWith("/images/")
-    ? key
-    : `/_build/${buildId}${key}`;
+  if (parsed.pathname.startsWith("/images/")) return key;
+  const safeLocale = CACHE_LOCALES.has(locale) ? locale : BASE_CACHE_LOCALE;
+  return `/_build/${buildId}/${safeLocale}${key}`;
 }
 
 /**
@@ -138,6 +148,7 @@ export type WorkersCacheRoute =
 export function workersCacheRoute(
   request: Request,
   buildId: string,
+  locale: string = BASE_CACHE_LOCALE,
 ): WorkersCacheRoute {
   const url = new URL(request.url);
   const accept = request.headers.get("Accept") || "";
@@ -145,7 +156,7 @@ export function workersCacheRoute(
     return {
       cache: "lookup",
       request,
-      cacheKey: workersEdgeCacheKey(url, accept, buildId),
+      cacheKey: workersEdgeCacheKey(url, accept, buildId, locale),
     };
   }
   if (hasSessionCookie(request.headers)) {
@@ -155,7 +166,7 @@ export function workersCacheRoute(
   return {
     cache: "lookup",
     request: new Request(stripped, request),
-    cacheKey: workersEdgeCacheKey(stripped, accept, buildId),
+    cacheKey: workersEdgeCacheKey(stripped, accept, buildId, locale),
   };
 }
 
@@ -177,8 +188,11 @@ export function workersCachePolicy(pathname: string): WorkersCachePolicy {
   if (path === "/friend-links") {
     return { cache: "public", tags: [HTML_TAG, FRIEND_LINKS_TAG] };
   }
+  // /search stays private: its results depend on `q`, which the cache key
+  // deliberately does not carry (unbounded keys), so a cached copy would
+  // answer one visitor's query to the next.
   if (path === "/search") {
-    return { cache: "public", tags: [HTML_TAG] };
+    return { cache: "private" };
   }
   if (SITE_DOCUMENTS_WITH_POSTS.has(path)) {
     return { cache: "public", tags: [HTML_TAG, POSTS_TAG] };

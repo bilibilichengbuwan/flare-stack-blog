@@ -1,6 +1,17 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Duration } from "@/lib/duration";
 import { ms } from "@/lib/duration";
+import {
+  planExtend,
+  planReserve,
+  planSettle,
+  pruneEvents,
+  pruneReservations,
+  quotaWindowStates,
+  type QuotaEvent,
+  type QuotaReservation,
+  type QuotaWindowSpec,
+} from "./quota-reservation";
 
 interface BucketState {
   tokens: number;
@@ -13,23 +24,58 @@ export type RateLimitOptions = {
   cost?: number;
 };
 
+/**
+ * One Durable Object per bucket name. Two unrelated jobs share it:
+ * token-bucket rate limits (checkLimit) and rolling-window token quota
+ * with atomic reserve/settle for AI calls (ai-quota:<userId> buckets).
+ *
+ * All state is loaded in the constructor under blockConcurrencyWhile and
+ * kept authoritative in memory; every mutation is applied synchronously
+ * before the first await, so concurrent RPCs cannot interleave between
+ * "check" and "hold" — that is what makes reservations atomic.
+ * Persistence follows the mutation and is awaited before replying.
+ */
 export class RateLimiter extends DurableObject {
-  private state: BucketState;
+  private state: BucketState = { tokens: 0, lastRefill: 0 };
+  private quotaEvents: QuotaEvent[] = [];
+  private reservations: QuotaReservation[] = [];
+  private quotaTotalValue = 0;
+  private lastActivity = 0;
   private CLEANUP_INTERVAL = ms("7d");
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    this.state = {
-      tokens: 0,
-      lastRefill: 0,
-    };
-
     void ctx.blockConcurrencyWhile(async () => {
-      const stored = await ctx.storage.get<BucketState>("bucket");
-      if (stored) {
-        this.state = stored;
-      }
+      const [bucket, events, reservations, total, activity] = await Promise.all(
+        [
+          ctx.storage.get<BucketState>("bucket"),
+          ctx.storage.get<QuotaEvent[]>("quota-events"),
+          ctx.storage.get<QuotaReservation[]>("quota-reservations"),
+          ctx.storage.get<number>("quota-total"),
+          ctx.storage.get<number>("last-activity"),
+        ],
+      );
+      if (bucket) this.state = bucket;
+      if (Array.isArray(events)) this.quotaEvents = events;
+      if (Array.isArray(reservations)) this.reservations = reservations;
+      if (typeof total === "number") this.quotaTotalValue = total;
+      if (typeof activity === "number") this.lastActivity = activity;
     });
+  }
+
+  private touch(now: number) {
+    this.lastActivity = now;
+  }
+
+  /** Persist quota state + schedule cleanup; call after mutating. */
+  private async persistQuota(now: number) {
+    await this.ctx.storage.put({
+      "quota-events": this.quotaEvents,
+      "quota-reservations": this.reservations,
+      "quota-total": this.quotaTotalValue,
+      "last-activity": this.lastActivity,
+    });
+    await this.ctx.storage.setAlarm(now + this.CLEANUP_INTERVAL);
   }
 
   checkLimit({ capacity, interval, cost = 1 }: RateLimitOptions): {
@@ -72,9 +118,11 @@ export class RateLimiter extends DurableObject {
     // 允许请求，更新状态
     this.state.tokens = currentTokens - cost;
     this.state.lastRefill = now;
+    this.touch(now);
     this.ctx.waitUntil(
       Promise.all([
         this.ctx.storage.put("bucket", this.state),
+        this.ctx.storage.put("last-activity", this.lastActivity),
         this.ctx.storage.setAlarm(now + this.CLEANUP_INTERVAL),
       ]),
     );
@@ -89,98 +137,181 @@ export class RateLimiter extends DurableObject {
   /**
    * Rolling-window quota (e.g. AI tokens: 30k/5h, 100k/day, 300k/week).
    * Charge events are kept for the longest window and pruned after.
+   * Active reservations count as used in every window, so peeking (user
+   * quota display, admin usage view) already nets out in-flight holds.
    */
-  private quotaEvents: Array<{ at: number; cost: number }> | null = null;
-
-  private async loadQuotaEvents() {
-    if (!this.quotaEvents) {
-      this.quotaEvents =
-        (await this.ctx.storage.get<Array<{ at: number; cost: number }>>(
-          "quota-events",
-        )) ?? [];
-    }
-    return this.quotaEvents;
+  async peekQuotaWindows({ windows }: { windows: QuotaWindowSpec[] }) {
+    const now = Date.now();
+    this.quotaEvents = pruneEvents(this.quotaEvents, windows, now);
+    this.reservations = pruneReservations(this.reservations, now);
+    return quotaWindowStates(this.quotaEvents, this.reservations, windows, now);
   }
 
-  private windowState(
-    events: Array<{ at: number; cost: number }>,
-    windows: Array<{ name: string; limit: number; windowMs: number }>,
-    now: number,
-  ) {
-    return windows.map((w) => {
-      const inWindow = events.filter((e) => e.at > now - w.windowMs);
-      const used = inWindow.reduce((sum, e) => sum + e.cost, 0);
-      const oldest = inWindow.length
-        ? Math.min(...inWindow.map((e) => e.at))
-        : null;
-      return {
-        name: w.name,
-        limit: w.limit,
-        used,
-        remaining: Math.max(0, w.limit - used),
-        // When enough usage ages out to free space again (approx: oldest
-        // event leaving the window).
-        resetAt: used >= w.limit && oldest ? oldest + w.windowMs : null,
-      };
-    });
-  }
-
-  async peekQuotaWindows({
-    windows,
-  }: {
-    windows: Array<{ name: string; limit: number; windowMs: number }>;
+  /**
+   * Atomically hold `amount` against every window and take a
+   * concurrency slot for `kind`, before any upstream call. See
+   * planReserve for the partial-hold rule.
+   */
+  async reserveQuota(input: {
+    windows: QuotaWindowSpec[];
+    amount: number;
+    kind: string;
+    maxConcurrent: number;
+    ttlMs: number;
+    minPartial: number;
   }) {
-    const events = await this.loadQuotaEvents();
-    return this.windowState(events, windows, Date.now());
+    const now = Date.now();
+    this.quotaEvents = pruneEvents(this.quotaEvents, input.windows, now);
+    const result = planReserve({
+      events: this.quotaEvents,
+      reservations: this.reservations,
+      windows: input.windows,
+      amount: input.amount,
+      kind: input.kind,
+      maxConcurrent: input.maxConcurrent,
+      ttlMs: input.ttlMs,
+      minPartial: input.minPartial,
+      id: crypto.randomUUID(),
+      now,
+    });
+    // Mutation above is synchronous; persistence can safely await now.
+    this.reservations = pruneReservations(this.reservations, now);
+    if (result.ok) {
+      this.reservations = [...this.reservations, result.reservation];
+      this.touch(now);
+      await this.persistQuota(now);
+      return {
+        ok: true as const,
+        reservationId: result.reservation.id,
+        held: result.reservation.amount,
+        partial: result.partial,
+        windows: result.windows,
+      };
+    }
+    return {
+      ok: false as const,
+      reason: result.reason,
+      windows: result.windows,
+    };
   }
 
+  /** Grow a hold before an extra upstream call; refreshes its expiry. */
+  async extendQuotaReservation(input: {
+    windows: QuotaWindowSpec[];
+    reservationId: string;
+    extra: number;
+    ttlMs: number;
+  }) {
+    const now = Date.now();
+    this.quotaEvents = pruneEvents(this.quotaEvents, input.windows, now);
+    const result = planExtend({
+      events: this.quotaEvents,
+      reservations: this.reservations,
+      windows: input.windows,
+      reservationId: input.reservationId,
+      extra: input.extra,
+      ttlMs: input.ttlMs,
+      now,
+    });
+    if (result.ok) {
+      this.reservations = result.reservations;
+      this.touch(now);
+      await this.persistQuota(now);
+    } else {
+      this.reservations = pruneReservations(this.reservations, now);
+    }
+    return result.ok
+      ? {
+          ok: true as const,
+          held: result.held,
+          partial: result.partial,
+          windows: result.windows,
+        }
+      : { ok: false as const, held: result.held, windows: result.windows };
+  }
+
+  /**
+   * Settle a reservation at the actual cost (refund the difference), or
+   * release it with actual=0. Failure paths settle at their minimum
+   * charge the same way. Also releases the concurrency slot.
+   */
+  async settleQuota(input: {
+    windows: QuotaWindowSpec[];
+    reservationId: string;
+    actual: number;
+  }) {
+    const now = Date.now();
+    const result = planSettle({
+      events: this.quotaEvents,
+      reservations: this.reservations,
+      windows: input.windows,
+      reservationId: input.reservationId,
+      actual: input.actual,
+      now,
+    });
+    this.quotaEvents = result.events;
+    this.reservations = result.reservations;
+    this.quotaTotalValue += result.charged;
+    this.touch(now);
+    await this.persistQuota(now);
+    return { charged: result.charged, windows: result.windows };
+  }
+
+  /**
+   * Legacy direct charge without a reservation. Kept for compatibility;
+   * capped at the smallest window limit so one call can never blow past
+   * a whole window. New AI paths reserve/settle instead.
+   */
   async chargeQuotaWindows({
     windows,
     cost,
   }: {
-    windows: Array<{ name: string; limit: number; windowMs: number }>;
+    windows: QuotaWindowSpec[];
     cost: number;
   }) {
     const now = Date.now();
-    const events = await this.loadQuotaEvents();
-    const maxWindow = Math.max(...windows.map((w) => w.windowMs));
-    this.quotaEvents = events.filter((e) => e.at > now - maxWindow);
-    const charged = Math.max(0, Math.ceil(cost));
-    this.quotaEvents.push({ at: now, cost: charged });
-    const total =
-      ((await this.ctx.storage.get<number>("quota-total")) ?? 0) + charged;
-    this.ctx.waitUntil(
-      Promise.all([
-        this.ctx.storage.put("quota-events", this.quotaEvents),
-        this.ctx.storage.put("quota-total", total),
-        this.ctx.storage.setAlarm(now + this.CLEANUP_INTERVAL),
-      ]),
-    );
-    return this.windowState(this.quotaEvents, windows, now);
+    const cap = windows.length ? Math.min(...windows.map((w) => w.limit)) : 0;
+    const charged = Math.max(0, Math.min(Math.ceil(cost), cap));
+    this.quotaEvents = pruneEvents(this.quotaEvents, windows, now);
+    if (charged > 0) this.quotaEvents.push({ at: now, cost: charged });
+    this.reservations = pruneReservations(this.reservations, now);
+    this.quotaTotalValue += charged;
+    this.touch(now);
+    await this.persistQuota(now);
+    return quotaWindowStates(this.quotaEvents, this.reservations, windows, now);
   }
 
   /**
-   * Admin quota reset: clear the rolling-window charge events so every
-   * window reads zero again. The all-time total is statistics, kept.
+   * Admin quota reset: clear charge events and any in-flight holds so
+   * every window reads zero again. The all-time total is statistics,
+   * kept. A request still in flight settles afterwards at its actual
+   * cost (its reservation is simply gone).
    */
   async resetQuotaWindows(): Promise<void> {
     this.quotaEvents = [];
-    await this.ctx.storage.put("quota-events", this.quotaEvents);
+    this.reservations = [];
+    this.touch(Date.now());
+    await this.persistQuota(Date.now());
   }
 
   /** All-time charged total for this bucket (admin usage view). */
   async quotaTotal(): Promise<number> {
-    return (await this.ctx.storage.get<number>("quota-total")) ?? 0;
+    return this.quotaTotalValue;
   }
 
   // 清理不活跃的数据
   async alarm() {
     const now = Date.now();
-    if (now - this.state.lastRefill > this.CLEANUP_INTERVAL) {
+    const lastSeen = Math.max(this.state.lastRefill, this.lastActivity);
+    if (now - lastSeen > this.CLEANUP_INTERVAL) {
       // The all-time quota total outlives the cleanup; everything else goes.
-      const total = await this.ctx.storage.get<number>("quota-total");
+      const total = this.quotaTotalValue;
       await this.ctx.storage.deleteAlarm();
       await this.ctx.storage.deleteAll();
+      this.state = { tokens: 0, lastRefill: 0 };
+      this.quotaEvents = [];
+      this.reservations = [];
+      this.lastActivity = 0;
       if (total) await this.ctx.storage.put("quota-total", total);
     } else {
       await this.ctx.storage.setAlarm(now + this.CLEANUP_INTERVAL);

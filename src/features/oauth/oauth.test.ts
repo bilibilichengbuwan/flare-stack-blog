@@ -3,6 +3,7 @@ import {
   OAUTH_REDIRECT_URI,
   parseAuthorizeParams,
   parseScopes,
+  validateRedirectUri,
   verifyPkce,
   type OAuthAppConfig,
 } from "./oauth-core";
@@ -110,5 +111,35 @@ describe("parseAuthorizeParams", () => {
     const missing = valid();
     missing.delete("code_challenge");
     expect(parseAuthorizeParams(missing, APP)).toBeNull();
+  });
+});
+
+describe("validateRedirectUri", () => {
+  it("accepts https, loopback http and app schemes", () => {
+    for (const uri of [
+      "https://example.com/callback",
+      "http://localhost:3000/callback",
+      "http://127.0.0.1/callback",
+      OAUTH_REDIRECT_URI,
+      "com.example.app://oauth/callback",
+    ])
+      expect(validateRedirectUri(uri)).toBe(true);
+  });
+  it("rejects dangerous and lookalike schemes", () => {
+    for (const uri of [
+      "javascript:alert(1)",
+      "data:text/html,<script>1</script>",
+      "vbscript:msgbox",
+      "file:///etc/passwd",
+      "blob:https://example.com/id",
+      "intent://scan#Intent;scheme=zxing;end",
+      "httpsx://example.com/callback",
+      "http-foo://example.com/callback",
+      "http://example.com/callback",
+      "https://user:pass@example.com/callback",
+      "https://example.com/callback#fragment",
+      "ab://callback",
+    ])
+      expect(validateRedirectUri(uri)).toBe(false);
   });
 });

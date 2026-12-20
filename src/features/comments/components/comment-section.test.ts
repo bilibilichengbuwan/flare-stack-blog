@@ -97,7 +97,6 @@ function comment(id: number, name: string, rootId: number | null = null) {
     postId: 1,
     momentId: null,
     content: `${name}'s comment`,
-    userId: name.toLowerCase(),
     status: "published" as const,
     rootId,
     replyToCommentId: rootId,
@@ -107,8 +106,8 @@ function comment(id: number, name: string, rootId: number | null = null) {
       id: name.toLowerCase(),
       name,
       image: null,
-      role: "user",
-      mutedAt: null,
+      isAdmin: false,
+      muted: false,
     },
   };
 }

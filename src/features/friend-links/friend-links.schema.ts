@@ -40,11 +40,19 @@ const FriendLinkWithUserSchema = FriendLinkSchema.extend({
   user: FriendLinkUserSchema.nullable(),
 });
 
+/**
+ * A friend-link URL, rendered as a public `href`/`src`: http(s) only, so a
+ * `javascript:`/`data:` URL can never be stored through create, submit or
+ * update. The render side re-checks rows stored before this rule.
+ */
+const httpUrlField = (message?: string) =>
+  z.url({ protocol: /^https?$/, ...(message ? { error: message } : {}) });
+
 const friendLinkFields = {
   siteName: z.string().min(1).max(100),
-  siteUrl: z.string().url(),
+  siteUrl: httpUrlField(),
   description: z.string().max(300).optional(),
-  logoUrl: z.union([z.literal(""), z.string().url()]).optional(),
+  logoUrl: z.union([z.literal(""), httpUrlField()]).optional(),
 };
 
 // The form schemas read their messages when a form creates them, so the errors
@@ -54,7 +62,7 @@ const createFriendLinkFormFields = () => ({
     .string()
     .min(1, m.friend_link_validation_required())
     .max(100, m.friend_link_validation_too_long({ max: 100 })),
-  siteUrl: z.string().url(m.friend_link_validation_invalid_url()),
+  siteUrl: httpUrlField(m.friend_link_validation_invalid_url()),
   description: z
     .string()
     .max(300, m.friend_link_validation_too_long({ max: 300 }))
@@ -62,7 +70,7 @@ const createFriendLinkFormFields = () => ({
   logoUrl: z
     .union([
       z.literal(""),
-      z.string().url(m.friend_link_validation_invalid_url()),
+      httpUrlField(m.friend_link_validation_invalid_url()),
     ])
     .optional(),
 });

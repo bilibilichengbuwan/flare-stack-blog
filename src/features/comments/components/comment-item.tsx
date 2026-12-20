@@ -2,7 +2,6 @@ import { ClientOnly } from "@tanstack/react-router";
 import { memo } from "react";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
 import type { CommentWithUser } from "@/features/comments/comments.schema";
-import { isMuted } from "@/features/muted-users/muted-users";
 import { useSession } from "@/features/auth/hooks/use-session";
 import { cn, formatDate } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -40,11 +39,11 @@ export const CommentItem = memo(
     const authorId = comment.user?.id;
     const authorName = comment.user?.name || m.comments_item_unknown_user();
     const isAdmin = session?.user.role === "admin";
-    const authorMuted = isMuted(comment.user?.mutedAt);
+    const authorMuted = comment.user?.muted ?? false;
     const actions: Array<ActionMenuItem> = [];
     if (
       !deleted &&
-      (session?.user.id === comment.userId || isAdmin) &&
+      ((authorId != null && session?.user.id === authorId) || isAdmin) &&
       onDelete
     )
       actions.push({
@@ -55,7 +54,7 @@ export const CommentItem = memo(
     if (
       isAdmin &&
       authorId &&
-      comment.user?.role !== "admin" &&
+      !comment.user?.isAdmin &&
       (authorMuted ? onUnmute : onMute)
     )
       actions.push({
@@ -89,7 +88,7 @@ export const CommentItem = memo(
                   ? m.comments_item_deleted_author()
                   : comment.user?.name || m.comments_item_anonymous()}
               </span>
-              {comment.user?.role === "admin" && !deleted && (
+              {comment.user?.isAdmin && !deleted && (
                 <Badge tone="primary" size="sm">
                   {m.comments_item_blogger()}
                 </Badge>

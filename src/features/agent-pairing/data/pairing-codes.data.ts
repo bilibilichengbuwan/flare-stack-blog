@@ -1,5 +1,5 @@
 import { and, eq, gt, isNull } from "drizzle-orm";
-import { PairingCodesTable } from "@/lib/db/schema";
+import { PairingCodesTable, user } from "@/lib/db/schema";
 
 /** The Admin's current Pairing Code, if one was ever generated. */
 export async function findPairingCode(db: DB, userId: string) {
@@ -77,6 +77,40 @@ export async function recordPairedApiKey(
       and(
         eq(PairingCodesTable.userId, values.userId),
         eq(PairingCodesTable.codeHash, values.codeHash),
+      ),
+    );
+}
+
+/** The role and ban state of the User who generated a code, read fresh. */
+export async function findCodeOwner(db: DB, userId: string) {
+  const [owner] = await db
+    .select({
+      role: user.role,
+      banned: user.banned,
+      banExpires: user.banExpires,
+    })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
+  return owner ?? null;
+}
+
+/**
+ * Kills a claimed code for good (its owner may no longer mint keys), so it
+ * cannot be exchanged later if the owner is reinstated within its TTL.
+ */
+export async function cancelClaimedPairingCode(
+  db: DB,
+  values: { userId: string; codeHash: string; now: Date },
+) {
+  await db
+    .update(PairingCodesTable)
+    .set({ cancelledAt: values.now })
+    .where(
+      and(
+        eq(PairingCodesTable.userId, values.userId),
+        eq(PairingCodesTable.codeHash, values.codeHash),
+        isNull(PairingCodesTable.apiKeyId),
       ),
     );
 }

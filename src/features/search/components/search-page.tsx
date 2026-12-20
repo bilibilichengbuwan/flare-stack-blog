@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SearchHighlight } from "@/features/search/components/search-highlight";
+import { SEARCH_QUERY_MAX_LENGTH } from "@/features/search/search.constants";
 import { m } from "@/paraglide/messages";
 import "./search-page.css";
 
@@ -72,6 +73,7 @@ export function SearchPage({
         ref={inputRef}
         size="lg"
         value={query}
+        maxLength={SEARCH_QUERY_MAX_LENGTH}
         aria-label={m.search_placeholder()}
         placeholder={m.search_placeholder()}
         onValueChange={onQueryChange}

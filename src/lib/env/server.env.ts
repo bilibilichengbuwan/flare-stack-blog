@@ -7,7 +7,15 @@ const domainSchema = z
   .regex(domainRegex, "Must be a valid domain (e.g., www.example.com)");
 
 const serverEnvSchema = z.object({
-  BETTER_AUTH_SECRET: z.string(),
+  // Signs session cookies and the cookie cache; a short secret is brute-
+  // forceable offline from any captured cookie. Docs tell deployers to
+  // generate 64 random characters (see docs/deployment.md).
+  BETTER_AUTH_SECRET: z.string().min(32),
+  // Bootstrap switch: "true" lets the very first User created become Admin.
+  // Default off, so a wiped/empty user table cannot hand Admin to whoever
+  // signs in first. New deployments set it for the first sign-in, then
+  // remove it. Existing deployments with Users are unaffected either way.
+  ALLOW_FIRST_USER_ADMIN: z.enum(["true", "false"]).optional(),
   BETTER_AUTH_URL: z.url(),
   LOCALE: localeSchema.catch("zh"),
   GITHUB_CLIENT_ID: z.string(),

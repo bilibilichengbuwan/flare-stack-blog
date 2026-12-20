@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
   adjustedExpiry,
+  confirmOrderPaid,
+  csvCell,
   DEFAULT_BILLING_SETTINGS,
   effectivePlan,
   grantedExpiry,
   normalizeBillingSettings,
+  ORDER_TTL_MS,
+  orderExpired,
+  parseDisplayAmountToCents,
+  type BillingStore,
+  type OrderRow,
 } from "./billing-core";
-import { EXCLUDED_REGION_CODES, PAID_REGIONS } from "./regions";
+import { EXCLUDED_REGION_CODES, isPaidRegion, PAID_REGIONS } from "./regions";
 
 describe("billing settings", () => {
   it("defaults to the owner-set prices and benefits", () => {
@@ -46,5 +53,86 @@ describe("service regions", () => {
       expect(PAID_REGIONS).not.toContain(code);
     expect(PAID_REGIONS).toContain("HK");
     expect(PAID_REGIONS).toContain("US");
+  });
+});
+
+describe("order expiry and amount parsing", () => {
+  const now = Date.UTC(2026, 11, 20);
+  it("expires pending orders after 2 hours", () => {
+    expect(orderExpired({ createdAt: now - ORDER_TTL_MS + 1 }, now)).toBe(
+      false,
+    );
+    expect(orderExpired({ createdAt: now - ORDER_TTL_MS - 1 }, now)).toBe(true);
+  });
+  it("parses display amounts to cents, failing closed otherwise", () => {
+    expect(parseDisplayAmountToCents("1.49")).toBe(149);
+    expect(parseDisplayAmountToCents("2.2")).toBe(220);
+    expect(parseDisplayAmountToCents(2.24)).toBe(224);
+    expect(parseDisplayAmountToCents("149")).toBe(14900); // whole units, not minor
+    for (const bad of ["", "1.499", "-1.00", "1,49", null, undefined, {}])
+      expect(parseDisplayAmountToCents(bad)).toBeNull();
+  });
+  it("confirmOrderPaid refuses expired and mismatched orders", async () => {
+    const order: OrderRow = {
+      id: "B1",
+      userId: "u1",
+      plan: "plus",
+      months: 12,
+      amountCents: 149,
+      status: "pending",
+      providerRef: null,
+      createdAt: now - ORDER_TTL_MS - 1,
+      paidAt: null,
+    };
+    let granted = false;
+    const store: BillingStore = {
+      getOrder: async () => order,
+      markOrderPaid: async () => {
+        granted = true;
+        return true;
+      },
+      getUserPlan: async () => null,
+      setUserPlan: async () => {
+        granted = true;
+      },
+      log: async () => {},
+    };
+    await expect(
+      confirmOrderPaid(
+        store,
+        order,
+        { tradeNo: "ORD_1", amountCents: 149 },
+        now,
+      ),
+    ).resolves.toBe("expired");
+    await expect(
+      confirmOrderPaid(
+        store,
+        { ...order, createdAt: now },
+        { tradeNo: "ORD_1", amountCents: 100 },
+        now,
+      ),
+    ).resolves.toBe("mismatch");
+    expect(granted).toBe(false);
+  });
+});
+
+describe("csvCell", () => {
+  it("quotes, doubles quotes and neutralises formulas", () => {
+    expect(csvCell("a@example.com")).toBe('"a@example.com"');
+    expect(csvCell('x"y')).toBe('"x""y"');
+    expect(csvCell("=2+5")).toBe(`"'=2+5"`);
+    expect(csvCell("@SUM(A1)")).toBe(`"'@SUM(A1)"`);
+    expect(csvCell("-cmd")).toBe(`"'-cmd"`);
+    expect(csvCell("a,b\nc")).toBe('"a,b\nc"');
+  });
+});
+
+describe("isPaidRegion whitelist", () => {
+  it("fails closed on CN, unsupported and unknown geography", () => {
+    expect(isPaidRegion("US")).toBe(true);
+    expect(isPaidRegion("HK")).toBe(true);
+    for (const code of ["CN", "RU", "IR", "KP", "AQ", null, undefined, ""])
+      expect(isPaidRegion(code)).toBe(false);
   });
 });

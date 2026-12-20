@@ -191,6 +191,6 @@ describe("Muted Users", () => {
       postId,
     });
     expect(listed.items.some((item) => item.id === comment.id)).toBe(true);
-    expect(listed.items[0]?.user?.mutedAt).toBeTruthy();
+    expect(listed.items[0]?.user?.muted).toBe(true);
   });
 });

@@ -22,6 +22,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
 import { PickRow } from "@/components/ui/pick-row";
 import { Skeleton } from "@/components/ui/skeleton";
+import { safeHttpUrl } from "@/features/friend-links/friend-link-url";
 import type { FriendLinkWithUser } from "@/features/friend-links/friend-links.schema";
 import { useContentMotion, useMediaQuery } from "@/hooks/use-motion";
 import { formatDate } from "@/lib/utils";
@@ -31,7 +32,7 @@ type Link = FriendLinkWithUser;
 
 function Logo({ link }: { link: Link }) {
   const [failed, setFailed] = useState(false);
-  const logoUrl = link.logoUrl || link.user?.image;
+  const logoUrl = safeHttpUrl(link.logoUrl) || link.user?.image;
   useEffect(() => setFailed(false), [logoUrl]);
   return (
     <span className="friend-logo">
@@ -295,7 +296,7 @@ export function FriendLinkReview({
                 <div>
                   <h2>{selected.siteName}</h2>
                   <a
-                    href={selected.siteUrl}
+                    href={safeHttpUrl(selected.siteUrl)}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={`${m.friend_review_visit()} ${host(selected.siteUrl)}`}

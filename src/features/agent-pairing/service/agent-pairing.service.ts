@@ -114,6 +114,23 @@ export async function exchangePairingCode(
   });
   if (!userId) return err({ reason: "PAIRING_CODE_NOT_FOUND" });
 
+  // The code was generated while its owner was an Admin; re-check that
+  // still holds at exchange time. A demoted or banned owner must not mint
+  // a fresh Admin key through a code issued earlier. The refusal is the
+  // same not-found as a wrong code, and the code is killed, not released.
+  const owner = await PairingCodeRepo.findCodeOwner(context.db, userId);
+  const ownerBanned =
+    Boolean(owner?.banned) &&
+    !(owner?.banExpires && owner.banExpires.getTime() <= Date.now());
+  if (!owner || owner.role !== "admin" || ownerBanned) {
+    await PairingCodeRepo.cancelClaimedPairingCode(context.db, {
+      userId,
+      codeHash,
+      now,
+    });
+    return err({ reason: "PAIRING_CODE_NOT_FOUND" });
+  }
+
   const metadata: PairedApiKeyMetadata = {
     source: "pairing",
     agentName: input.agentName,

@@ -1,5 +1,6 @@
 import { ExternalLink, Globe } from "lucide-react";
 import { useState } from "react";
+import { safeHttpUrl } from "@/features/friend-links/friend-link-url";
 import type { FriendLinkWithUser } from "@/features/friend-links/friend-links.schema";
 import { m } from "@/paraglide/messages";
 
@@ -9,13 +10,14 @@ export function FriendCard({
   link: Omit<FriendLinkWithUser, "createdAt" | "updatedAt">;
 }) {
   const [failedSources, setFailedSources] = useState<string[]>([]);
-  const avatarUrl = [link.logoUrl, link.user?.image].find(
+  // A row stored before the http(s) rule renders without a live link.
+  const avatarUrl = [safeHttpUrl(link.logoUrl), link.user?.image].find(
     (src): src is string => !!src && !failedSources.includes(src),
   );
   const description = link.description || m.friend_links_unknown_site();
   return (
     <a
-      href={link.siteUrl}
+      href={safeHttpUrl(link.siteUrl)}
       target="_blank"
       rel="noopener noreferrer"
       className="friend-entry"

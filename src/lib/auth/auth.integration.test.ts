@@ -8,6 +8,7 @@ import { account, user } from "@/lib/db/schema";
 import { handleAuthRequest } from "@/lib/http/handle-auth-request";
 
 vi.mock("@/lib/turnstile", () => ({
+  turnstileGate: () => ({ mode: "enforce", secretKey: "test-secret" }),
   verifyTurnstileToken: vi.fn(() => Promise.resolve({ success: true })),
 }));
 
@@ -172,9 +173,29 @@ describe("password sign-in", () => {
 });
 
 describe("first User is Admin", () => {
-  it("assigns admin to the first created User only", async () => {
+  it("grants Admin to nobody while the bootstrap switch is off", async () => {
     const context = createTestContext();
     const auth = getAuth({ db: context.db, env });
+
+    const otp = await sendCode("first-off@example.com");
+    await auth.api.signInEmailOTP({
+      body: { email: "first-off@example.com", otp },
+    });
+
+    const [first] = await context.db
+      .select({ role: user.role })
+      .from(user)
+      .where(eq(user.email, "first-off@example.com"))
+      .limit(1);
+    expect(first?.role).not.toBe("admin");
+  });
+
+  it("assigns admin to the first created User only when opted in", async () => {
+    const context = createTestContext();
+    const auth = getAuth({
+      db: context.db,
+      env: { ...env, ALLOW_FIRST_USER_ADMIN: "true" } as Env,
+    });
 
     const firstOtp = await sendCode("first@example.com");
     await auth.api.signInEmailOTP({
@@ -199,5 +220,57 @@ describe("first User is Admin", () => {
       .where(eq(user.email, "second@example.com"))
       .limit(1);
     expect(second?.role).not.toBe("admin");
+  });
+});
+
+describe("admin plugin HTTP endpoints", () => {
+  const adminPaths = [
+    "/admin/create-user",
+    "/admin/list-users",
+    "/admin/get-user",
+    "/admin/update-user",
+    "/admin/remove-user",
+    "/admin/set-role",
+    "/admin/set-user-password",
+    "/admin/ban-user",
+    "/admin/unban-user",
+    "/admin/list-user-sessions",
+    "/admin/revoke-user-session",
+    "/admin/revoke-user-sessions",
+    "/admin/impersonate-user",
+    "/admin/stop-impersonating",
+    "/admin/has-permission",
+  ];
+
+  it("answers 404 for every one of them over HTTP", async () => {
+    for (const [index, path] of adminPaths.entries()) {
+      const res = await handleAuthRequest(
+        new Request(`http://localhost:3000/api/auth${path}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            // A fresh IP per path keeps the per-IP auth limit out of the way.
+            "cf-connecting-ip": `203.0.114.${index}`,
+          },
+          body: JSON.stringify({}),
+        }),
+        env,
+      );
+      expect(res.status, path).toBe(404);
+    }
+  });
+
+  it("leaves internal auth.api calls working", async () => {
+    const context = createTestContext();
+    const auth = getAuth({ db: context.db, env });
+
+    const created = await auth.api.createUser({
+      body: {
+        email: "internal@example.com",
+        password: "a-long-enough-password",
+        name: "Internal",
+      },
+    });
+    expect(created.user.email).toBe("internal@example.com");
   });
 });

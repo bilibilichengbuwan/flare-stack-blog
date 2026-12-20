@@ -5,9 +5,18 @@ import {
 } from "@/features/search/search.schema";
 import * as SearchService from "@/features/search/service/search.service";
 import { z } from "zod";
-import { adminProcedure, publicProcedure } from "@/lib/orpc/procedure";
+import {
+  adminProcedure,
+  publicProcedure,
+  rateLimitErrors,
+  withRateLimit,
+} from "@/lib/orpc/procedure";
 
 const search = publicProcedure
+  .errors(rateLimitErrors)
+  // Public and index-scanning, so one IP gets a bounded number of searches;
+  // the search page debounces typing and caches repeats well under this.
+  .use(withRateLimit({ capacity: 60, interval: "1m", key: "search" }))
   .route({
     method: "GET",
     path: "/search",

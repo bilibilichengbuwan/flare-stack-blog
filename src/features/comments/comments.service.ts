@@ -115,6 +115,35 @@ export async function getRootComments(
   };
 }
 
+/**
+ * A listed Comment as public APIs return it: the author's `role` and
+ * `mutedAt` become the derived `isAdmin` / `muted` flags and go no further.
+ */
+function toPublicComment<
+  T extends {
+    user: {
+      id: string | null;
+      name: string | null;
+      image: string | null;
+      role: string | null;
+      mutedAt: Date | null;
+    } | null;
+  },
+>(row: T) {
+  const { user: author, ...comment } = row;
+  return {
+    ...comment,
+    // A deleted author's join comes back null and stays null.
+    user: author && {
+      id: author.id,
+      name: author.name,
+      image: author.image,
+      isAdmin: author.role === "admin",
+      muted: isMuted(author.mutedAt),
+    },
+  };
+}
+
 async function withReplyCountsAndPreviews(
   db: DB,
   target: CommentTarget,
@@ -129,9 +158,12 @@ async function withReplyCountsAndPreviews(
   return items.map((item) => {
     const replyCount = replyCounts.get(item.id) ?? 0;
     return {
-      ...item,
+      ...toPublicComment(item),
       replyCount,
-      replies: replyCount === 0 ? [] : (previews.get(item.id) ?? []),
+      replies:
+        replyCount === 0
+          ? []
+          : (previews.get(item.id) ?? []).map(toPublicComment),
     };
   });
 }
@@ -194,7 +226,7 @@ export async function getRepliesByRootId(
     },
   );
 
-  return { items, total };
+  return { items: items.map(toPublicComment), total };
 }
 
 /**
@@ -357,7 +389,7 @@ export async function createComment(
     });
   }
 
-  const { handledAt: _private, ...publicComment } = comment;
+  const { handledAt: _private, userId: _author, ...publicComment } = comment;
   return ok(publicComment);
 }
 
@@ -519,7 +551,11 @@ export async function getMyComments(
   );
   return rows.map(
     ({ comment, postSlug, momentText, momentStartsWithVideo }) => {
-      const { handledAt: _private, ...publicComment } = comment;
+      const {
+        handledAt: _private,
+        userId: _author,
+        ...publicComment
+      } = comment;
       if (comment.momentId !== null && momentText !== null) {
         return {
           ...publicComment,

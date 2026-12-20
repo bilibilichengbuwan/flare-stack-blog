@@ -1,0 +1,146 @@
+import { describe, expect, it } from "vitest";
+import {
+  contentManifest,
+  cooldownBlocks,
+  isOwnerDomain,
+  publishBodyCap,
+  readJsonCapped,
+  sslBackoffMs,
+} from "./hosting-guard.server";
+
+describe("owner domain blacklist", () => {
+  it("blocks every owner domain and its subdomains", () => {
+    for (const domain of [
+      "chengbuwan.com",
+      "www.chengbuwan.com",
+      "freessl.chengbuwan.com",
+      "chengbuwan.ink",
+      "a.b.chengbuwan.ink",
+      "chengbuwan.xyz",
+      "host.chengbuwan.xyz",
+      "hello.host.chengbuwan.xyz",
+      "chengbuwan.de5.net",
+      "x.chengbuwan.de5.net",
+      "chengbuwan.dpdns.org",
+      "x.chengbuwan.dpdns.org",
+      "lsywang.top",
+      "mail.lsywang.top",
+      "yulancloud.us.ci",
+      "eu.yulancloud.us.ci",
+      "yulankeji.cn",
+      "www.yulankeji.cn",
+    ]) {
+      expect(isOwnerDomain(domain), domain).toBe(true);
+    }
+  });
+
+  it("does not block lookalikes or other people's free subdomains", () => {
+    for (const domain of [
+      "example.com",
+      "evil-chengbuwan.com",
+      "chengbuwan.com.evil.com",
+      "notchengbuwan.xyz",
+      "someone-else.de5.net",
+      "someone-else.dpdns.org",
+      "yulancloud.example.com",
+    ]) {
+      expect(isOwnerDomain(domain), domain).toBe(false);
+    }
+  });
+});
+
+describe("capped JSON body", () => {
+  it("rejects by Content-Length before reading", async () => {
+    const request = new Request("https://example.invalid/", {
+      method: "POST",
+      headers: { "content-length": "999999" },
+      body: "{}",
+    });
+    const result = await readJsonCapped(request, 1024);
+    expect(result).toMatchObject({ ok: false, status: 413 });
+  });
+
+  it("rejects by actual streamed length", async () => {
+    const request = new Request("https://example.invalid/", {
+      method: "POST",
+      body: JSON.stringify({ code: "x".repeat(4096) }),
+    });
+    const result = await readJsonCapped(request, 1024);
+    expect(result).toMatchObject({ ok: false, status: 413 });
+  });
+
+  it("accepts a small object and refuses non-objects", async () => {
+    const ok = await readJsonCapped(
+      new Request("https://example.invalid/", {
+        method: "POST",
+        body: JSON.stringify({ slug: "hello" }),
+      }),
+      1024,
+    );
+    expect(ok).toEqual({ ok: true, body: { slug: "hello" } });
+    const bad = await readJsonCapped(
+      new Request("https://example.invalid/", {
+        method: "POST",
+        body: "[1,2,3]",
+      }),
+      1024,
+    );
+    expect(bad).toMatchObject({ ok: false, status: 400 });
+  });
+
+  it("scales the publish cap with the plan", () => {
+    const free = publishBodyCap(5 * 1024 * 1024);
+    const pro = publishBodyCap(20 * 1024 * 1024);
+    expect(pro).toBeGreaterThan(free);
+    // Base64 of the largest valid zip (fileBytes + 3MB) must fit.
+    expect(free).toBeGreaterThan(((5 + 3) * 1024 * 1024 * 4) / 3);
+  });
+});
+
+describe("content manifest hash", () => {
+  const enc = new TextEncoder();
+  it("is order-insensitive but content- and path-sensitive", async () => {
+    const a = await contentManifest([
+      { path: "index.html", data: enc.encode("<h1>hi</h1>") },
+      { path: "a.css", data: enc.encode("body{}") },
+    ]);
+    const b = await contentManifest([
+      { path: "a.css", data: enc.encode("body{}") },
+      { path: "index.html", data: enc.encode("<h1>hi</h1>") },
+    ]);
+    expect(a.contentHash).toBe(b.contentHash);
+    expect(a.manifest.map((m) => m.path)).toEqual(["a.css", "index.html"]);
+
+    const changed = await contentManifest([
+      { path: "index.html", data: enc.encode("<h1>bye</h1>") },
+      { path: "a.css", data: enc.encode("body{}") },
+    ]);
+    expect(changed.contentHash).not.toBe(a.contentHash);
+
+    const renamed = await contentManifest([
+      { path: "index.html", data: enc.encode("<h1>hi</h1>") },
+      { path: "b.css", data: enc.encode("body{}") },
+    ]);
+    expect(renamed.contentHash).not.toBe(a.contentHash);
+  });
+});
+
+describe("slug cooldown", () => {
+  it("blocks others, lets the previous owner reclaim, then expires", () => {
+    const cooldown = { until: 10_000, ownerId: "owner-1", at: 0 };
+    expect(cooldownBlocks(cooldown, "someone-else", 5_000)).toBe(true);
+    expect(cooldownBlocks(cooldown, "owner-1", 5_000)).toBe(false);
+    expect(cooldownBlocks(cooldown, "someone-else", 10_001)).toBe(false);
+    expect(cooldownBlocks(null, "someone-else", 5_000)).toBe(false);
+  });
+});
+
+describe("ssl failure backoff", () => {
+  it("doubles from 15m and caps at 24h", () => {
+    expect(sslBackoffMs(0)).toBe(0);
+    expect(sslBackoffMs(1)).toBe(15 * 60_000);
+    expect(sslBackoffMs(2)).toBe(30 * 60_000);
+    expect(sslBackoffMs(3)).toBe(60 * 60_000);
+    expect(sslBackoffMs(20)).toBe(24 * 3600_000);
+  });
+});

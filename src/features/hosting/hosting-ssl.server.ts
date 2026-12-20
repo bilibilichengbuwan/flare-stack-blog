@@ -3,6 +3,12 @@ import { getDb } from "@/lib/db";
 import { hostedSite, hostedSiteCert } from "@/lib/db/schema/hosting.table";
 import { serverEnv } from "@/lib/env/server.env";
 import {
+  metaDelete,
+  metaGet,
+  metaSet,
+  sslBackoffMs,
+} from "./hosting-guard.server";
+import {
   edgeOneApplyFreeCert,
   edgeOneCertState,
   edgeOneConfigured,
@@ -115,7 +121,10 @@ async function createCsrAndKey(
     0xa0,
     tlv(0x30, concat(oid("1.2.840.113549.1.9.14"), tlv(0x31, extensions))),
   );
-  const cri = tlv(0x30, concat(tlv(0x02, new Uint8Array([0])), name, spki, attributes));
+  const cri = tlv(
+    0x30,
+    concat(tlv(0x02, new Uint8Array([0])), name, spki, attributes),
+  );
   const raw = new Uint8Array(
     await crypto.subtle.sign(
       { name: "ECDSA", hash: "SHA-256" },
@@ -232,11 +241,13 @@ export function sslPayload(row: CertRow | null | undefined) {
     forceHttps: row.forceHttps,
     sslError: row.error,
     sslDnsName:
-      row.status === "pending_dns" && row.challengeToken?.startsWith("_acme-challenge.")
+      row.status === "pending_dns" &&
+      row.challengeToken?.startsWith("_acme-challenge.")
         ? row.challengeToken
         : null,
     sslDnsValue:
-      row.status === "pending_dns" && row.challengeToken?.startsWith("_acme-challenge.")
+      row.status === "pending_dns" &&
+      row.challengeToken?.startsWith("_acme-challenge.")
         ? row.challengeContent
         : null,
   };
@@ -264,6 +275,47 @@ export async function getCert(env: Env, siteId: number) {
   });
 }
 
+interface SslBackoff {
+  fails: number;
+  nextAt: number;
+  domain: string;
+}
+
+/**
+ * CA-order failure backoff, stored per site in hosting_meta. Every
+ * failed order (freessl or EdgeOne, at order time or at validation)
+ * pushes the next allowed attempt out (15m doubling to 24h), so a
+ * user mashing retry — or the daily cron — cannot burn CA quota
+ * (Let's Encrypt duplicate/failed-validation limits) in a loop.
+ * A successful order creation clears it.
+ */
+async function sslBackoffState(
+  env: Env,
+  siteId: number,
+  domain: string,
+): Promise<{ retryAfterMs: number }> {
+  const state = await metaGet<SslBackoff>(env, `ssl_backoff:${siteId}`);
+  if (!state || state.domain !== domain) return { retryAfterMs: 0 };
+  return { retryAfterMs: Math.max(0, state.nextAt - Date.now()) };
+}
+
+async function recordSslFailure(
+  env: Env,
+  siteId: number,
+  domain: string,
+): Promise<void> {
+  const prev = await metaGet<SslBackoff>(env, `ssl_backoff:${siteId}`);
+  const fails = (prev && prev.domain === domain ? prev.fails : 0) + 1;
+  await metaSet(env, `ssl_backoff:${siteId}`, {
+    fails,
+    nextAt: Date.now() + sslBackoffMs(fails),
+    domain,
+  } satisfies SslBackoff).catch(() => undefined);
+}
+
+async function clearSslBackoff(env: Env, siteId: number): Promise<void> {
+  await metaDelete(env, `ssl_backoff:${siteId}`).catch(() => undefined);
+}
 
 /** Has the user published the dns-01 TXT record yet? Checked via DoH;
  *  issuance does not require the domain to point at us. */
@@ -271,7 +323,10 @@ async function txtPublished(name: string, value: string): Promise<boolean> {
   try {
     const res = await fetch(
       `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=TXT`,
-      { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(10_000) },
+      {
+        headers: { accept: "application/dns-json" },
+        signal: AbortSignal.timeout(10_000),
+      },
     );
     const data = (await res.json()) as { Answer?: Array<{ data?: string }> };
     return (data.Answer ?? []).some(
@@ -296,7 +351,22 @@ export async function startSslIssuance(
     token: string,
     content: string,
   ) => Promise<boolean>,
-): Promise<{ ok: boolean; status: SslStatus; message: string }> {
+): Promise<{
+  ok: boolean;
+  status: SslStatus;
+  message: string;
+  retryAfterMs?: number;
+}> {
+  const backoff = await sslBackoffState(env, site.id, site.customDomain);
+  if (backoff.retryAfterMs > 0) {
+    const minutes = Math.ceil(backoff.retryAfterMs / 60_000);
+    return {
+      ok: false,
+      status: "failed",
+      message: `证书申请失败次数较多，请约 ${minutes} 分钟后再重试（避免触发 CA 限额）。`,
+      retryAfterMs: backoff.retryAfterMs,
+    };
+  }
   // Domains inside our EdgeOne zone: API applies + deploys the free
   // cert with automatic validation. Other custom domains: freessl.
   if (
@@ -312,9 +382,19 @@ export async function startSslIssuance(
       freesslOrderId: "edgeone",
       error: applied.ok ? null : (applied.error ?? "EdgeOne 申请失败。"),
     });
+    if (applied.ok) await clearSslBackoff(env, site.id);
+    else await recordSslFailure(env, site.id, site.customDomain);
     return applied.ok
-      ? { ok: true, status: "issuing", message: "已通过 API 申请免费证书，签发中。" }
-      : { ok: false, status: "failed", message: applied.error ?? "EdgeOne 申请失败。" };
+      ? {
+          ok: true,
+          status: "issuing",
+          message: "已通过 API 申请免费证书，签发中。",
+        }
+      : {
+          ok: false,
+          status: "failed",
+          message: applied.error ?? "EdgeOne 申请失败。",
+        };
   }
   const { csrB64, keyPem } = await createCsrAndKey(site.customDomain);
   const order = await freessl(env, "POST", "/api/orders", {
@@ -329,7 +409,12 @@ export async function startSslIssuance(
     name?: string;
     value?: string;
   }>;
-  if (order.status !== 200 || !orderObj?.id || !challenges[0]?.name || !challenges[0]?.value) {
+  if (
+    order.status !== 200 ||
+    !orderObj?.id ||
+    !challenges[0]?.name ||
+    !challenges[0]?.value
+  ) {
     const message =
       typeof order.data.error === "string"
         ? order.data.error
@@ -340,6 +425,7 @@ export async function startSslIssuance(
       status: "failed",
       error: message,
     });
+    await recordSslFailure(env, site.id, site.customDomain);
     return { ok: false, status: "failed", message };
   }
   const txtName = challenges[0].name;
@@ -356,6 +442,7 @@ export async function startSslIssuance(
     expiresAt: null,
     error: PENDING_DNS_MSG,
   });
+  await clearSslBackoff(env, site.id);
   if (!(await txtPublished(txtName, txtValue))) {
     return { ok: true, status: "pending_dns", message: PENDING_DNS_MSG };
   }
@@ -393,6 +480,7 @@ export async function pollSslIssuance(
         status: "failed",
         error: state.error,
       });
+      await recordSslFailure(env, cert.siteId, cert.domain);
       return "failed";
     }
     return "issuing";
@@ -460,6 +548,7 @@ export async function pollSslIssuance(
       status: "failed",
       error: order.error || "域名验证失败，确认 TXT 记录已添加后重试。",
     });
+    await recordSslFailure(env, cert.siteId, cert.domain);
     return "failed";
   }
   return "issuing";
@@ -480,7 +569,11 @@ export async function runSslMaintenance(
   for (const cert of rows) {
     if (!cert.enabled) continue;
     try {
-      if (cert.status === "challenge" || cert.status === "issuing" || cert.status === "pending_dns") {
+      if (
+        cert.status === "challenge" ||
+        cert.status === "issuing" ||
+        cert.status === "pending_dns"
+      ) {
         await pollSslIssuance(env, cert);
       } else if (
         cert.status === "issued" &&

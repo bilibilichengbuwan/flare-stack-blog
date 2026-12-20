@@ -62,6 +62,31 @@ describe("Friend Link input schemas", () => {
     },
   );
 
+  it.each([
+    ["submit", SubmitFriendLinkInputSchema, { id: 1, ...listing }],
+    ["create", CreateFriendLinkInputSchema, listing],
+    ["update", UpdateFriendLinkInputSchema, { id: 1, ...listing }],
+  ] as const)(
+    "refuses non-http(s) site and logo URLs for %s",
+    (_, schema, input) => {
+      for (const siteUrl of [
+        "javascript:alert(1)",
+        "JaVaScRiPt:alert(1)",
+        "data:text/html,<script>alert(1)</script>",
+        "vbscript:msgbox(1)",
+        "ftp://example.com",
+      ]) {
+        expect(schema.safeParse({ ...input, siteUrl }).success).toBe(false);
+      }
+      expect(
+        schema.safeParse({ ...input, logoUrl: "javascript:alert(1)" }).success,
+      ).toBe(false);
+      expect(
+        schema.safeParse({ ...input, siteUrl: "http://example.com" }).success,
+      ).toBe(true);
+    },
+  );
+
   it("keeps submission, manual creation, and partial update IDs distinct", () => {
     expect(SubmitFriendLinkInputSchema.parse(listing)).toEqual(listing);
     expect(SubmitFriendLinkInputSchema.parse({ id: 1, ...listing })).toEqual({

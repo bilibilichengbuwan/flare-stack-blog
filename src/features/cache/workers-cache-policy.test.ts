@@ -139,13 +139,31 @@ describe("workersEdgeCacheKey", () => {
   it("prefixes pages with the build so a deploy starts fresh", () => {
     expect(
       workersEdgeCacheKey("https://blog.example/post/hello?x=1", "", "b1"),
-    ).toBe("/_build/b1/post/hello");
+    ).toBe("/_build/b1/zh/post/hello");
     expect(workersEdgeCacheKey("https://blog.example/?page=2", "", "b1")).toBe(
-      "/_build/b1/?page=2",
+      "/_build/b1/zh/?page=2",
     );
     expect(workersEdgeCacheKey("https://blog.example/stats.js", "", "b1")).toBe(
-      "/_build/b1/stats.js",
+      "/_build/b1/zh/stats.js",
     );
+  });
+
+  it("separates locales so one language is not served to the other", () => {
+    const url = "https://blog.example/post/hello";
+    expect(workersEdgeCacheKey(url, "", "b1", "en")).toBe(
+      "/_build/b1/en/post/hello",
+    );
+    expect(workersEdgeCacheKey(url, "", "b1", "zh")).not.toBe(
+      workersEdgeCacheKey(url, "", "b1", "en"),
+    );
+    // An unknown locale falls back to the base one instead of minting keys.
+    expect(workersEdgeCacheKey(url, "", "b1", "fr")).toBe(
+      workersEdgeCacheKey(url, "", "b1", "zh"),
+    );
+    // Images do not vary by locale.
+    expect(
+      workersEdgeCacheKey("https://blog.example/images/a.png", "", "b1", "en"),
+    ).toBe("/images/a.png");
   });
 
   it("keeps image keys the same across builds", () => {
@@ -265,6 +283,8 @@ describe("workersCachePolicy", () => {
     expect(workersCachePolicy("/admin/posts")).toEqual({ cache: "private" });
     expect(workersCachePolicy("/unsubscribe")).toEqual({ cache: "private" });
     expect(workersCachePolicy("/login")).toEqual({ cache: "private" });
+    // Search results depend on `q`, which is not in the cache key.
+    expect(workersCachePolicy("/search")).toEqual({ cache: "private" });
     expect(workersCachePolicy("/profile")).toEqual({ cache: "private" });
   });
 });
@@ -404,7 +424,6 @@ describe("purgeOptionsFor", () => {
       "/posts",
       "/post/hello",
       "/friend-links",
-      "/search",
     ]) {
       const policy = workersCachePolicy(path);
       if (policy.cache !== "public") throw new Error(`${path} must be public`);
@@ -491,7 +510,7 @@ describe("Theme previews and the cache", () => {
     expect(workersCacheRoute(request, "b1")).toEqual({
       cache: "lookup",
       request,
-      cacheKey: "/_build/b1/posts?tagName=rust",
+      cacheKey: "/_build/b1/zh/posts?tagName=rust",
     });
   });
 
@@ -571,7 +590,7 @@ describe("Theme previews and the cache", () => {
       expect(anonymous.cache).toBe("lookup");
       if (anonymous.cache !== "lookup") return;
       expect(anonymous.request.url).toBe("https://blog.example/");
-      expect(anonymous.cacheKey).toBe("/_build/b1/");
+      expect(anonymous.cacheKey).toBe("/_build/b1/zh/");
     }
   });
 

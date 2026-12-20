@@ -18,6 +18,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { StatusIcon } from "@/components/ui/status-icon";
 import type { FriendLink } from "@/lib/db/schema";
 import { useContentMotion } from "@/hooks/use-motion";
+import { safeHttpUrl } from "../friend-link-url";
 import { useFriendLinkSubmitForm } from "../hooks/use-friend-link-submit-form";
 import { StatusText } from "@/components/ui/status-text";
 import { m } from "@/paraglide/messages";
@@ -115,11 +116,11 @@ export function SubmitFriendLinkPage({
                   : m.friend_apply_rejected_desc()}
             </p>
             <div className="friend-application-site">
-              <SiteIcon src={current.logoUrl || ""} />
+              <SiteIcon src={safeHttpUrl(current.logoUrl) || ""} />
               <div>
                 <strong>{current.siteName}</strong>
                 <a
-                  href={current.siteUrl}
+                  href={safeHttpUrl(current.siteUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -301,7 +302,7 @@ function LogoUrlInput({
   return (
     <div className="friend-application-logo">
       <Input {...props} />
-      <SiteIcon src={preview} />
+      <SiteIcon src={safeHttpUrl(preview) || ""} />
     </div>
   );
 }

@@ -142,6 +142,17 @@ export async function banUser(
   // Existing sign-ins die now; the ban also blocks new ones at session
   // creation (Better Auth admin plugin) and on the AI API (ai.server).
   await AiUsersRepo.deleteUserSessions(context.db, target.id);
+  // Ban linkage: the account's hosted sites go offline with it.
+  // Dynamic import avoids a module cycle; failure must not block the ban.
+  try {
+    const { disableSitesForBannedUser } =
+      await import("@/features/hosting/hosting.server");
+    await disableSitesForBannedUser(context.env, target.id);
+  } catch (error) {
+    console.log(
+      `ban site-disable failed err=${error instanceof Error ? error.message : "unknown"}`,
+    );
+  }
   const mail = await sendBanEmail(context, target, reason);
   await AiUsersRepo.insertBanLog(context.db, {
     userId: target.id,

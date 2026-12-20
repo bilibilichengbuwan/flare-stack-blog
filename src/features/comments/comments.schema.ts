@@ -8,7 +8,10 @@ import { coercedDate } from "@/lib/orpc/dates";
 import { PathIdSchema } from "@/lib/orpc/path-ids";
 import type { Equal, Expect } from "@/lib/type-equal";
 
-/** A Comment as public APIs return it; when an Admin handled it stays private. */
+/**
+ * A Comment as public APIs return it. `handledAt` (when an Admin handled it)
+ * and `userId` stay private; the author is named by the joined `user` below.
+ */
 export const CommentSelectSchema = z.object({
   id: z.int(),
   content: z.string().nullable(),
@@ -23,19 +26,18 @@ export const CommentSelectSchema = z.object({
     .int()
     .describe("The Moment the Comment is on; null for a Post's Comment.")
     .nullable(),
-  userId: z.string().nullable(),
   createdAt: coercedDate,
   updatedAt: coercedDate,
 });
 
 /**
  * Fails to compile when a column of `comments` is missing from the schema or
- * reads differently. `handledAt` is left out: it is Admin-only.
+ * reads differently. `handledAt` and `userId` are left out: Admin-only.
  */
 export type CommentSelectMatchesTable = Expect<
   Equal<
     z.output<typeof CommentSelectSchema>,
-    Omit<typeof CommentsTable.$inferSelect, "handledAt">
+    Omit<typeof CommentsTable.$inferSelect, "handledAt" | "userId">
   >
 >;
 
@@ -67,7 +69,9 @@ function threadInput<T extends CommentTargetShape>(target: T) {
 }
 
 // Authed User API Schemas
-const CommentBodySchema = z.string().trim().min(1);
+/** Longest Comment body a reader may post, in characters after trimming. */
+export const COMMENT_BODY_MAX_LENGTH = 5000;
+const CommentBodySchema = z.string().trim().min(1).max(COMMENT_BODY_MAX_LENGTH);
 
 function createInput<T extends CommentTargetShape>(target: T) {
   return z.object({
@@ -78,13 +82,18 @@ function createInput<T extends CommentTargetShape>(target: T) {
   });
 }
 
-// User info schema for joined queries
+/**
+ * The author as public APIs name them. `role` and `mutedAt` stay private:
+ * readers only need the derived `isAdmin` (the blogger badge) and `muted`
+ * flags. `id` stays because the reader's own Comments are recognised by it
+ * and an Admin mutes by it from the thread; the Admin APIs keep the rest.
+ */
 const CommentUserSchema = z.object({
   id: z.string().nullable(),
   name: z.string().nullable(),
   image: z.string().nullable(),
-  role: z.string().nullable(),
-  mutedAt: coercedDate.nullable(),
+  isAdmin: z.boolean(),
+  muted: z.boolean(),
 });
 
 const CommentWithUserSchema = CommentSelectSchema.extend({

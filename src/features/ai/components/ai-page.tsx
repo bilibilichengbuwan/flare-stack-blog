@@ -139,7 +139,10 @@ export function AiPage() {
   const [chatBusy, setChatBusy] = useState(false);
   const [chatElapsed, setChatElapsed] = useState(0);
   useEffect(() => {
-    if (!chatBusy) { setChatElapsed(0); return; }
+    if (!chatBusy) {
+      setChatElapsed(0);
+      return;
+    }
     const started = Date.now();
     const timer = setInterval(
       () => setChatElapsed(Math.floor((Date.now() - started) / 1000)),

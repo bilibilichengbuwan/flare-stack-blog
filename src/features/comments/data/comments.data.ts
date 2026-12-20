@@ -24,6 +24,11 @@ import { momentStartsWithVideo } from "@/features/moments/data/moments.data";
 import type { CommentStatus } from "@/lib/db/schema";
 import { CommentsTable, MomentsTable, PostsTable, user } from "@/lib/db/schema";
 
+/**
+ * What a public Comment list reads. `user.role` / `user.mutedAt` are read
+ * only so the service can derive the public `isAdmin` / `muted` flags; they
+ * never reach an API response, and neither does the Comment's `userId`.
+ */
 const commentListColumns = {
   id: CommentsTable.id,
   content: CommentsTable.content,
@@ -31,7 +36,6 @@ const commentListColumns = {
   replyToCommentId: CommentsTable.replyToCommentId,
   postId: CommentsTable.postId,
   momentId: CommentsTable.momentId,
-  userId: CommentsTable.userId,
   status: CommentsTable.status,
   createdAt: CommentsTable.createdAt,
   updatedAt: CommentsTable.updatedAt,

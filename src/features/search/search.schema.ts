@@ -1,9 +1,14 @@
 import { z } from "zod";
 import { NullableJsonContentSchema } from "@/features/posts/schema/json-content.schema";
+import { SEARCH_QUERY_MAX_LENGTH } from "@/features/search/search.constants";
 import { pageLimitSchema } from "@/lib/orpc/pagination";
 
 export const SearchQuerySchema = z.object({
-  q: z.string().min(1).describe("The words to search for."),
+  q: z
+    .string()
+    .min(1)
+    .max(SEARCH_QUERY_MAX_LENGTH)
+    .describe("The words to search for, at most 100 characters."),
   limit: pageLimitSchema(25)
     .optional()
     .default(10)

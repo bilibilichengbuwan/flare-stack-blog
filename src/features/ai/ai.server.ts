@@ -3,7 +3,7 @@ import { getAuth } from "@/lib/auth/auth.server";
 import { user as userTable } from "@/lib/db/schema/auth.table";
 import { getDb } from "@/lib/db";
 import { serverEnv } from "@/lib/env/server.env";
-import { enforceIpRateLimit } from "@/lib/http/rate-limit";
+import { enforceIpRateLimit, enforceRateLimit } from "@/lib/http/rate-limit";
 import { getRateLimiter } from "@/lib/do/rate-limiter-binding";
 import {
   type AiPlan,
@@ -12,6 +12,8 @@ import {
   AI_MODELS,
   aiImageSize,
   aiModelById,
+  estimateChatReserve,
+  estimateTokenCount,
   DEFAULT_CHAT_MODEL_ID,
   DEFAULT_IMAGE_MODEL_ID,
   type AiModel,
@@ -38,8 +40,14 @@ import {
  *
  * Use requires a blog account (email code or GitHub, the existing Better
  * Auth session); the model plaza is public, calling the API is not.
- * Abuse control is per account+IP (the blog's Durable Object rate limiter)
- * plus hard input caps. Chat: 6/min + 30/day. Image: 2/min + 10/day.
+ * Abuse control (2026-12-20 hardening): minute limits key by user id
+ * first (rotating IPs cannot reset them; a generous per-IP cap is
+ * secondary), quota is reserved atomically in the per-user Durable
+ * Object before any upstream call and settled at the actual cost
+ * afterwards (failure paths settle at a minimum charge, image prompt
+ * translation is billed into the image), and in-flight concurrency is
+ * capped (chat 2, image 1) by the same reservation. Chat: 6/min.
+ * Image: 2/min. Files/chats endpoints are per-user rate limited too.
  */
 
 const NVIDIA_CHAT_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
@@ -82,6 +90,42 @@ function looksIncomplete(text: string, finishReason?: string): boolean {
   return false;
 }
 const IMAGE_PROMPT_CHARS = 1000;
+
+/** In-flight caps per account, enforced by the quota reservation. */
+const CHAT_MAX_CONCURRENT = 2;
+const IMAGE_MAX_CONCURRENT = 1;
+/**
+ * Reservation lifetime. Must outlive the slowest legitimate request
+ * (chat failover + continuations, image fallback queueing); if the
+ * Worker dies mid-request the slot and hold free themselves at expiry,
+ * and a late settle still charges the actual cost.
+ */
+const CHAT_RESERVATION_TTL_MS = 15 * 60_000;
+// Image worst case stacks translation + five NVIDIA attempts + Google
+// + the queued fallback fetch, each with its own long timeout.
+const IMAGE_RESERVATION_TTL_MS = 20 * 60_000;
+/**
+ * Near-quota chat may reserve partially when at least this much
+ * remains (see planReserve); below it the request is refused up front
+ * instead of generating first and discovering the overrun after.
+ */
+const CHAT_MIN_PARTIAL_RESERVE = 2_000;
+/** Extra held for CJK image prompts, covering prompt translation. */
+const IMAGE_TRANSLATION_RESERVE = 800;
+/**
+ * Minimum settlement for a failed upstream attempt. A fast refusal
+ * (upstream 429/5xx) generated nothing and costs the floor; an attempt
+ * that ran long (timeout mid-generation) almost certainly burned
+ * tokens upstream, so it costs more. Either way failure is never free,
+ * which closes timeout-and-retry farming.
+ */
+const FAIL_CHARGE_FAST = 100;
+const FAIL_CHARGE_SLOW = 500;
+const FAIL_SLOW_MS = 15_000;
+
+function failCharge(elapsedMs: number): number {
+  return elapsedMs >= FAIL_SLOW_MS ? FAIL_CHARGE_SLOW : FAIL_CHARGE_FAST;
+}
 
 interface ChatMessage {
   role: "system" | "user" | "assistant";
@@ -424,8 +468,11 @@ export async function classifyModerationText(
       // Keep the most informative non-decisive answer: a violation
       // suspicion outranks unsure, higher confidence outranks lower.
       const rank = (v: { cat: string; conf: number }) =>
-        (v.cat !== "unsure" && v.cat !== "normal" ? 2 : v.cat === "normal" ? 1 : 0) +
-        v.conf;
+        (v.cat !== "unsure" && v.cat !== "normal"
+          ? 2
+          : v.cat === "normal"
+            ? 1
+            : 0) + v.conf;
       if (!best || rank({ cat, conf }) > rank(best)) best = { cat, conf };
     } catch (error) {
       console.log(
@@ -471,13 +518,124 @@ async function peekQuota(
   }
 }
 
-async function chargeQuota(
+interface QuotaReservationHandle {
+  id: string;
+  held: number;
+}
+
+type ReserveOutcome =
+  | { ok: true; reservation: QuotaReservationHandle }
+  | { ok: false; response: Response };
+
+/**
+ * Reserve quota + a concurrency slot before generating. Refusals are
+ * the quota 429 (with its recovery hint) or a plain concurrency 429;
+ * a limiter failure masks to the bare upstream 429 like everything
+ * else that is not the user's own quota.
+ */
+async function reserveQuota(
   userId: string,
-  cost: number,
   context: QuotaContext,
-): Promise<QuotaWindowState[]> {
-  const limiter = await quotaLimiter(userId);
-  return limiter.chargeQuotaWindows({ windows: context.windows, cost });
+  options: {
+    amount: number;
+    kind: "chat" | "image";
+    maxConcurrent: number;
+    ttlMs: number;
+    minPartial: number;
+  },
+): Promise<ReserveOutcome> {
+  try {
+    const limiter = await quotaLimiter(userId);
+    const result = await limiter.reserveQuota({
+      windows: context.windows,
+      amount: options.amount,
+      kind: options.kind,
+      maxConcurrent: options.maxConcurrent,
+      ttlMs: options.ttlMs,
+      minPartial: options.minPartial,
+    });
+    if (result.ok) {
+      return {
+        ok: true,
+        reservation: { id: result.reservationId, held: result.held },
+      };
+    }
+    if (result.reason === "concurrency") {
+      return {
+        ok: false,
+        response: json(
+          {
+            error: "同时进行的请求太多了，等前面的完成再试。",
+            code: "CONCURRENT_LIMIT",
+          },
+          429,
+        ),
+      };
+    }
+    return { ok: false, response: quotaExceeded(result.windows, context) };
+  } catch (error) {
+    console.log(
+      `ai quota reserve failed err=${error instanceof Error ? error.message : "unknown"}`,
+    );
+    return { ok: false, response: upstream429() };
+  }
+}
+
+/**
+ * Grow the hold before an extra upstream call (continuation/failover).
+ * Returns false when nothing more can be held; partial growth still
+ * returns true — the caller decides whether to proceed.
+ */
+async function extendReservation(
+  userId: string,
+  context: QuotaContext,
+  reservation: QuotaReservationHandle,
+  extra: number,
+  ttlMs: number,
+): Promise<boolean> {
+  if (extra <= 0) return true;
+  try {
+    const limiter = await quotaLimiter(userId);
+    const result = await limiter.extendQuotaReservation({
+      windows: context.windows,
+      reservationId: reservation.id,
+      extra,
+      ttlMs,
+    });
+    if (result.ok) reservation.held = result.held;
+    return result.ok;
+  } catch (error) {
+    console.log(
+      `ai quota extend failed err=${error instanceof Error ? error.message : "unknown"}`,
+    );
+    return false;
+  }
+}
+
+/**
+ * Settle at the actual cost and release the slot. Never throws: if the
+ * limiter is unreachable the hold expires on its own (TTL) and the
+ * user still gets their reply; the miss is logged.
+ */
+async function settleQuota(
+  userId: string,
+  context: QuotaContext,
+  reservation: QuotaReservationHandle,
+  actual: number,
+): Promise<{ windows: QuotaWindowState[]; charged: number } | null> {
+  try {
+    const limiter = await quotaLimiter(userId);
+    return await limiter.settleQuota({
+      windows: context.windows,
+      reservationId: reservation.id,
+      actual,
+    });
+  } catch (error) {
+    console.log(
+      `ai quota settle failed err=${error instanceof Error ? error.message : "unknown"}`,
+    );
+    return null;
+  }
 }
 
 function quotaPayload(
@@ -499,12 +657,18 @@ function quotaPayload(
   };
 }
 
-/** 429 naming the exhausted window and when it frees up. */
+/**
+ * 429 naming the tightest window and when it frees up. Also used when
+ * a reservation is refused with some quota left: then the message says
+ * what remains instead of claiming the quota is exhausted.
+ */
 function quotaExceeded(
   windows: QuotaWindowState[],
   context: QuotaContext,
 ): Response {
-  const hit = windows.find((w) => w.remaining <= 0) ?? windows[0];
+  const hit =
+    windows.find((w) => w.remaining <= 0) ??
+    [...windows].sort((a, b) => a.remaining - b.remaining)[0];
   const label =
     context.windows.find((w) => w.name === hit.name)?.label.zh ?? hit.name;
   const wait = hit.resetAt
@@ -514,9 +678,13 @@ function quotaExceeded(
     context.plan === "free"
       ? "免费额度"
       : `${context.plan === "plus" ? "Plus" : "Pro"} 额度`;
+  const detail =
+    hit.remaining > 0
+      ? `${label}窗口只剩 ${hit.remaining.toLocaleString()} token，不够这次请求`
+      : `${label}窗口 ${hit.limit.toLocaleString()} token 用完了`;
   return json(
     {
-      error: `${planName}用完了（${label}窗口 ${hit.limit.toLocaleString()} token）${
+      error: `${planName}不足（${detail}）${
         wait ? `，约 ${wait} 分钟后恢复` : "，过会儿再来"
       }。`,
       code: "QUOTA_EXCEEDED",
@@ -528,11 +696,16 @@ function quotaExceeded(
   );
 }
 
-/** Rough token estimate when a channel returns no usage: ~2 chars/token. */
+/** Token estimate when a channel returns no usage (CJK-aware). */
 function estimateTokens(messages: ChatMessage[], reply: string): number {
-  const chars =
-    messages.reduce((sum, m) => sum + m.content.length, 0) + reply.length;
-  return Math.max(1, Math.ceil(chars / 2));
+  return (
+    messages.reduce((sum, m) => sum + estimateTokenCount(m.content), 0) +
+    estimateTokenCount(reply)
+  );
+}
+
+function messagesText(messages: ChatMessage[]): string {
+  return messages.map((m) => m.content).join("\n");
 }
 
 export async function handleAiQuota(
@@ -561,18 +734,21 @@ export async function handleAiChat(
   if (request.method !== "POST") return fail("只允许 POST。", 405);
   const userId = await requireUserId(request, env, { allowBearer: true });
   if (typeof userId !== "string") return userId ?? loginRequired();
-  const minute = await enforceIpRateLimit(request, {
+  // Minute limit keys by user id first: rotating IPs must not reset
+  // it. The per-IP cap is a generous secondary brake on multi-account
+  // bursts from one address.
+  const minute = await enforceRateLimit({
     capacity: 6,
     interval: "1m",
     key: `ai-chat-minute:${userId}`,
   });
   if (minute) return upstream429();
-  const context = await quotaContext(env, userId);
-  const quotaBefore = await peekQuota(userId, context);
-  if (!quotaBefore) return upstream429();
-  if (quotaBefore.some((w) => w.remaining <= 0)) {
-    return quotaExceeded(quotaBefore, context);
-  }
+  const ipMinute = await enforceIpRateLimit(request, {
+    capacity: 30,
+    interval: "1m",
+    key: "ai-chat-ip-minute",
+  });
+  if (ipMinute) return upstream429();
 
   const body = await readJsonBody(request, CHAT_LIMITS.bodyBytes);
   if (body === null) return fail("请求格式不对，或内容太长。", 400);
@@ -588,7 +764,8 @@ export async function handleAiChat(
   const envVars = serverEnv(env);
   // Automatic failover: picked tier first, then every other usable chat
   // tier. Timeout / 429 / 5xx / empty reply all move to the next one;
-  // quota is charged once, only for the attempt that actually answered.
+  // the answering attempt charges its usage, failed attempts charge a
+  // minimum (never free), all settled once against the reservation.
   const usable = (m: AiModel) => {
     const route = AI_TIER_ROUTES[m.id];
     return (
@@ -646,9 +823,56 @@ export async function handleAiChat(
     },
     ...messages,
   ];
+  if (candidates.length === 0) return upstream429();
+  // Reserve the estimated upper bound of the first call (input +
+  // maxTokens) and a concurrency slot before generating anything.
+  // Continuations/failover extend the hold; settling refunds the
+  // unused part. Concurrent requests can no longer each pass a peek
+  // and collectively blow past the window.
+  const context = await quotaContext(env, userId);
+  const reserve = await reserveQuota(userId, context, {
+    amount: estimateChatReserve(
+      messagesText(upstreamMessages),
+      CHAT_LIMITS.maxTokens,
+    ),
+    kind: "chat",
+    maxConcurrent: CHAT_MAX_CONCURRENT,
+    ttlMs: CHAT_RESERVATION_TTL_MS,
+    minPartial: CHAT_MIN_PARTIAL_RESERVE,
+  });
+  if (!reserve.ok) return reserve.response;
+  const reservation = reserve.reservation;
+  // Actual/minimum charges accumulated across attempts; settled once.
+  let consumed = 0;
+  let quotaBlocked = false;
   let attempts = 0;
   for (const candidate of candidates) {
     attempts++;
+    if (attempts > 1) {
+      // Failover attempt: hold its estimated cost too, on top of what
+      // the failed attempts already consumed.
+      const extra =
+        consumed +
+        estimateChatReserve(
+          messagesText(upstreamMessages),
+          CHAT_LIMITS.maxTokens,
+        ) -
+        reservation.held;
+      if (
+        extra > 0 &&
+        !(await extendReservation(
+          userId,
+          context,
+          reservation,
+          extra,
+          CHAT_RESERVATION_TTL_MS,
+        ))
+      ) {
+        quotaBlocked = true;
+        break;
+      }
+    }
+    const attemptStarted = Date.now();
     try {
       const route = AI_TIER_ROUTES[candidate.id];
       // Per-attempt timeout: the picked tier gets room to generate
@@ -678,10 +902,17 @@ export async function handleAiChat(
                   }).then((r) => ({ ...r, model: route.model }))
                 : Promise.resolve(null);
       const result = await callTier(upstreamMessages);
-      if (!result) continue;
+      if (!result) {
+        consumed += failCharge(Date.now() - attemptStarted);
+        continue;
+      }
       let text = stripThink(result.reply);
-      if (!text) continue;
-      let charged = result.usage ?? estimateTokens(upstreamMessages, text);
+      if (!text) {
+        consumed += result.usage ?? failCharge(Date.now() - attemptStarted);
+        continue;
+      }
+      let charged =
+        consumed + (result.usage ?? estimateTokens(upstreamMessages, text));
       // Truncated (token cap / unclosed fence / unclosed HTML): ask the
       // same tier to continue from the break point and stitch, up to
       // maxContinuations times. Continuation tokens charge normally; a
@@ -693,26 +924,56 @@ export async function handleAiChat(
         incomplete && round < CHAT_LIMITS.maxContinuations;
         round++
       ) {
+        // Hold the continuation's estimated cost (its input re-sends
+        // the whole conversation plus the partial reply) before
+        // calling; when nothing more can be held, stop and ship the
+        // partial reply flagged incomplete instead of overrunning.
+        const continuationInput: ChatMessage[] = [
+          ...upstreamMessages,
+          { role: "assistant", content: text },
+          { role: "user", content: CONTINUE_INSTRUCTION },
+        ];
+        const extra =
+          charged +
+          estimateChatReserve(
+            messagesText(continuationInput),
+            CHAT_LIMITS.maxTokens,
+          ) -
+          reservation.held;
+        if (
+          extra > 0 &&
+          !(await extendReservation(
+            userId,
+            context,
+            reservation,
+            extra,
+            CHAT_RESERVATION_TTL_MS,
+          ))
+        ) {
+          console.log(
+            `ai chat continuation stopped tier=${candidate.tier} reason=quota`,
+          );
+          break;
+        }
+        const continuationStarted = Date.now();
         try {
-          const more = await callTier([
-            ...upstreamMessages,
-            { role: "assistant", content: text },
-            { role: "user", content: CONTINUE_INSTRUCTION },
-          ]);
+          const more = await callTier(continuationInput);
           const added = more ? stripThink(more.reply) : "";
-          if (!more || !added) break;
+          if (!more || !added) {
+            charged +=
+              more?.usage ?? failCharge(Date.now() - continuationStarted);
+            break;
+          }
+          charged += more.usage ?? estimateTokens(continuationInput, added);
           text += added;
-          charged +=
-            more.usage ??
-            estimateTokens(
-              [{ role: "user", content: CONTINUE_INSTRUCTION }],
-              added,
-            );
           incomplete = looksIncomplete(text, more.finishReason);
           console.log(
             `ai chat continuation tier=${candidate.tier} round=${round + 1} incomplete=${incomplete}`,
           );
         } catch (error) {
+          // A failed continuation still burned upstream time/tokens;
+          // settle its minimum instead of giving it away free.
+          charged += failCharge(Date.now() - continuationStarted);
           console.log(
             `ai chat continuation failed tier=${candidate.tier} err=${
               error instanceof Error ? error.message : "unknown"
@@ -794,7 +1055,9 @@ export async function handleAiChat(
           incomplete = true;
         }
       }
-      const windows = await chargeQuota(userId, charged, context);
+      const settled = await settleQuota(userId, context, reservation, charged);
+      const windows =
+        settled?.windows ?? (await peekQuota(userId, context)) ?? [];
       return json({
         reply,
         tier: candidate.tier,
@@ -802,16 +1065,23 @@ export async function handleAiChat(
         switched: candidate.id !== picked.id,
         ...(incomplete ? { incomplete: true } : {}),
         ...(pkg ? { package: pkg } : {}),
-        quota: quotaPayload(windows, charged, context),
+        quota: quotaPayload(windows, settled?.charged ?? charged, context),
       });
     } catch (error) {
+      // Timeout / 429 / 5xx: next candidate. The failed attempt is not
+      // free — its minimum charge joins the settlement (see
+      // FAIL_CHARGE_*), so timeout-and-retry cannot farm generation.
+      consumed += failCharge(Date.now() - attemptStarted);
       console.log(
         `ai chat failover tier=${candidate.tier} attempt=${attempts} err=${
           error instanceof Error ? error.message : "unknown"
         }`,
       );
-      // Timeout / 429 / 5xx: next candidate, no quota charged.
     }
+  }
+  const settled = await settleQuota(userId, context, reservation, consumed);
+  if (quotaBlocked && settled) {
+    return quotaExceeded(settled.windows, context);
   }
   console.log(`ai chat all channels failed attempts=${attempts}`);
   return upstream429();
@@ -828,11 +1098,20 @@ function stripThink(text: string): string {
  * 生成人，说生成人生成风景没人"). Translate CJK prompts to an
  * English image prompt first, preserving every subject, colour,
  * count, clothing and setting detail; English prompts pass through.
- * Translation failure falls back to the original prompt.
+ * Translation failure falls back to the original prompt. The
+ * translation's token cost is returned and billed into the image
+ * settlement — it used to be a free chat call on every CJK prompt.
  */
-async function englishImagePrompt(env: Env, prompt: string): Promise<string> {
-  if (!/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(prompt)) {
-    return prompt;
+function promptNeedsTranslation(prompt: string): boolean {
+  return /[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(prompt);
+}
+
+async function englishImagePrompt(
+  env: Env,
+  prompt: string,
+): Promise<{ prompt: string; cost: number }> {
+  if (!promptNeedsTranslation(prompt)) {
+    return { prompt, cost: 0 };
   }
   const messages: ChatMessage[] = [
     {
@@ -843,7 +1122,7 @@ async function englishImagePrompt(env: Env, prompt: string): Promise<string> {
     { role: "user", content: prompt },
   ];
   const envVars = serverEnv(env);
-  const attempts: Array<() => Promise<{ reply: string }>> = [];
+  const attempts: Array<() => Promise<{ reply: string; usage?: number }>> = [];
   if (envVars.GOOGLE_AI_API_KEY) {
     attempts.push(() =>
       openAiChat(
@@ -864,17 +1143,21 @@ async function englishImagePrompt(env: Env, prompt: string): Promise<string> {
       }),
     );
   }
+  let cost = 0;
   for (const attempt of attempts) {
+    const started = Date.now();
     try {
-      const { reply } = await attempt();
+      const { reply, usage } = await attempt();
+      cost += usage ?? estimateTokens(messages, reply);
       const translated = stripThink(reply)
         .replace(/^["'“”]+|["'“”]+$/g, "")
         .trim();
       if (translated && !/[\u3400-\u9fff]/.test(translated)) {
         console.log("ai image prompt translated to english");
-        return translated.slice(0, 1000);
+        return { prompt: translated.slice(0, 1000), cost };
       }
     } catch (error) {
+      cost += failCharge(Date.now() - started);
       console.log(
         `ai image prompt translate failed err=${
           error instanceof Error ? error.message : "unknown"
@@ -882,7 +1165,7 @@ async function englishImagePrompt(env: Env, prompt: string): Promise<string> {
       );
     }
   }
-  return prompt;
+  return { prompt, cost };
 }
 
 async function nvidiaImage(
@@ -1007,18 +1290,18 @@ export async function handleAiImage(
   if (request.method !== "POST") return fail("只允许 POST。", 405);
   const userId = await requireUserId(request, env, { allowBearer: true });
   if (typeof userId !== "string") return userId ?? loginRequired();
-  const minute = await enforceIpRateLimit(request, {
+  const minute = await enforceRateLimit({
     capacity: 2,
     interval: "1m",
     key: `ai-image-minute:${userId}`,
   });
   if (minute) return upstream429();
-  const context = await quotaContext(env, userId);
-  const quotaBefore = await peekQuota(userId, context);
-  if (!quotaBefore) return upstream429();
-  if (quotaBefore.some((w) => w.remaining < AI_IMAGE_TOKEN_COST)) {
-    return quotaExceeded(quotaBefore, context);
-  }
+  const ipMinute = await enforceIpRateLimit(request, {
+    capacity: 10,
+    interval: "1m",
+    key: "ai-image-ip-minute",
+  });
+  if (ipMinute) return upstream429();
 
   const body = await readJsonBody(request, 8 * 1024);
   const prompt =
@@ -1040,7 +1323,25 @@ export async function handleAiImage(
       ? requested
       : aiModelById(DEFAULT_IMAGE_MODEL_ID)!;
   const size = aiImageSize((body as { size?: unknown }).size);
-  const imagePrompt = await englishImagePrompt(env, prompt.trim());
+  // Reserve the fixed image cost (plus translation headroom for CJK
+  // prompts) and the single image concurrency slot up front. Fixed
+  // cost means no partial holds: insufficient quota refuses before
+  // any translation or generation happens.
+  const context = await quotaContext(env, userId);
+  const reserve = await reserveQuota(userId, context, {
+    amount:
+      AI_IMAGE_TOKEN_COST +
+      (promptNeedsTranslation(prompt) ? IMAGE_TRANSLATION_RESERVE : 0),
+    kind: "image",
+    maxConcurrent: IMAGE_MAX_CONCURRENT,
+    ttlMs: IMAGE_RESERVATION_TTL_MS,
+    minPartial: 0,
+  });
+  if (!reserve.ok) return reserve.response;
+  const reservation = reserve.reservation;
+  const translated = await englishImagePrompt(env, prompt.trim());
+  const imagePrompt = translated.prompt;
+  const translationCost = translated.cost;
 
   const apiKey = serverEnv(env).NVIDIA_API_KEY;
   try {
@@ -1105,11 +1406,22 @@ export async function handleAiImage(
       }
     }
     if (!image) {
+      // Every channel failed: settle the translation cost plus a
+      // minimum for the generation attempts instead of free retries.
+      await settleQuota(
+        userId,
+        context,
+        reservation,
+        translationCost + FAIL_CHARGE_FAST,
+      );
       console.log(`ai image failed errors=${errors.join(" | ")}`);
       return upstream429();
     }
     console.log(`ai image tier=${picked.tier} model=${source}`);
-    const windows = await chargeQuota(userId, AI_IMAGE_TOKEN_COST, context);
+    const charged = AI_IMAGE_TOKEN_COST + translationCost;
+    const settled = await settleQuota(userId, context, reservation, charged);
+    const windows =
+      settled?.windows ?? (await peekQuota(userId, context)) ?? [];
     return json({
       image,
       tier: picked.tier,
@@ -1117,9 +1429,15 @@ export async function handleAiImage(
       width: size.width,
       height: size.height,
       nativeSize: true,
-      quota: quotaPayload(windows, AI_IMAGE_TOKEN_COST, context),
+      quota: quotaPayload(windows, settled?.charged ?? charged, context),
     });
   } catch (error) {
+    await settleQuota(
+      userId,
+      context,
+      reservation,
+      translationCost + FAIL_CHARGE_FAST,
+    );
     console.log(
       `ai image error err=${error instanceof Error ? error.message : "unknown"}`,
     );
@@ -1159,6 +1477,27 @@ async function storeCall(
   }>;
 }
 
+/**
+ * Per-user rate limit for store endpoints (keyed by user id, like the
+ * generation minute limits). Internal store calls from chat package
+ * mode / image fallback are already bounded by quota reservations and
+ * the store's own per-user package caps, so they do not pass here.
+ */
+async function storeRateLimit(
+  userId: string,
+  bucket: string,
+  capacity: number,
+): Promise<Response | null> {
+  const limited = await enforceRateLimit({
+    capacity,
+    interval: "1h",
+    key: `ai-store-${bucket}:${userId}`,
+  });
+  return limited
+    ? json({ error: "操作太频繁了，稍后再试。", code: "RATE_LIMITED" }, 429)
+    : null;
+}
+
 /** Store relay passthrough, with upstream 5xx masked to a bare 429. */
 function storeJson(
   res: { status: number; json?: unknown },
@@ -1179,10 +1518,14 @@ export async function handleAiChats(
   const userId = await requireUserId(request, env);
   if (typeof userId !== "string") return userId ?? loginRequired();
   if (request.method === "GET") {
+    const limited = await storeRateLimit(userId, "chats-list", 120);
+    if (limited) return limited;
     const res = await storeCall(userId, "GET", "/chats");
     return storeJson(res, "chats list", { chats: [] });
   }
   if (request.method === "POST") {
+    const limited = await storeRateLimit(userId, "chats-save", 180);
+    if (limited) return limited;
     const body = await readJsonBody(request, 512 * 1024);
     if (body === null) return fail("请求格式不对，或内容太长。", 400);
     const res = await storeCall(userId, "POST", "/chats", body);
@@ -1198,6 +1541,8 @@ export async function handleAiChatDelete(
 ): Promise<Response> {
   const userId = await requireUserId(request, env);
   if (typeof userId !== "string") return userId ?? loginRequired();
+  const limited = await storeRateLimit(userId, "chats-delete", 60);
+  if (limited) return limited;
   const res = await storeCall(userId, "DELETE", `/chats/${chatId}`);
   return storeJson(res, "chats delete");
 }
@@ -1208,6 +1553,8 @@ export async function handleAiFiles(
 ): Promise<Response> {
   const userId = await requireUserId(request, env);
   if (typeof userId !== "string") return userId ?? loginRequired();
+  const limited = await storeRateLimit(userId, "files-create", 10);
+  if (limited) return limited;
   const body = await readJsonBody(request, 2 * 1024 * 1024 + 65536);
   if (body === null) return fail("文件包太大或格式不对。", 400);
   const res = await storeCall(userId, "POST", "/files", body);
@@ -1221,6 +1568,8 @@ export async function handleAiFileDownload(
 ): Promise<Response> {
   const userId = await requireUserId(request, env);
   if (typeof userId !== "string") return userId ?? loginRequired();
+  const limited = await storeRateLimit(userId, "files-download", 120);
+  if (limited) return limited;
   const res = await storeCall(userId, "GET", `/files/${fileId}`);
   if (res.status !== 200 || !res.blob) {
     if (res.status >= 500) {

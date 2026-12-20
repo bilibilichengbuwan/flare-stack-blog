@@ -57,6 +57,32 @@ const DISABLED_AUTH_PATHS = [
   "/email-otp/change-email",
 ];
 
+// The admin plugin is kept for its schema fields (role/banned), the ban
+// refusal at session creation, and `bannedUserMessage` — but none of its
+// HTTP endpoints are used: the frontend never calls `authClient.admin`,
+// and banning runs through the blog's own oRPC service straight against
+// the database. `disabledPaths` only gates the HTTP handler, so internal
+// `auth.api` calls stay available if server code ever needs one. Leaving
+// these reachable would expose create-user/set-role/impersonate to any
+// Admin session (or stolen cookie) for no product reason.
+const DISABLED_ADMIN_PATHS = [
+  "/admin/create-user",
+  "/admin/list-users",
+  "/admin/get-user",
+  "/admin/update-user",
+  "/admin/remove-user",
+  "/admin/set-role",
+  "/admin/set-user-password",
+  "/admin/ban-user",
+  "/admin/unban-user",
+  "/admin/list-user-sessions",
+  "/admin/revoke-user-session",
+  "/admin/revoke-user-sessions",
+  "/admin/impersonate-user",
+  "/admin/stop-impersonating",
+  "/admin/has-permission",
+];
+
 async function getEmailSite(db: DB): Promise<EmailSite> {
   return emailSiteOf(resolveSiteConfig(await ConfigRepo.getSystemConfig(db)));
 }
@@ -68,6 +94,7 @@ export function getAuth({ db, env }: { db: DB; env: Env }) {
     LOCALE,
     GITHUB_CLIENT_ID,
     GITHUB_CLIENT_SECRET,
+    ALLOW_FIRST_USER_ADMIN,
   } = serverEnv(env);
   const config = createAuthConfig();
 
@@ -168,7 +195,7 @@ export function getAuth({ db, env }: { db: DB; env: Env }) {
         },
       }),
     ],
-    disabledPaths: DISABLED_AUTH_PATHS,
+    disabledPaths: [...DISABLED_AUTH_PATHS, ...DISABLED_ADMIN_PATHS],
     // handleAuthRequest rate limits auth POSTs through the RateLimiter Durable
     // Object; Better Auth's per-isolate limiter would answer the Sign-in Code
     // paths first, with a different 429 shape.
@@ -181,6 +208,12 @@ export function getAuth({ db, env }: { db: DB; env: Env }) {
       user: {
         create: {
           before: async (user) => {
+            // Bootstrap only, and only when the deployer opted in with
+            // ALLOW_FIRST_USER_ADMIN=true (see server.env.ts): with the
+            // switch off, an empty user table grants Admin to nobody.
+            if (ALLOW_FIRST_USER_ADMIN !== "true") {
+              return { data: user };
+            }
             const existing = await db.query.user.findFirst({
               columns: { id: true },
             });

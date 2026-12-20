@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { isPairedApiKey } from "@/features/agent-pairing/agent-pairing.schema";
 import { getAuth } from "@/lib/auth/auth.server";
 import { getDb } from "@/lib/db";
-import { apikey, PairingCodesTable } from "@/lib/db/schema";
+import { apikey, PairingCodesTable, user } from "@/lib/db/schema";
 import { createApiContext } from "@/lib/orpc/create-context";
 import { handleApiRequest } from "@/lib/orpc/openapi-handler";
 
@@ -444,5 +444,121 @@ describe("who can manage Pairing Codes", () => {
       });
       expect(response.status, `${method} ${path}`).toBe(403);
     }
+  });
+});
+
+describe("exchange re-checks the code's owner", () => {
+  it("refuses a code whose owner was demoted after generating it", async () => {
+    const cookie = await signIn({ id: "pair-demoted", role: "admin" });
+    const { code } = await generate(cookie);
+    await db
+      .update(user)
+      .set({ role: null })
+      .where(eq(user.id, "pair-demoted"));
+
+    expect((await exchange(code)).status).toBe(404);
+    const keys = await db.query.apikey.findMany({
+      where: eq(apikey.referenceId, "pair-demoted"),
+    });
+    expect(keys).toHaveLength(0);
+
+    // The code is killed, not released: re-promoting does not revive it.
+    await db
+      .update(user)
+      .set({ role: "admin" })
+      .where(eq(user.id, "pair-demoted"));
+    expect((await exchange(code)).status).toBe(404);
+  });
+
+  it("refuses a code whose owner was banned after generating it", async () => {
+    const cookie = await signIn({ id: "pair-banned", role: "admin" });
+    const { code } = await generate(cookie);
+    await db
+      .update(user)
+      .set({ banned: true, banReason: "test" })
+      .where(eq(user.id, "pair-banned"));
+
+    expect((await exchange(code)).status).toBe(404);
+    const keys = await db.query.apikey.findMany({
+      where: eq(apikey.referenceId, "pair-banned"),
+    });
+    expect(keys).toHaveLength(0);
+  });
+});
+
+describe("authoritative session reads past the cookie cache", () => {
+  it("refuses a demoted Admin on the next request, cache cookie and all", async () => {
+    const cookie = await signIn({ id: "pair-cache-demote", role: "admin" });
+    // The sign-in really did hand out the 5-minute cookie cache.
+    expect(cookie).toContain("better-auth.session_data=");
+    expect((await status(cookie)).state).toBe("none");
+
+    await db
+      .update(user)
+      .set({ role: null })
+      .where(eq(user.id, "pair-cache-demote"));
+
+    const response = await call("/admin/pairing-code", {
+      headers: { cookie },
+    });
+    expect(response.status).toBe(403);
+  });
+
+  it("refuses a banned User whose session row still exists", async () => {
+    const cookie = await signIn({ id: "pair-cache-ban", role: "admin" });
+    await db
+      .update(user)
+      .set({ banned: true, banReason: "test" })
+      .where(eq(user.id, "pair-cache-ban"));
+
+    const response = await call("/admin/pairing-code", {
+      headers: { cookie },
+    });
+    expect(response.status).toBe(403);
+  });
+});
+
+describe("cross-origin cookie writes", () => {
+  const badCode = { code: "2222-2222", agentName: "Agent" };
+
+  it("refuses a cookie write from another Origin before routing", async () => {
+    const cookie = await signIn({ id: "pair-origin", role: "admin" });
+    const response = await call("/pairing", {
+      method: "POST",
+      headers: { cookie, origin: "https://evil.example.com" },
+      body: badCode,
+    });
+    expect(response.status).toBe(403);
+  });
+
+  it("lets same-Origin and Origin-less cookie writes through", async () => {
+    const cookie = await signIn({ id: "pair-origin-ok", role: "admin" });
+    for (const headers of [
+      { cookie, origin: "http://localhost:3000" },
+      { cookie },
+    ] as Array<Record<string, string>>) {
+      const response = await call("/pairing", {
+        method: "POST",
+        headers,
+        body: badCode,
+      });
+      // Reaches the exchange, which answers its usual not-found.
+      expect(response.status).toBe(404);
+    }
+  });
+
+  it("lets an API Key write through from any Origin", async () => {
+    const cookie = await signIn({ id: "pair-origin-key", role: "admin" });
+    const key = await seedAdminApiKey("origin-key");
+    const response = await call("/pairing", {
+      method: "POST",
+      headers: {
+        cookie,
+        "x-api-key": key,
+        origin: "https://evil.example.com",
+      },
+      body: badCode,
+    });
+    expect(response.status).toBe(404);
   });
 });

@@ -277,12 +277,56 @@ export interface BillingStore {
   }): Promise<void>;
 }
 
-export type ConfirmResult = "granted" | "already" | "mismatch" | "not-found";
+export type ConfirmResult =
+  | "granted"
+  | "already"
+  | "mismatch"
+  | "not-found"
+  | "expired";
+
+/** A pending order is payable for 2 hours; after that it never grants. */
+export const ORDER_TTL_MS = 2 * 3600_000;
+
+export function orderExpired(
+  order: Pick<OrderRow, "createdAt">,
+  now: number,
+): boolean {
+  return now - order.createdAt > ORDER_TTL_MS;
+}
+
+/**
+ * Provider display amount ("1.49", 1.49) to integer cents; null when
+ * unparseable. Display strings only — a bare integer string is read
+ * as whole currency units, never as minor units, so a provider field
+ * that changes units fails closed instead of matching by accident.
+ */
+export function parseDisplayAmountToCents(value: unknown): number | null {
+  if (typeof value === "number") {
+    if (!Number.isFinite(value) || value < 0) return null;
+    const cents = Math.round(value * 100);
+    return Math.abs(value * 100 - cents) < 1e-6 ? cents : null;
+  }
+  if (typeof value !== "string") return null;
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(value.trim());
+  if (!match) return null;
+  return Number(match[1]) * 100 + Number((match[2] ?? "0").padEnd(2, "0"));
+}
+
+/**
+ * One CSV cell: always quoted (embedded quotes doubled), and a
+ * leading formula character (= + - @ tab CR) is neutralised with a
+ * leading apostrophe so spreadsheet apps never execute the cell.
+ */
+export function csvCell(value: string): string {
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return `"${safe.replaceAll('"', '""')}"`;
+}
 
 /**
  * Grant a paid order once. The amount is checked against the order
  * (which was priced server-side at checkout), never against anything
- * the browser sent.
+ * the browser sent. An order past its 2-hour life never grants, even
+ * if the provider still collected the money (refund is manual).
  */
 export async function confirmOrderPaid(
   store: BillingStore,
@@ -291,6 +335,7 @@ export async function confirmOrderPaid(
   now: number,
 ): Promise<ConfirmResult> {
   if (trade.amountCents !== order.amountCents) return "mismatch";
+  if (order.status === "pending" && orderExpired(order, now)) return "expired";
   if (order.status === "paid") return "already";
   if (order.status !== "pending") return "mismatch";
   const won = await store.markOrderPaid(order.id, trade.tradeNo, now);

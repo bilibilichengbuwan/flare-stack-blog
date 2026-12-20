@@ -6,13 +6,26 @@ import type { RateLimitOptions } from "@/lib/do/rate-limiter";
 import { getRateLimiter } from "@/lib/do/rate-limiter-binding";
 import { serverEnv } from "@/lib/env/server.env";
 import { rateLimitKeyFromIp } from "@/lib/http/rate-limit-key";
-import { verifyTurnstileToken } from "@/lib/turnstile";
+import { turnstileGate, verifyTurnstileToken } from "@/lib/turnstile";
 import type { ApiContext, AuthedApiContext } from "./context";
 
-async function readSession(context: ApiContext) {
+/**
+ * Reads the caller's session. `authoritative` bypasses Better Auth's
+ * 5-minute cookie cache and reads the session and User from the database,
+ * so a ban (which deletes sessions) or a role change takes effect on the
+ * next request instead of when the cached cookie expires. It costs one
+ * D1 read per call; anonymous and API-Key callers are unaffected (no
+ * cookie cache to bypass, and a key is already verified against the
+ * database). Non-authoritative reads keep the cache: they only
+ * personalize public content or pick a rate-limit bucket.
+ */
+async function readSession(context: ApiContext, authoritative = false) {
   try {
     const auth = await context.getAuth();
-    return await auth.api.getSession({ headers: context.headers });
+    return await auth.api.getSession({
+      headers: context.headers,
+      ...(authoritative ? { query: { disableCookieCache: true } } : {}),
+    });
   } catch (error) {
     // Imported here so better-auth stays out of the public procedures' module
     // graph; getAuth has already loaded it by the time getSession throws.
@@ -84,12 +97,27 @@ export const optionalSessionProcedure = publicProcedure.use(
   },
 );
 
+/**
+ * Every signed-in operation reads the session authoritatively (see
+ * `readSession`): these are the writes, plus the Admin reads built on top,
+ * and neither a fresh ban nor a demotion may ride the cookie cache. A
+ * banned User whose session row still exists (banned outside the flow
+ * that deletes sessions) is refused here too.
+ */
 export const authProcedure = publicProcedure.use(
   async ({ context, errors, next }) => {
-    const session = await readSession(context);
+    const session = await readSession(context, true);
 
     if (!session) {
       throw errors.UNAUTHORIZED();
+    }
+
+    const { banned, banExpires } = session.user;
+    if (
+      banned &&
+      !(banExpires && new Date(banExpires).getTime() <= Date.now())
+    ) {
+      throw errors.FORBIDDEN({ message: "This account has been banned." });
     }
 
     return next({
@@ -175,11 +203,20 @@ function turnstile(options: { unlessAdmin?: boolean } = {}) {
     .$context<ApiContext>()
     .errors(turnstileErrors)
     .middleware(async ({ context, errors, next }) => {
-      const secretKey = serverEnv(context.env).TURNSTILE_SECRET_KEY;
-      if (!secretKey) return next();
+      const gate = turnstileGate(context.env);
+      if (gate.mode === "off") return next();
+      if (gate.mode === "misconfigured") {
+        // Production without a secret fails closed; the cause is logged
+        // by the gate, the client only sees a failed check.
+        throw errors.TURNSTILE_FAILED({
+          data: { detail: "VERIFY_FAILED" },
+        });
+      }
 
       if (options.unlessAdmin) {
-        const session = await readSession(context);
+        // The Admin exemption is a role decision, so it reads past the
+        // cookie cache like `authProcedure` does.
+        const session = await readSession(context, true);
         if (session?.user.role === "admin") return next();
       }
 
@@ -190,7 +227,15 @@ function turnstile(options: { unlessAdmin?: boolean } = {}) {
         });
       }
 
-      const result = await verifyTurnstileToken({ secretKey, token });
+      const result = await verifyTurnstileToken({
+        secretKey: gate.secretKey,
+        token,
+        remoteIp: context.headers.get("cf-connecting-ip"),
+        expectedHostnames: [
+          context.headers.get("host")?.split(":")[0],
+          serverEnv(context.env).DOMAIN,
+        ],
+      });
       if (!result.success) {
         throw errors.TURNSTILE_FAILED({
           data: { detail: "VERIFY_FAILED" },

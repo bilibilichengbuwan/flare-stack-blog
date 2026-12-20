@@ -165,6 +165,117 @@ describe("Durable Objects Integration", () => {
         expect(result.remaining).toBe(4);
       });
     });
+
+    describe("quota reservations", () => {
+      const windows = [
+        { name: "5h", limit: 30_000, windowMs: 5 * 3600_000 },
+        { name: "day", limit: 100_000, windowMs: 24 * 3600_000 },
+      ];
+      const reserve = (
+        limiter: ReturnType<typeof exports.RateLimiter.getByName>,
+        amount = 9_000,
+      ) =>
+        limiter.reserveQuota({
+          windows,
+          amount,
+          kind: "chat",
+          maxConcurrent: 2,
+          ttlMs: 15 * 60_000,
+          minPartial: 2_000,
+        });
+
+      it("holds quota atomically and settles at the actual cost", async () => {
+        const limiter = exports.RateLimiter.getByName("quota-1");
+        const first = await reserve(limiter);
+        expect(first.ok).toBe(true);
+        if (!first.ok) return;
+        expect(first.held).toBe(9_000);
+        const peeked = await limiter.peekQuotaWindows({ windows });
+        expect(peeked[0].remaining).toBe(21_000);
+
+        const settled = await limiter.settleQuota({
+          windows,
+          reservationId: first.reservationId,
+          actual: 1_200,
+        });
+        expect(settled.charged).toBe(1_200);
+        expect(settled.windows[0].remaining).toBe(28_800);
+        expect(await limiter.quotaTotal()).toBe(1_200);
+      });
+
+      it("caps concurrency and refuses over-quota holds", async () => {
+        const limiter = exports.RateLimiter.getByName("quota-2");
+        const a = await reserve(limiter);
+        const b = await reserve(limiter);
+        expect(a.ok && b.ok).toBe(true);
+        const third = await reserve(limiter);
+        expect(third).toEqual(
+          expect.objectContaining({ ok: false, reason: "concurrency" }),
+        );
+        if (a.ok) {
+          await limiter.settleQuota({
+            windows,
+            reservationId: a.reservationId,
+            actual: 29_000,
+          });
+        }
+        // 29k settled + 9k still held: nothing left to reserve.
+        const refused = await reserve(limiter);
+        expect(refused).toEqual(
+          expect.objectContaining({ ok: false, reason: "quota" }),
+        );
+        if (b.ok) {
+          await limiter.settleQuota({
+            windows,
+            reservationId: b.reservationId,
+            actual: 0,
+          });
+        }
+      });
+
+      it("admin reset clears events and holds but keeps the total", async () => {
+        const limiter = exports.RateLimiter.getByName("quota-3");
+        const held = await reserve(limiter);
+        expect(held.ok).toBe(true);
+        await limiter.resetQuotaWindows();
+        const peeked = await limiter.peekQuotaWindows({ windows });
+        expect(peeked[0].remaining).toBe(30_000);
+        // A fresh reservation fits again (slot was released too).
+        const again = await reserve(limiter);
+        expect(again.ok).toBe(true);
+      });
+    });
+  });
+
+  describe("AiStoreRelay", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("fails fast with 503 once the pending cap is reached", async () => {
+      const relay = exports.AiStoreRelay.getByName("relay-cap");
+      type RelayResult = { status: number };
+      const submit = (uid: string) =>
+        relay.submit(
+          { method: "GET", path: "/chats", uid },
+          60_000,
+        ) as Promise<RelayResult>;
+      const pending = Array.from({ length: 64 }, (_, i) => submit(`u${i}`));
+      const overflow = await submit("overflow");
+      expect(overflow.status).toBe(503);
+      // Drain: poll + respond to each queued request.
+      for (let i = 0; i < 64; i++) {
+        const req = (await relay.poll()) as { id: string } | null;
+        expect(req).not.toBeNull();
+        if (req) await relay.respond(req.id, { status: 200, json: {} });
+      }
+      const results = await Promise.all(pending);
+      expect(results.every((r) => r.status === 200)).toBe(true);
+    });
   });
 
   describe("Auth rate limit", () => {

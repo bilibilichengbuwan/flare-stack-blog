@@ -27,6 +27,17 @@ const PAID_REGION_CODES = [
 
 export const PAID_REGIONS: ReadonlyArray<string> = PAID_REGION_CODES;
 
+const PAID_REGION_SET = new Set(PAID_REGION_CODES);
+
+/**
+ * Checkout whitelist: only a known PAID_REGIONS country may buy.
+ * Unknown geography (null) and every unsupported/sanctioned code
+ * fail closed to the waitlist — never open checkout on a guess.
+ */
+export function isPaidRegion(country: string | null | undefined): boolean {
+  return !!country && PAID_REGION_SET.has(country.toUpperCase());
+}
+
 /** Waffo-unsupported countries (alpha-2), for the exclusion note. */
 export const EXCLUDED_REGION_CODES = [
   "AF",

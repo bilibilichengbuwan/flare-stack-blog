@@ -305,7 +305,8 @@ const EN: typeof ZH = {
   sslPendingDns: "Waiting for TXT record",
   sslTxtLabel: "Add this TXT record at your DNS host (name / value):",
   sslIssued: "Certificate issued",
-  sslIssuedNote: "Renewal is automatic; HTTPS takes effect once connection is ready.",
+  sslIssuedNote:
+    "Renewal is automatic; HTTPS takes effect once connection is ready.",
   sslFreeDomain:
     "The free domain is covered by a wildcard certificate; HTTPS is already on.",
   sslFailed: "Issuance failed",

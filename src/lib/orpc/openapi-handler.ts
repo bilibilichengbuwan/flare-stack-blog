@@ -4,6 +4,7 @@ import { onError } from "@orpc/server";
 import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 import skillRevision from "@/features/agent-skill/skill-revision.json";
 import { MAX_FILE_SIZE } from "@/features/media/media.schema";
+import { sendsApiKey } from "@/lib/auth/api-key-guard";
 import {
   bodyLimitOf,
   payloadTooLargeResponse,
@@ -115,6 +116,23 @@ export const openAPIHandler = new StrictOpenAPIHandler(router, {
     new OpenAPIDocumentPlugin<ApiContext>({
       schemaConverters: [schemaConverter],
       docsTitle: "Flare Stack Blog API",
+      // The reference page can call the API with the visitor's session,
+      // so it is Admin-only; the document JSON stays readable for agents.
+      // The role is read past the cookie cache, like the Admin
+      // procedures, so a demotion or ban applies at once.
+      authorizeDocs: async (context) => {
+        try {
+          const auth = await context.getAuth();
+          const session = await auth.api.getSession({
+            headers: context.headers,
+            query: { disableCookieCache: true },
+          });
+          if (!session) return "anonymous";
+          return session.user.role === "admin" ? "admin" : "signed-in";
+        } catch {
+          return "anonymous";
+        }
+      },
       generateOptions: {
         // The admin UI calls these through the same routes; an agent cannot.
         filter: ({ contract }) => !isBrowserSessionOnly(contract),
@@ -163,6 +181,29 @@ function errorResponse(
   return Response.json(error.toJSON(), { status: error.status, headers });
 }
 
+const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const SESSION_COOKIE = /(?:^|;)\s*(?:__Secure-)?better-auth\.session_token=/;
+
+/**
+ * CSRF guard for cookie-authenticated writes: a browser always sends
+ * `Origin` on a cross-site write, and the session cookie rides along, so a
+ * write whose Origin is not this site's own is refused before routing.
+ * Requests authenticating with an API Key or a Bearer token are not
+ * ambient credentials and pass regardless of Origin, as do requests with
+ * no Origin at all (non-browser clients) and all reads.
+ */
+function crossOriginCookieWrite(request: Request): boolean {
+  if (!WRITE_METHODS.has(request.method)) return false;
+  const origin = request.headers.get("origin");
+  if (!origin) return false;
+  if (sendsApiKey(request.headers)) return false;
+  if (/^bearer\s/i.test(request.headers.get("authorization") ?? "")) {
+    return false;
+  }
+  if (!SESSION_COOKIE.test(request.headers.get("cookie") ?? "")) return false;
+  return origin !== new URL(request.url).origin;
+}
+
 /**
  * Answers an API request. A request no operation takes still answers JSON, so
  * a client can tell what it called wrong: 405 with `Allow` for a known path
@@ -172,6 +213,14 @@ export async function handleApiRequest(
   request: Request,
   context: ApiContext,
 ): Promise<Response> {
+  if (crossOriginCookieWrite(request)) {
+    return errorResponse(
+      new ORPCError("FORBIDDEN", {
+        status: 403,
+        message: "Cross-origin cookie-authenticated writes are refused.",
+      }),
+    );
+  }
   const { response } = await openAPIHandler.handle(request, {
     prefix: "/api",
     context,

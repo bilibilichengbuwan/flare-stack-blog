@@ -292,7 +292,8 @@ describe("comments on a Moment", () => {
       momentId: moment.id,
     });
     expect(roots.viewerMuted).toBe(true);
-    expect(roots.items[0].user?.mutedAt).toBeInstanceOf(Date);
+    expect(roots.items[0].user?.muted).toBe(true);
+    expect(roots.items[0].user).not.toHaveProperty("mutedAt");
   });
 
   it("are deleted with their Moment", async () => {

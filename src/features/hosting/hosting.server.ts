@@ -17,6 +17,23 @@ import {
   startSslIssuance,
 } from "./hosting-ssl.server";
 import { serverEnv } from "@/lib/env/server.env";
+import { edgeOnePurgeHost } from "./hosting-edgeone.server";
+import {
+  acquireLock,
+  chargeRate,
+  contentManifest,
+  cooldownBlocks,
+  isOwnerDomain,
+  metaDelete,
+  metaGet,
+  metaSet,
+  publishBodyCap,
+  readJsonCapped,
+  recordSlugCooldown,
+  releaseLock,
+  slugCooldown,
+  SMALL_BODY_CAP,
+} from "./hosting-guard.server";
 
 /**
  * Free PHP hosting (/hosting). Metadata in D1; files, PHP-FPM pools and
@@ -261,6 +278,79 @@ export async function originChallenge(
   return res.status === 200;
 }
 
+/**
+ * Drop every distribution cache for a slug: the de5 Worker's entry
+ * page cache and the EdgeOne host cache for <slug>.host...xyz.
+ * Called on publish-pass, delete, disable/enable and review, so a
+ * taken-down site does not linger in cache. Best-effort throughout.
+ */
+export async function purgeDistribution(env: Env, slug: string): Promise<void> {
+  const token = serverEnv(env).AI_STORE_TOKEN;
+  const jobs: Promise<unknown>[] = [
+    edgeOnePurgeHost(env, `${slug}.${HOSTING_FREE_DOMAIN}`).catch(
+      () => undefined,
+    ),
+  ];
+  if (token) {
+    jobs.push(
+      fetch(`https://${HOSTING_DOMAIN}/__purge/${slug}`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(5_000),
+      }).catch(() => undefined),
+    );
+  }
+  await Promise.all(jobs);
+}
+
+interface StagedPublish {
+  publishId: string;
+  contentHash: string;
+  ownerId: string;
+  at: number;
+}
+
+/** The publish currently staged at the origin for manual review. */
+async function stagedPublish(
+  env: Env,
+  slug: string,
+): Promise<StagedPublish | null> {
+  return metaGet<StagedPublish>(env, `staged:${slug}`);
+}
+
+/**
+ * Ban linkage: disable every site the banned account owns (origin +
+ * DB + cache purge + staged verdict dropped). Exported for the ban
+ * entry point in ai-users (banUser in
+ * src/features/ai-users/service/ai-users.service.ts should call this
+ * right after setBanned/deleteUserSessions); until that wiring
+ * lands, the admin site list also runs it lazily for banned owners.
+ * Unbanning deliberately does NOT re-enable sites — an admin turns
+ * them back on one by one after looking.
+ */
+export async function disableSitesForBannedUser(
+  env: Env,
+  ownerId: string,
+): Promise<number> {
+  const db = getDb(env);
+  const rows = await db.query.hostedSite.findMany({
+    where: eq(hostedSite.ownerId, ownerId),
+  });
+  let disabled = 0;
+  for (const row of rows) {
+    if (row.status === "disabled" || row.status === "rejected") continue;
+    await originCall(env, "set-status", { slug: row.slug, status: "disabled" });
+    await db
+      .update(hostedSite)
+      .set({ status: "disabled", updatedAt: new Date() })
+      .where(eq(hostedSite.id, row.id));
+    await metaDelete(env, `staged:${row.slug}`).catch(() => undefined);
+    await purgeDistribution(env, row.slug);
+    disabled += 1;
+  }
+  return disabled;
+}
+
 function slugError(slug: string, allowUnderscore = false): string | null {
   if (!SLUG_RE.test(slug)) {
     return "前缀只能用小写字母、数字和连字符，1-32 个字符，且以字母或数字开头。";
@@ -386,6 +476,15 @@ async function handleCheckSlug(
   if (err) return json({ available: false, reason: err });
   if (existing && existing.ownerId !== user.id) {
     return json({ available: false, reason: "这个前缀已被占用。" });
+  }
+  if (
+    !existing &&
+    cooldownBlocks(await slugCooldown(env, slug), user.id, Date.now())
+  ) {
+    return json({
+      available: false,
+      reason: "这个前缀刚被删除，冷却期内不能重新注册，换一个吧。",
+    });
   }
   return json({
     available: true,
@@ -532,6 +631,10 @@ export function collectFiles(
     return [{ path: `index.${ext}`, data: new TextEncoder().encode(code) }];
   }
   const content = typeof body.contentB64 === "string" ? body.contentB64 : "";
+  // Refuse before atob allocates: no valid publish exceeds the zip cap.
+  if (content.length > Math.ceil(((maxBytes + 3 * 1024 * 1024) * 4) / 3) + 4) {
+    return `文件超过 ${mb(maxBytes + 3 * 1024 * 1024)}。`;
+  }
   const bytes = base64ToBytes(content);
   if (!bytes || bytes.length === 0) return "文件内容为空或损坏。";
   if (mode === "single") {
@@ -748,11 +851,53 @@ async function handlePublish(
   env: Env,
   request: Request,
 ): Promise<Response> {
-  const body = (await request.json().catch(() => null)) as Record<
-    string,
-    unknown
-  > | null;
-  if (!body) return fail("请求格式不对。");
+  // 1) Rate charge FIRST, before the body is read, parsed or
+  //    decompressed: abuse pays up front. The DO bucket is atomic;
+  //    if it is unreachable, fall back to counting the last hour's
+  //    moderation log (still before parsing, just not atomic).
+  const charge = await chargeRate(
+    `hosting-publish:${user.id}`,
+    PUBLISH_PER_HOUR,
+    "1h",
+  );
+  if (!charge.allowed) {
+    if (!charge.unavailable) {
+      return fail(
+        `发布太频繁了，每小时最多 ${PUBLISH_PER_HOUR} 次，稍后再试。`,
+        429,
+      );
+    }
+    const db0 = getDb(env);
+    const recent = await db0.query.moderationLog.findMany({
+      where: and(
+        eq(moderationLog.ownerId, user.id),
+        gte(moderationLog.createdAt, new Date(Date.now() - 3600_000)),
+      ),
+    });
+    if (recent.length >= PUBLISH_PER_HOUR) {
+      return fail(
+        `发布太频繁了，每小时最多 ${PUBLISH_PER_HOUR} 次，稍后再试。`,
+        429,
+      );
+    }
+  }
+  // 2) Plan first, then a body cap derived from it: Content-Length
+  //    and the actual streamed length are both refused over cap,
+  //    before JSON.parse or any unzip work.
+  const benefits = await planBenefits(env, user.id);
+  const parsed = await readJsonCapped(
+    request,
+    publishBodyCap(benefits.hosting.fileBytes),
+  );
+  if (!parsed.ok) {
+    return fail(
+      parsed.status === 413
+        ? `上传内容超过套餐上限（文件空间 ${mb(benefits.hosting.fileBytes)}），精简后再发布。`
+        : parsed.message,
+      parsed.status,
+    );
+  }
+  const body = parsed.body;
   const slug = str(body.slug).toLowerCase().trim();
   const primary = parsePrimaryDomain(body.primaryDomain);
   const preDb = getDb(env);
@@ -765,12 +910,81 @@ async function handlePublish(
       Boolean(preExisting && preExisting.ownerId === user.id),
   );
   if (err) return fail(err);
-  const benefits = await planBenefits(env, user.id);
+  if (
+    !preExisting &&
+    cooldownBlocks(await slugCooldown(env, slug), user.id, Date.now())
+  ) {
+    return fail("这个前缀刚被删除，冷却期内不能重新注册，换一个吧。", 409);
+  }
+  // 3) Decode / unzip (internally capped) and validate content.
   const collected = collectFiles(body, benefits.hosting.fileBytes);
   if (typeof collected === "string") return fail(collected);
   const invalid = validateFiles(collected, benefits.hosting.fileBytes);
   if (invalid) return fail(invalid);
+  const total = collected.reduce((sum, f) => sum + f.data.length, 0);
+  const { contentHash, manifest } = await contentManifest(collected);
+  const hashByPath = new Map(manifest.map((m) => [m.path, m.sha256]));
+  const publishId = crypto.randomUUID();
 
+  // 4) Serialize per user (quota / site count) and per slug
+  //    (staging, review, delete, disable). Lock order is fixed.
+  const userLock = `lock:publish-user:${user.id}`;
+  const slugLock = `lock:slug:${slug}`;
+  if (!(await acquireLock(env, userLock, publishId, 10 * 60_000))) {
+    return fail("上一次发布还在进行中，等它完成再发。", 409);
+  }
+  try {
+    if (!(await acquireLock(env, slugLock, publishId, 10 * 60_000))) {
+      return fail("这个站点正在发布或审核中，稍后再试。", 409);
+    }
+    try {
+      return await publishLocked({
+        user,
+        env,
+        slug,
+        primary,
+        benefits,
+        collected,
+        total,
+        publishId,
+        contentHash,
+        hashByPath,
+      });
+    } finally {
+      await releaseLock(env, slugLock, publishId);
+    }
+  } finally {
+    await releaseLock(env, userLock, publishId);
+  }
+}
+
+interface PublishLockedArgs {
+  user: SessionUser;
+  env: Env;
+  slug: string;
+  primary: PrimaryDomain;
+  benefits: HostingBenefits;
+  collected: PublishFile[];
+  total: number;
+  publishId: string;
+  contentHash: string;
+  hashByPath: Map<string, string>;
+}
+
+/**
+ * Publish body under the per-user + per-slug locks. The site row is
+ * reserved with ONE conditional statement (site count, total bytes,
+ * slug ownership and cooldown all judged inside the INSERT/UPDATE),
+ * so quota checks cannot race even if a lock expires mid-flight.
+ * The origin receives publishId + contentHash + per-file hashes;
+ * verdicts (cloud re-judge, later manual review) carry the same
+ * pair back, binding the decision to these exact bytes. Older
+ * origins ignore the extra fields, so this deploys ahead of the
+ * origin; enforcement of the binding needs the origin update.
+ */
+async function publishLocked(args: PublishLockedArgs): Promise<Response> {
+  const { user, env, slug, primary, benefits, collected, total } = args;
+  const { publishId, contentHash, hashByPath } = args;
   const db = getDb(env);
   const mine = await db.query.hostedSite.findMany({
     where: eq(hostedSite.ownerId, user.id),
@@ -782,38 +996,120 @@ async function handlePublish(
   if (taken && taken.ownerId !== user.id) {
     return fail("这个前缀已被占用，换一个吧。", 409);
   }
-  if (!existing && mine.length >= benefits.hosting.sites) {
-    return fail(
-      benefits.plan === "free"
-        ? `免费版最多 ${benefits.hosting.sites} 个站点，先删掉一个，或升级 Plus / Pro（5 个站点）。`
-        : `当前套餐最多 ${benefits.hosting.sites} 个站点，先删掉一个再发布。`,
-      409,
-    );
-  }
   const otherBytes = mine
     .filter((r) => r.slug !== slug)
     .reduce((sum, r) => sum + r.sizeBytes, 0);
-  const total = collected.reduce((sum, f) => sum + f.data.length, 0);
-  if (total + otherBytes > benefits.hosting.fileBytes) {
-    return fail(
-      benefits.plan === "free"
-        ? `文件总空间超过 ${mb(benefits.hosting.fileBytes)}（所有站点合计），精简后再发布，或升级 Plus / Pro 扩到 20MB。`
-        : `文件总空间超过 ${mb(benefits.hosting.fileBytes)}（所有站点合计），精简后再发布。`,
-    );
+  const nowMs = Date.now();
+
+  // Atomic reservation. New site: conditional INSERT. Existing:
+  // conditional UPDATE of the byte accounting (status untouched, the
+  // old version stays live until a verdict lands).
+  let siteId: number;
+  if (!existing) {
+    const row = await env.DB.prepare(
+      `INSERT INTO hosted_site
+         (slug, owner_id, status, review_reason, size_bytes, file_count,
+          views, primary_domain, created_at, updated_at)
+       SELECT ?1, ?2, 'pending', NULL, ?3, ?4, 0, ?5, ?6, ?6
+       WHERE (SELECT COUNT(*) FROM hosted_site WHERE owner_id = ?2) < ?7
+         AND (SELECT COALESCE(SUM(size_bytes), 0) FROM hosted_site
+              WHERE owner_id = ?2) + ?3 <= ?8
+         AND NOT EXISTS (
+           SELECT 1 FROM hosting_meta
+           WHERE key = ?9
+             AND CAST(json_extract(value, '$.until') AS INTEGER) > ?6
+             AND json_extract(value, '$.ownerId') <> ?2)
+       RETURNING id`,
+    )
+      .bind(
+        slug,
+        user.id,
+        total,
+        collected.length,
+        primary,
+        nowMs,
+        benefits.hosting.sites,
+        benefits.hosting.fileBytes,
+        `slug_cooldown:${slug}`,
+      )
+      .first<{ id: number }>()
+      .catch(() => null);
+    if (!row) {
+      // Diagnose for the message; the decision was already atomic.
+      if (cooldownBlocks(await slugCooldown(env, slug), user.id, nowMs)) {
+        return fail("这个前缀刚被删除，冷却期内不能重新注册，换一个吧。", 409);
+      }
+      const nowTaken = await db.query.hostedSite.findFirst({
+        where: eq(hostedSite.slug, slug),
+      });
+      if (nowTaken && nowTaken.ownerId !== user.id) {
+        return fail("这个前缀已被占用，换一个吧。", 409);
+      }
+      if (mine.length >= benefits.hosting.sites) {
+        return fail(
+          benefits.plan === "free"
+            ? `免费版最多 ${benefits.hosting.sites} 个站点，先删掉一个，或升级 Plus / Pro（5 个站点）。`
+            : `当前套餐最多 ${benefits.hosting.sites} 个站点，先删掉一个再发布。`,
+          409,
+        );
+      }
+      return fail(
+        benefits.plan === "free"
+          ? `文件总空间超过 ${mb(benefits.hosting.fileBytes)}（所有站点合计），精简后再发布，或升级 Plus / Pro 扩到 20MB。`
+          : `文件总空间超过 ${mb(benefits.hosting.fileBytes)}（所有站点合计），精简后再发布。`,
+      );
+    }
+    siteId = row.id;
+  } else {
+    const row = await env.DB.prepare(
+      `UPDATE hosted_site
+       SET size_bytes = ?1, file_count = ?2, primary_domain = ?3,
+           updated_at = ?4
+       WHERE id = ?5 AND owner_id = ?6
+         AND (SELECT COALESCE(SUM(size_bytes), 0) FROM hosted_site
+              WHERE owner_id = ?6 AND id <> ?5) + ?1 <= ?7
+       RETURNING id`,
+    )
+      .bind(
+        total,
+        collected.length,
+        primary,
+        nowMs,
+        existing.id,
+        user.id,
+        benefits.hosting.fileBytes,
+      )
+      .first<{ id: number }>()
+      .catch(() => null);
+    if (!row) {
+      return fail(
+        benefits.plan === "free"
+          ? `文件总空间超过 ${mb(benefits.hosting.fileBytes)}（所有站点合计），精简后再发布，或升级 Plus / Pro 扩到 20MB。`
+          : `文件总空间超过 ${mb(benefits.hosting.fileBytes)}（所有站点合计），精简后再发布。`,
+      );
+    }
+    siteId = existing.id;
   }
-  const hourAgo = new Date(Date.now() - 3600_000);
-  const recent = await db.query.moderationLog.findMany({
-    where: and(
-      eq(moderationLog.ownerId, user.id),
-      gte(moderationLog.createdAt, hourAgo),
-    ),
-  });
-  if (recent.length >= PUBLISH_PER_HOUR) {
-    return fail(
-      `发布太频繁了，每小时最多 ${PUBLISH_PER_HOUR} 次，稍后再试。`,
-      429,
-    );
-  }
+
+  const rollbackReservation = async () => {
+    if (!existing) {
+      await db
+        .delete(hostedSite)
+        .where(eq(hostedSite.id, siteId))
+        .catch(() => undefined);
+    } else {
+      await db
+        .update(hostedSite)
+        .set({
+          sizeBytes: existing.sizeBytes,
+          fileCount: existing.fileCount,
+          primaryDomain: existing.primaryDomain,
+          updatedAt: existing.updatedAt,
+        })
+        .where(eq(hostedSite.id, siteId))
+        .catch(() => undefined);
+    }
+  };
 
   // Paid plans pre-moderate on a cloud model (fast lane); free plans
   // and any cloud failure fall through to the origin's local model.
@@ -825,6 +1121,8 @@ async function handlePublish(
     "publish",
     {
       slug,
+      publishId,
+      contentHash,
       primaryDomain: primary,
       ownerId: user.id,
       otherSitesBytes: otherBytes,
@@ -832,18 +1130,35 @@ async function handlePublish(
       ...(preVerdict ? { preVerdict } : {}),
       files: collected.map((f) => ({
         path: f.path,
+        sha256: hashByPath.get(f.path),
         contentB64: bytesToBase64(f.data),
       })),
     },
     180_000,
   );
   if (res.status !== 200) {
+    await rollbackReservation();
     return fail(
       typeof res.data.error === "string"
         ? res.data.error
         : "发布失败，稍后再试。",
       res.status === 400 ? 400 : 503,
     );
+  }
+  // If the origin echoes the binding, a mismatch means the staging
+  // tree it judged is not these bytes: never record a pass for it.
+  const echoId = str(res.data.publishId);
+  const echoHash = str(res.data.contentHash);
+  if (
+    (echoId && echoId !== publishId) ||
+    (echoHash && echoHash !== contentHash)
+  ) {
+    console.log(
+      `hosting publish binding mismatch slug=${slug} publishId=${publishId}`,
+    );
+    await rollbackReservation();
+    await purgeDistribution(env, slug);
+    return fail("发布状态不一致，已取消这次发布，请重试。", 503);
   }
   let verdict = str(res.data.verdict, "pending");
   let category = str(res.data.category, "unsure");
@@ -861,6 +1176,8 @@ async function handlePublish(
     if (cloud && cloud.verdict !== "pending") {
       const applied = await originCall(env, "review-decision", {
         slug,
+        publishId,
+        contentHash,
         approve: cloud.verdict === "pass",
       });
       if (applied.status === 200) {
@@ -888,63 +1205,64 @@ async function handlePublish(
     ownerId: user.id,
     verdict,
     category,
-    detail,
+    detail: `${detail} [publish=${publishId} hash=${contentHash.slice(0, 16)}]`,
   });
+  // Re-read under the slug lock: an admin disable/delete cannot have
+  // interleaved (they take the same lock), but status is judged on
+  // the freshest row regardless.
+  const fresh = await db.query.hostedSite.findFirst({
+    where: eq(hostedSite.id, siteId),
+  });
+  const baseStatus = fresh?.status ?? existing?.status ?? "pending";
   const now = new Date();
   const status =
     verdict === "pass"
-      ? existing?.status === "disabled"
+      ? baseStatus === "disabled"
         ? "disabled"
         : "active"
       : verdict === "pending"
-        ? existing && existing.status === "active"
+        ? baseStatus === "active"
           ? "active"
           : "pending"
-        : existing && existing.status === "active"
+        : baseStatus === "active"
           ? "active"
           : "rejected";
-  const values = {
-    primaryDomain: primary,
-    status: status as "active" | "pending" | "rejected" | "disabled",
-    reviewReason: verdict === "pass" ? null : reason || "内容审核未通过",
-    sizeBytes: verdict === "reject" && existing ? existing.sizeBytes : total,
-    fileCount:
-      verdict === "reject" && existing ? existing.fileCount : collected.length,
-    updatedAt: now,
-  };
-  if (existing) {
-    await db
-      .update(hostedSite)
-      .set(values)
-      .where(eq(hostedSite.id, existing.id));
-  } else {
-    await db.insert(hostedSite).values({
-      slug,
-      ownerId: user.id,
-      ...values,
-      createdAt: now,
-    });
-  }
+  await db
+    .update(hostedSite)
+    .set({
+      primaryDomain: primary,
+      status: status as "active" | "pending" | "rejected" | "disabled",
+      reviewReason: verdict === "pass" ? null : reason || "内容审核未通过",
+      sizeBytes: verdict === "reject" && existing ? existing.sizeBytes : total,
+      fileCount:
+        verdict === "reject" && existing
+          ? existing.fileCount
+          : collected.length,
+      updatedAt: now,
+    })
+    .where(eq(hostedSite.id, siteId));
   if (verdict === "pending") {
+    // Bind the manual-review queue entry to this exact staging tree.
+    await metaSet(env, `staged:${slug}`, {
+      publishId,
+      contentHash,
+      ownerId: user.id,
+      at: Date.now(),
+    } satisfies StagedPublish).catch(() => undefined);
     await notifyManualReview(env, slug, user.email || user.id, detail);
+  } else {
+    await metaDelete(env, `staged:${slug}`).catch(() => undefined);
   }
-  if (verdict === "pass") {
-    // Drop the cached entry page so the new version shows at once;
-    // static assets keep their short TTL.
-    const token = serverEnv(env).AI_STORE_TOKEN;
-    if (token) {
-      await fetch(`https://${HOSTING_DOMAIN}/__purge/${slug}`, {
-        method: "POST",
-        headers: { authorization: `Bearer ${token}` },
-        signal: AbortSignal.timeout(5_000),
-      }).catch(() => undefined);
-    }
+  if (verdict === "pass" || verdict === "reject") {
+    await purgeDistribution(env, slug);
   }
   return json({
     verdict,
     category,
     reason,
     slug,
+    publishId,
+    contentHash,
     primaryDomain: primary,
     url: primaryUrl(slug, primary),
     status,
@@ -965,18 +1283,28 @@ async function handleDelete(
   env: Env,
   request: Request,
 ): Promise<Response> {
-  const body = (await request.json().catch(() => ({}))) as Record<
-    string,
-    unknown
-  >;
+  const parsedBody = await readJsonCapped(request, SMALL_BODY_CAP);
+  if (!parsedBody.ok) return fail(parsedBody.message, parsedBody.status);
+  const body = parsedBody.body;
   const slug = str(body.slug).toLowerCase();
   const row = await ownSite(user, env, slug);
   if (!row) return fail("站点不存在。", 404);
-  const res = await originCall(env, "delete", { slug });
-  if (res.status !== 200) return fail("删除失败，稍后再试。", 503);
-  const db = getDb(env);
-  await db.delete(hostedSite).where(eq(hostedSite.id, row.id));
-  return json({ ok: true });
+  const holder = crypto.randomUUID();
+  if (!(await acquireLock(env, `lock:slug:${slug}`, holder, 2 * 60_000))) {
+    return fail("这个站点正在发布或审核中，稍后再删。", 409);
+  }
+  try {
+    const res = await originCall(env, "delete", { slug });
+    if (res.status !== 200) return fail("删除失败，稍后再试。", 503);
+    const db = getDb(env);
+    await db.delete(hostedSite).where(eq(hostedSite.id, row.id));
+    await recordSlugCooldown(env, slug, row.ownerId).catch(() => undefined);
+    await metaDelete(env, `staged:${slug}`).catch(() => undefined);
+    await purgeDistribution(env, slug);
+    return json({ ok: true });
+  } finally {
+    await releaseLock(env, `lock:slug:${slug}`, holder);
+  }
 }
 
 const DOMAIN_RE =
@@ -988,10 +1316,9 @@ async function handleDomain(
   request: Request,
   action: string,
 ): Promise<Response> {
-  const body = (await request.json().catch(() => ({}))) as Record<
-    string,
-    unknown
-  >;
+  const parsedBody = await readJsonCapped(request, SMALL_BODY_CAP);
+  if (!parsedBody.ok) return fail(parsedBody.message, parsedBody.status);
+  const body = parsedBody.body;
   const slug = str(body.slug).toLowerCase();
   const row = await ownSite(user, env, slug);
   if (!row) return fail("站点不存在。", 404);
@@ -1009,17 +1336,9 @@ async function handleDomain(
   }
   if (action === "domain") {
     const domain = str(body.domain).toLowerCase().trim();
-    if (
-      !DOMAIN_RE.test(domain) ||
-      domain.endsWith(`.${HOSTING_DOMAIN}`) ||
-      domain.endsWith(`.${HOSTING_FREE_DOMAIN}`) ||
-      domain === HOSTING_FREE_DOMAIN ||
-      domain === HOSTING_DOMAIN ||
-      domain === "chengbuwan.com" ||
-      domain.endsWith(".chengbuwan.com") ||
-      domain === "chengbuwan.ink" ||
-      domain.endsWith(".chengbuwan.ink")
-    ) {
+    // Owner domains (every zone the owner controls, incl. subdomains)
+    // can never be bound: see OWNER_DOMAINS in hosting-guard.
+    if (!DOMAIN_RE.test(domain) || isOwnerDomain(domain)) {
       return fail("域名格式不对，填你自己的域名，如 www.example.com。");
     }
     const taken = await db.query.hostedSite.findFirst({
@@ -1029,14 +1348,19 @@ async function handleDomain(
       ),
     });
     if (taken) return fail("这个域名已被其他站点绑定。", 409);
-    await db
-      .update(hostedSite)
-      .set({
-        customDomain: domain,
-        domainStatus: "pending_dns",
-        updatedAt: new Date(),
-      })
-      .where(eq(hostedSite.id, row.id));
+    try {
+      await db
+        .update(hostedSite)
+        .set({
+          customDomain: domain,
+          domainStatus: "pending_dns",
+          updatedAt: new Date(),
+        })
+        .where(eq(hostedSite.id, row.id));
+    } catch {
+      // custom_domain unique index: a concurrent bind won the race.
+      return fail("这个域名已被其他站点绑定。", 409);
+    }
     return json({
       ok: true,
       domain,
@@ -1049,6 +1373,9 @@ async function handleDomain(
   // Hosts that are not onboarded to a zone (error 1001 / TLS failure),
   // and there is no TLS termination machine for custom domains yet.
   if (!row.customDomain) return fail("先填写要绑定的域名。");
+  if (isOwnerDomain(row.customDomain)) {
+    return fail("这个域名不能绑定，填你自己的域名。");
+  }
   let points = false;
   try {
     const res = await fetch(
@@ -1059,7 +1386,8 @@ async function handleDomain(
       Answer?: Array<{ data?: string }>;
     };
     points = (data.Answer ?? []).some(
-      (a) => (a.data ?? "").replace(/"/g, "").trim() === `chengbuwan-site=${slug}`,
+      (a) =>
+        (a.data ?? "").replace(/"/g, "").trim() === `chengbuwan-site=${slug}`,
     );
   } catch {
     points = false;
@@ -1090,16 +1418,64 @@ async function handleDomain(
   });
 }
 
+/**
+ * One CA order attempt, rate-charged BEFORE the order is placed:
+ * per user, per site and per domain daily buckets (the domain bucket
+ * also stops multi-account quota burn against one name), on top of
+ * the failure backoff inside startSslIssuance. Fail-closed when the
+ * limiter is unreachable — a delayed cert beats a burned CA quota.
+ */
+async function attemptSslIssuance(
+  user: SessionUser,
+  env: Env,
+  row: { id: number; customDomain: string },
+  slug: string,
+): Promise<{ ok: boolean; message: string; status: number }> {
+  const buckets: Array<[string, number]> = [
+    [`hosting-ssl-user:${user.id}`, 10],
+    [`hosting-ssl-site:${row.id}`, 3],
+    [`hosting-ssl-domain:${row.customDomain}`, 3],
+  ];
+  for (const [name, capacity] of buckets) {
+    const charge = await chargeRate(name, capacity, "24h");
+    if (charge.unavailable) {
+      return {
+        ok: false,
+        message: "SSL 服务暂时不可用，稍后再试。",
+        status: 503,
+      };
+    }
+    if (!charge.allowed) {
+      const hours = Math.max(1, Math.ceil(charge.retryAfterMs / 3600_000));
+      return {
+        ok: false,
+        message: `证书申请太频繁了，约 ${hours} 小时后再试（CA 有签发限额）。`,
+        status: 429,
+      };
+    }
+  }
+  await originCall(env, "domain", { slug, domain: row.customDomain });
+  const result = await startSslIssuance(
+    env,
+    { id: row.id, slug, customDomain: row.customDomain },
+    (s2, token, content) => originChallenge(env, s2, token, content),
+  );
+  return {
+    ok: result.ok,
+    message: result.message,
+    status: result.ok ? 200 : result.retryAfterMs ? 429 : 502,
+  };
+}
+
 async function handleSsl(
   user: SessionUser,
   env: Env,
   request: Request,
   action: string,
 ): Promise<Response> {
-  const body = (await request.json().catch(() => ({}))) as Record<
-    string,
-    unknown
-  >;
+  const parsedBody = await readJsonCapped(request, SMALL_BODY_CAP);
+  if (!parsedBody.ok) return fail(parsedBody.message, parsedBody.status);
+  const body = parsedBody.body;
   const slug = str(body.slug).toLowerCase();
   const row = await ownSite(user, env, slug);
   if (!row) return fail("站点不存在。", 404);
@@ -1111,25 +1487,31 @@ async function handleSsl(
     return json({ ok: true, ...sslPayload(null) });
   }
   if (!row.customDomain) return fail("先绑定自己的域名再启用 SSL。");
+  if (isOwnerDomain(row.customDomain)) {
+    return fail("这个域名不能绑定，填你自己的域名。");
+  }
   if (action === "ssl-enable") {
     const existing = await getCert(env, row.id);
     if (
       existing?.enabled &&
       existing.domain === row.customDomain &&
-      (existing.status === "issued" || existing.status === "issuing")
+      (existing.status === "issued" ||
+        existing.status === "issuing" ||
+        existing.status === "pending_dns")
     ) {
+      // Already in flight: no new CA order, no rate charge.
       return json({ ok: true, ...sslPayload(existing) });
     }
-    await originCall(env, "domain", { slug, domain: row.customDomain });
-    const result = await startSslIssuance(
+    const result = await attemptSslIssuance(
+      user,
       env,
-      { id: row.id, slug, customDomain: row.customDomain },
-      (s2, token, content) => originChallenge(env, s2, token, content),
+      { id: row.id, customDomain: row.customDomain },
+      slug,
     );
     const cert = await getCert(env, row.id);
     return json(
       { ok: result.ok, message: result.message, ...sslPayload(cert) },
-      result.ok ? 200 : 502,
+      result.status,
     );
   }
   if (action === "ssl-status") {
@@ -1142,16 +1524,31 @@ async function handleSsl(
       cert.challengeToken &&
       !cert.challengeToken.startsWith("_acme-challenge.")
     ) {
-      // Legacy http-01 order: restart as dns-01 automatically.
-      await startSslIssuance(
+      // Legacy http-01 order: restart as dns-01, through the same
+      // rate charge + backoff as an explicit ssl-enable.
+      await attemptSslIssuance(
+        user,
         env,
-        { id: row.id, slug, customDomain: row.customDomain },
-        (s2, token, content) => originChallenge(env, s2, token, content),
+        { id: row.id, customDomain: row.customDomain },
+        slug,
       );
       cert = await getCert(env, row.id);
-    } else if (cert && (cert.status === "challenge" || cert.status === "issuing" || cert.status === "pending_dns")) {
-      await pollSslIssuance(env, cert);
-      cert = await getCert(env, row.id);
+    } else if (
+      cert &&
+      (cert.status === "challenge" ||
+        cert.status === "issuing" ||
+        cert.status === "pending_dns")
+    ) {
+      // Poll at most once a minute per site: the panel may refresh
+      // freely, freessl/CA check calls may not be hammered.
+      const lastPoll = await metaGet<{ at: number }>(env, `ssl_poll:${row.id}`);
+      if (!lastPoll || Date.now() - lastPoll.at >= 60_000) {
+        await metaSet(env, `ssl_poll:${row.id}`, { at: Date.now() }).catch(
+          () => undefined,
+        );
+        await pollSslIssuance(env, cert);
+        cert = await getCert(env, row.id);
+      }
     }
     return json({ ok: true, ...sslPayload(cert) });
   }
@@ -1208,10 +1605,9 @@ async function handleSiteSettings(
   env: Env,
   request: Request,
 ): Promise<Response> {
-  const body = (await request.json().catch(() => ({}))) as Record<
-    string,
-    unknown
-  >;
+  const parsedBody = await readJsonCapped(request, SMALL_BODY_CAP);
+  if (!parsedBody.ok) return fail(parsedBody.message, parsedBody.status);
+  const body = parsedBody.body;
   const slug = str(body.slug).toLowerCase();
   const row = await ownSite(user, env, slug);
   if (!row) return fail("站点不存在。", 404);
@@ -1255,16 +1651,43 @@ async function handleAdmin(
       limit: 200,
     });
     const owners = new Map<string, { name: string; email: string }>();
+    const bannedOwners = new Set<string>();
     for (const row of rows) {
       if (!owners.has(row.ownerId)) {
         const owner = await db.query.user.findFirst({
           where: eq(userTable.id, row.ownerId),
-          columns: { name: true, email: true },
+          columns: {
+            name: true,
+            email: true,
+            banned: true,
+            banExpires: true,
+          },
         });
         owners.set(row.ownerId, {
           name: owner?.name ?? "",
           email: owner?.email ?? row.ownerId,
         });
+        if (
+          owner?.banned &&
+          !(owner.banExpires && owner.banExpires.getTime() < Date.now())
+        ) {
+          bannedOwners.add(row.ownerId);
+        }
+      }
+    }
+    // Ban linkage, lazy half: a banned owner's still-live sites are
+    // disabled (origin + purge) the next time an admin looks, even
+    // before the ban entry point calls disableSitesForBannedUser.
+    for (const ownerId of bannedOwners) {
+      const live = rows.filter(
+        (r) =>
+          r.ownerId === ownerId &&
+          r.status !== "disabled" &&
+          r.status !== "rejected",
+      );
+      if (live.length > 0) {
+        await disableSitesForBannedUser(env, ownerId).catch(() => 0);
+        for (const r of live) r.status = "disabled";
       }
     }
     const items = rows
@@ -1302,15 +1725,34 @@ async function handleAdmin(
       })),
     });
   }
-  const body = (await request.json().catch(() => ({}))) as Record<
-    string,
-    unknown
-  >;
+  const parsedBody = await readJsonCapped(request, SMALL_BODY_CAP);
+  if (!parsedBody.ok) return fail(parsedBody.message, parsedBody.status);
+  const body = parsedBody.body;
   const slug = str(body.slug).toLowerCase();
   const row = await db.query.hostedSite.findFirst({
     where: eq(hostedSite.slug, slug),
   });
   if (!row) return fail("站点不存在。", 404);
+  // Serialize against an in-flight publish/review of the same slug.
+  const holder = crypto.randomUUID();
+  if (!(await acquireLock(env, `lock:slug:${slug}`, holder, 2 * 60_000))) {
+    return fail("这个站点正在发布或审核中，稍后再试。", 409);
+  }
+  try {
+    return await handleAdminLocked(env, action, body, slug, row);
+  } finally {
+    await releaseLock(env, `lock:slug:${slug}`, holder);
+  }
+}
+
+async function handleAdminLocked(
+  env: Env,
+  action: string,
+  body: Record<string, unknown>,
+  slug: string,
+  row: typeof hostedSite.$inferSelect,
+): Promise<Response> {
+  const db = getDb(env);
   if (action === "admin/set-status") {
     const status = body.status === "disabled" ? "disabled" : "active";
     const res = await originCall(env, "set-status", { slug, status });
@@ -1319,17 +1761,34 @@ async function handleAdmin(
       .update(hostedSite)
       .set({ status, updatedAt: new Date() })
       .where(eq(hostedSite.id, row.id));
+    if (status === "disabled") {
+      await metaDelete(env, `staged:${slug}`).catch(() => undefined);
+    }
+    await purgeDistribution(env, slug);
     return json({ ok: true, status });
   }
   if (action === "admin/delete") {
     const res = await originCall(env, "delete", { slug });
     if (res.status !== 200) return fail("删除失败，稍后再试。", 503);
     await db.delete(hostedSite).where(eq(hostedSite.id, row.id));
+    await recordSlugCooldown(env, slug, row.ownerId).catch(() => undefined);
+    await metaDelete(env, `staged:${slug}`).catch(() => undefined);
+    await purgeDistribution(env, slug);
     return json({ ok: true });
   }
   if (action === "admin/review") {
     const approve = body.approve === true;
-    const res = await originCall(env, "review-decision", { slug, approve });
+    // Bind the decision to the exact staged tree that was queued;
+    // an origin that enforces the binding refuses a stale decision
+    // if a newer publish replaced the staging tree meanwhile.
+    const staged = await stagedPublish(env, slug);
+    const res = await originCall(env, "review-decision", {
+      slug,
+      approve,
+      ...(staged
+        ? { publishId: staged.publishId, contentHash: staged.contentHash }
+        : {}),
+    });
     if (res.status !== 200) {
       return fail(
         typeof res.data.error === "string" ? res.data.error : "操作失败。",
@@ -1356,12 +1815,19 @@ async function handleAdmin(
       ownerId: row.ownerId,
       verdict: approve ? "manual-pass" : "manual-reject",
       category: "manual",
-      detail: "管理员人工审核",
+      detail: staged
+        ? `管理员人工审核 [publish=${staged.publishId} hash=${staged.contentHash.slice(0, 16)}]`
+        : "管理员人工审核",
     });
+    await metaDelete(env, `staged:${slug}`).catch(() => undefined);
+    await purgeDistribution(env, slug);
     return json({ ok: true, status });
   }
   if (action === "admin/domain-activate") {
     if (!row.customDomain) return fail("该站点没有绑定域名。");
+    if (isOwnerDomain(row.customDomain)) {
+      return fail("站长域名不能作为自定义域名激活。");
+    }
     await originCall(env, "domain", { slug, domain: row.customDomain });
     await db
       .update(hostedSite)
@@ -1385,11 +1851,9 @@ export async function handleHosting(
     if (!token || request.headers.get("authorization") !== `Bearer ${token}`) {
       return fail("unauthorized", 401);
     }
-    const body = (await request.json().catch(() => ({}))) as Record<
-      string,
-      unknown
-    >;
-    const tunnel = str(body.url);
+    const parsedTunnel = await readJsonCapped(request, SMALL_BODY_CAP);
+    if (!parsedTunnel.ok) return fail("bad request", parsedTunnel.status);
+    const tunnel = str(parsedTunnel.body.url);
     if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(tunnel)) {
       return fail("bad url");
     }

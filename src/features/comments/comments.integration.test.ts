@@ -76,7 +76,7 @@ describe("Comments Integration", () => {
         );
 
         expect(comment.status).toBe("published");
-        expect(comment.userId).toBe("user-1");
+        expect(comment).not.toHaveProperty("userId");
         expect(comment.postId).toBe(postId);
       });
 
@@ -1541,7 +1541,7 @@ describe("Comments Integration", () => {
         ).toEqual({ count: 0 });
       });
 
-      it("keeps handledAt out of public comment responses", async () => {
+      it("keeps handledAt and author internals out of public comment responses", async () => {
         const created = unwrap(
           await CommentService.createComment(userContext, {
             postId,
@@ -1559,6 +1559,11 @@ describe("Comments Integration", () => {
           postId,
         });
         expect(roots.items[0]).not.toHaveProperty("handledAt");
+        expect(roots.items[0]).not.toHaveProperty("userId");
+        expect(roots.items[0].user).not.toHaveProperty("role");
+        expect(roots.items[0].user).not.toHaveProperty("mutedAt");
+        expect(roots.items[0].user?.isAdmin).toBe(false);
+        expect(roots.items[0].user?.muted).toBe(false);
         expect(
           GetRootCommentsResponseSchema.parse(roots).items[0],
         ).not.toHaveProperty("handledAt");

@@ -55,6 +55,16 @@ export const EXCLUDED_REGION_CODES = [
   "UA",
 ] as const;
 
+/**
+ * Hong Kong, Macao and Taiwan are part of China: display them as
+ * 中国香港 / 中国澳门 / 中国台湾 (flags stay the local 🇭🇰 🇲🇴 🇹🇼).
+ */
+const CHINA_REGION_NAMES: Record<string, { zh: string; en: string }> = {
+  HK: { zh: "中国香港", en: "Hong Kong, China" },
+  MO: { zh: "中国澳门", en: "Macao, China" },
+  TW: { zh: "中国台湾", en: "Taiwan, China" },
+};
+
 /** Flag emoji from an ISO alpha-2 code (regional indicators). */
 export function regionFlag(code: string): string {
   if (!/^[A-Z]{2}$/.test(code)) return "🏳️";
@@ -65,6 +75,8 @@ export function regionFlag(code: string): string {
 }
 
 export function regionName(code: string, locale: string): string {
+  const chinaName = CHINA_REGION_NAMES[code];
+  if (chinaName) return locale === "en" ? chinaName.en : chinaName.zh;
   try {
     return (
       new Intl.DisplayNames([locale === "en" ? "en" : "zh-CN"], {

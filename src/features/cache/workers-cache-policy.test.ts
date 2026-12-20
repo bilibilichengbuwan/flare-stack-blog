@@ -418,9 +418,9 @@ describe("purgeOptionsFor", () => {
 });
 
 describe("CACHE_CONTROL", () => {
-  it("keeps public HTML fresh at the edge for a day and stale for a week", () => {
+  it("keeps public HTML short-lived at the edge so deploys cannot strand it on replaced hashed assets", () => {
     expect(CACHE_CONTROL.html["CDN-Cache-Control"]).toBe(
-      "public, max-age=86400, stale-while-revalidate=604800",
+      "public, max-age=300, stale-while-revalidate=3600",
     );
   });
 

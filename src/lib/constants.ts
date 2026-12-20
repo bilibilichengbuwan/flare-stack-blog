@@ -11,11 +11,13 @@ export const CACHE_CONTROL = {
     "Cache-Control": "public, max-age=0, must-revalidate",
     "CDN-Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
   },
-  // Public HTML and site documents. Every content change purges by Cache-Tag,
-  // so the edge can keep them a day; media keeps the shorter `public`.
+  // Public HTML and site documents. Content changes purge by Cache-Tag, but
+  // a deploy does not: it replaces the hashed CSS/JS the HTML points at, so
+  // long-lived stale HTML renders unstyled. Keep the edge copy short (5 min
+  // fresh, 1 h stale-while-revalidate); hashed assets stay immutable.
   html: {
     "Cache-Control": "public, max-age=0, must-revalidate",
-    "CDN-Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
+    "CDN-Cache-Control": "public, max-age=300, stale-while-revalidate=3600",
   },
   swr: {
     "Cache-Control": "public, max-age=0, must-revalidate",

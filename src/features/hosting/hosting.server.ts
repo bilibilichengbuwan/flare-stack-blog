@@ -991,6 +991,18 @@ async function handleDomain(
     points = (data.Answer ?? []).some(
       (a) => (a.data ?? "").replace(/\.$/, "").toLowerCase() === HOSTING_DOMAIN,
     );
+    if (!points) {
+      // Proxied (orange-cloud) CNAMEs flatten to A records at the edge;
+      // any A answer means DNS is pointed at Cloudflare already.
+      const resA = await fetch(
+        `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(row.customDomain)}&type=A`,
+        { headers: { accept: "application/dns-json" } },
+      );
+      const dataA = (await resA.json()) as {
+        Answer?: Array<{ type?: number; data?: string }>;
+      };
+      points = (dataA.Answer ?? []).some((a) => a.type === 1 && !!a.data);
+    }
   } catch {
     points = false;
   }

@@ -11,6 +11,15 @@ declare global {
 let scriptPromise: Promise<void> | null = null;
 
 function loadAdSense(clientId: string): Promise<void> {
+  // The verification snippet in the root <head> already loads the script;
+  // pushing to the adsbygoogle queue before it arrives is supported.
+  if (
+    document.querySelector(
+      'script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]',
+    )
+  ) {
+    return Promise.resolve();
+  }
   if (!scriptPromise) {
     scriptPromise = new Promise((resolve, reject) => {
       const script = document.createElement("script");

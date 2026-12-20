@@ -139,6 +139,18 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
           href: "/feed.json",
         },
       ],
+      // AdSense code snippet, required in <head> for site verification.
+      // async so it never blocks rendering; manual slots only, no Auto ads
+      // formats are enabled in the AdSense console.
+      scripts: clientEnv().VITE_ADSENSE_CLIENT_ID
+        ? [
+            {
+              src: `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(clientEnv().VITE_ADSENSE_CLIENT_ID ?? "")}`,
+              async: true,
+              crossOrigin: "anonymous",
+            },
+          ]
+        : [],
     };
   },
   shellComponent: RootDocument,

@@ -12,6 +12,7 @@ import {
   loadImageRecords,
   saveChatSessions,
   saveImageRecords,
+  type ChatPackage,
   type ChatSession,
   type ChatTurn,
   type ImageRecord,
@@ -67,6 +68,48 @@ async function postJson(
 
 function newId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function formatBytes(size: number): string {
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** Validate the package payload from /api/ai/chat before trusting it. */
+function parseChatPackage(raw: unknown): ChatPackage | null {
+  if (!raw || typeof raw !== "object") return null;
+  const p = raw as Record<string, unknown>;
+  if (typeof p.id !== "string" || !p.id) return null;
+  const files = Array.isArray(p.files)
+    ? p.files.flatMap((f) => {
+        if (!f || typeof f !== "object") return [];
+        const file = f as Record<string, unknown>;
+        return typeof file.name === "string"
+          ? [
+              {
+                name: file.name,
+                size: typeof file.size === "number" ? file.size : 0,
+              },
+            ]
+          : [];
+      })
+    : [];
+  return {
+    id: p.id,
+    name: typeof p.name === "string" ? p.name : "ai-project.zip",
+    size: typeof p.size === "number" ? p.size : null,
+    expiresAt:
+      typeof p.expiresAt === "number" ? p.expiresAt : Date.now() + 5 * 3600_000,
+    files,
+    ...(Array.isArray(p.incompleteFiles)
+      ? {
+          incompleteFiles: p.incompleteFiles.filter(
+            (x): x is string => typeof x === "string",
+          ),
+        }
+      : {}),
+  };
 }
 
 function formatTime(ts: number, locale: string): string {
@@ -205,12 +248,14 @@ export function AiPage() {
         model: chatModelId,
         messages: next.map(({ role, content }) => ({ role, content })),
       });
+      const pkg = parseChatPackage(data.package);
       const done: ChatTurn[] = [
         ...next,
         {
           role: "assistant",
           content: typeof data.reply === "string" ? data.reply : "",
           model: typeof data.tier === "string" ? data.tier : undefined,
+          ...(pkg ? { package: pkg } : {}),
         },
       ];
       applyQuota(data);
@@ -436,7 +481,55 @@ export function AiPage() {
                       {aiTierLabel(turn.model, lang)}
                     </span>
                   ) : null}
+                  {turn.role === "assistant" && turn.package ? (
+                    <span className="ai-package-card">
+                      <span className="ai-package-head">
+                        <span className="ai-package-name">
+                          {turn.package.name}
+                        </span>
+                        {turn.package.size ? (
+                          <span className="ai-model">
+                            {formatBytes(turn.package.size)}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="ai-package-files">
+                        {turn.package.files.map((f) => (
+                          <span key={f.name} className="ai-package-file">
+                            {f.name}
+                            <span className="ai-model">
+                              {formatBytes(f.size)}
+                            </span>
+                          </span>
+                        ))}
+                      </span>
+                      {turn.package.incompleteFiles?.length ? (
+                        <span className="ai-error">
+                          {copy.packageIncomplete}{" "}
+                          {turn.package.incompleteFiles.join("、")}
+                        </span>
+                      ) : null}
+                      {Date.now() > turn.package.expiresAt ? (
+                        <span className="ai-model">{copy.packageExpired}</span>
+                      ) : (
+                        <span className="ai-download-row">
+                          <a
+                            className="ai-download"
+                            href={`/api/ai/files/${turn.package.id}`}
+                            download=""
+                          >
+                            {copy.packageDownload}
+                          </a>
+                          <span className="ai-model">
+                            {copy.packageExpires}{" "}
+                            {formatTime(turn.package.expiresAt, locale)}
+                          </span>
+                        </span>
+                      )}
+                    </span>
+                  ) : null}
                   {turn.role === "assistant" &&
+                  !turn.package &&
                   extractCodeFiles(turn.content).length > 0 ? (
                     <span className="ai-download-row">
                       <Button

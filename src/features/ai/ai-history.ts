@@ -7,10 +7,22 @@ import { getStoredItem, setStoredItem } from "@/lib/safe-storage";
  * Caps keep the store small: 20 chat sessions, 12 images at ≤512px.
  */
 
+export interface ChatPackage {
+  id: string;
+  name: string;
+  size: number | null;
+  /** Epoch ms; the Europe store deletes the package after this. */
+  expiresAt: number;
+  files: Array<{ name: string; size: number }>;
+  incompleteFiles?: string[];
+}
+
 export interface ChatTurn {
   role: "user" | "assistant";
   content: string;
   model?: string;
+  /** Code-tier zip package written on the Europe store, if any. */
+  package?: ChatPackage;
 }
 
 export interface ChatSession {

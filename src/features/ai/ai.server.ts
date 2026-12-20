@@ -18,6 +18,12 @@ import {
   type AiModel,
 } from "./ai-models";
 import { AI_IMAGE_FALLBACK, AI_TIER_ROUTES } from "./ai-models.server";
+import {
+  PACKAGE_SYSTEM,
+  packageLooksIncomplete,
+  parsePackage,
+  wantsInlineCode,
+} from "./ai-package";
 
 /**
  * Free AI for visitors: chat + image generation.
@@ -60,7 +66,7 @@ const COMPLETENESS_SYSTEM =
   "When asked to produce code or a web page, output the complete file in one go: no ellipsis, no omitted sections, no placeholder comments like 'rest of the code here'. Close every tag and code fence; an HTML file ends with </html>.";
 
 const CONTINUE_INSTRUCTION =
-  "上面的回复被截断了。请从断点处直接继续输出剩余内容：不要重复已经输出的部分，不要解释，不要道歉；如果断在代码块中间，直接续写代码并在结尾闭合代码块；HTML 必须以 </html> 结尾。";
+  "上面的回复被截断了。请从断点处直接继续输出剩余内容：不要重复已经输出的部分，不要解释，不要道歉；如果断在代码块中间，直接续写代码并在结尾闭合代码块；如果断在 ===FILE: 文件块中间，续写完该文件并以 ===END FILE=== 结尾，后面还有文件就继续按格式输出，最后补简短说明；HTML 必须以 </html> 结尾。";
 
 /**
  * A reply is incomplete when the channel says it hit the token cap, a
@@ -68,6 +74,7 @@ const CONTINUE_INSTRUCTION =
  */
 function looksIncomplete(text: string, finishReason?: string): boolean {
   if (finishReason === "length") return true;
+  if (packageLooksIncomplete(text)) return true;
   const fences = text.match(/^```/gm)?.length ?? 0;
   if (fences % 2 === 1) return true;
   if (/<!doctype html|<html[\s>]/i.test(text) && !/<\/html\s*>/i.test(text)) {
@@ -462,8 +469,19 @@ export async function handleAiChat(
     ...(usable(picked) ? [picked] : []),
     ...AI_MODELS.filter((m) => m.id !== picked.id && usable(m)),
   ];
+  // Code tier defaults to package mode (owner request 2026-12-20): files
+  // are written and zipped on the Europe store, chat shows only a
+  // summary + download card. Explicit "把代码发出来/不要打包" opts out.
+  const lastUser = [...messages].reverse().find((m) => m.role === "user");
+  const packageMode =
+    picked.tier === "code" && !wantsInlineCode(lastUser?.content ?? "");
   const upstreamMessages: ChatMessage[] = [
-    { role: "system", content: COMPLETENESS_SYSTEM },
+    {
+      role: "system",
+      content: packageMode
+        ? `${COMPLETENESS_SYSTEM}\n\n${PACKAGE_SYSTEM}`
+        : COMPLETENESS_SYSTEM,
+    },
     ...messages,
   ];
   let attempts = 0;
@@ -536,13 +554,83 @@ export async function handleAiChat(
       console.log(
         `ai chat tier=${candidate.tier} model=${result.model} provider=${route?.provider} incomplete=${incomplete}`,
       );
+      // Package mode: parse files, zip the complete ones on the Europe
+      // store (5h expiry, account-scoped), chat shows summary + card.
+      // Incomplete files are named, never zipped as if whole. If the
+      // store is unreachable, fall back to inline code so the user
+      // still gets their project.
+      let reply = text;
+      let pkg: Record<string, unknown> | null = null;
+      if (packageMode) {
+        const parsed = parsePackage(text);
+        if (parsed.files.length > 0) {
+          try {
+            const stored = await storeCall(userId, "POST", "/files", {
+              files: parsed.files,
+              zip: true,
+            });
+            const meta = stored.json as
+              | {
+                  id?: unknown;
+                  name?: unknown;
+                  size?: unknown;
+                  expiresAt?: unknown;
+                }
+              | undefined;
+            if (stored.status === 200 && typeof meta?.id === "string") {
+              const fileList = parsed.files.map((f) => ({
+                name: f.name,
+                size: new TextEncoder().encode(f.content).length,
+              }));
+              pkg = {
+                id: meta.id,
+                name:
+                  typeof meta.name === "string" ? meta.name : "ai-project.zip",
+                size: typeof meta.size === "number" ? meta.size : null,
+                // Store reports epoch seconds; the page works in ms.
+                expiresAt:
+                  typeof meta.expiresAt === "number"
+                    ? meta.expiresAt * 1000
+                    : Date.now() + 5 * 3600_000,
+                files: fileList,
+                ...(parsed.incompleteFiles.length
+                  ? { incompleteFiles: parsed.incompleteFiles }
+                  : {}),
+              };
+              reply =
+                parsed.summary ||
+                `已打包 ${parsed.files.length} 个文件，点下面下载 zip，解压后打开 index.html 就能用。`;
+              if (parsed.incompleteFiles.length) {
+                reply += `\n\n注意：${parsed.incompleteFiles.join("、")} 没生成完整，未打包进去，让我重新生成这部分。`;
+              }
+              incomplete = parsed.incompleteFiles.length > 0;
+              console.log(
+                `ai chat package files=${parsed.files.length} incompleteFiles=${parsed.incompleteFiles.length}`,
+              );
+            } else {
+              console.log(`ai chat package store status=${stored.status}`);
+            }
+          } catch (error) {
+            console.log(
+              `ai chat package failed err=${error instanceof Error ? error.message : "unknown"}`,
+            );
+          }
+          if (!pkg) {
+            reply = `${text}\n\n（打包失败，代码直接发出来了。）`;
+          }
+        } else if (parsed.incompleteFiles.length > 0) {
+          reply = `这次没生成完整：${parsed.incompleteFiles.join("、")} 被截断了，没打包。让我重新生成一次，或把需求拆小一点。`;
+          incomplete = true;
+        }
+      }
       const windows = await chargeQuota(userId, charged);
       return json({
-        reply: text,
+        reply,
         tier: candidate.tier,
         // Light hint for the page; no model/channel names leak.
         switched: candidate.id !== picked.id,
         ...(incomplete ? { incomplete: true } : {}),
+        ...(pkg ? { package: pkg } : {}),
         quota: quotaPayload(windows, charged, userPlan(userId)),
       });
     } catch (error) {

@@ -84,6 +84,53 @@
   font-size: 12px;
   font-family: ui-monospace, monospace;
 }
+.ai-package-card {
+  display: block;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 20%, transparent));
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.ai-package-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ai-package-name {
+  font-family: ui-monospace, monospace;
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ai-package-head .ai-model {
+  display: inline;
+  margin-top: 0;
+}
+.ai-package-files {
+  display: block;
+  margin-top: 6px;
+}
+.ai-package-file {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: ui-monospace, monospace;
+  font-size: 12.5px;
+  color: var(--fuwari-fg-75);
+  overflow-wrap: anywhere;
+}
+.ai-package-file .ai-model {
+  display: inline;
+  margin-top: 0;
+  flex-shrink: 0;
+}
+.ai-package-card .ai-download-row {
+  margin-top: 8px;
+}
 .ai-empty {
   color: var(--fuwari-fg-50);
   font-size: 14.5px;

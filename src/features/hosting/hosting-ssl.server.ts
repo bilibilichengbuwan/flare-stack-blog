@@ -2,6 +2,11 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { hostedSite, hostedSiteCert } from "@/lib/db/schema/hosting.table";
 import { serverEnv } from "@/lib/env/server.env";
+import {
+  edgeOneApplyFreeCert,
+  edgeOneCertState,
+  edgeOneConfigured,
+} from "./hosting-edgeone.server";
 
 /**
  * Custom-domain SSL via the owner's freessl service (ACME client Worker).
@@ -260,6 +265,25 @@ export async function startSslIssuance(
     content: string,
   ) => Promise<boolean>,
 ): Promise<{ ok: boolean; status: SslStatus; message: string }> {
+  // Domains inside our EdgeOne zone: API applies + deploys the free
+  // cert with automatic validation. Other custom domains: freessl.
+  if (
+    edgeOneConfigured(env) &&
+    (site.customDomain === "chengbuwan.xyz" ||
+      site.customDomain.endsWith(".chengbuwan.xyz"))
+  ) {
+    const applied = await edgeOneApplyFreeCert(env, site.customDomain);
+    await upsertCert(env, site.id, {
+      domain: site.customDomain,
+      enabled: true,
+      status: applied.ok ? "issuing" : "failed",
+      freesslOrderId: "edgeone",
+      error: applied.ok ? null : (applied.error ?? "EdgeOne 申请失败。"),
+    });
+    return applied.ok
+      ? { ok: true, status: "issuing", message: "已通过 API 申请免费证书，签发中。" }
+      : { ok: false, status: "failed", message: applied.error ?? "EdgeOne 申请失败。" };
+  }
   const { csrB64, keyPem } = await createCsrAndKey(site.customDomain);
   const order = await freessl(env, "POST", "/api/orders", {
     domains: [site.customDomain],
@@ -322,6 +346,30 @@ export async function pollSslIssuance(
   env: Env,
   cert: CertRow,
 ): Promise<SslStatus> {
+  if (cert.freesslOrderId === "edgeone") {
+    const state = await edgeOneCertState(env, cert.domain);
+    const deployed =
+      state.found &&
+      state.mode === "eofreecert" &&
+      /deploy|valid|normal|issued|success/i.test(state.status ?? "");
+    if (deployed) {
+      const expires = state.expireTime ? Date.parse(state.expireTime) : NaN;
+      await upsertCert(env, cert.siteId, {
+        status: "issued",
+        expiresAt: Number.isNaN(expires) ? null : new Date(expires),
+        error: null,
+      });
+      return "issued";
+    }
+    if (state.error) {
+      await upsertCert(env, cert.siteId, {
+        status: "failed",
+        error: state.error,
+      });
+      return "failed";
+    }
+    return "issuing";
+  }
   if (!cert.freesslOrderId) return cert.status as SslStatus;
   const check = await freessl(
     env,

@@ -36,6 +36,10 @@ const serverEnvSchema = z.object({
   WAFFO_ENVIRONMENT: z.string().optional(),
   // freessl internal automation channel (hosting custom-domain SSL).
   FREESSL_INTERNAL_TOKEN: z.string().optional(),
+  // Tencent EdgeOne intl cert API (CAM sub-user, zone-scoped).
+  TENCENT_SECRET_ID: z.string().optional(),
+  TENCENT_SECRET_KEY: z.string().optional(),
+  EDGEONE_ZONE_ID: z.string().optional(),
   // Checked where it is used: a value that is not https is ignored there.
   UPDATE_SOURCE_URL: z.string().optional(),
 });

@@ -400,6 +400,9 @@ export function HostingPage() {
         {domainMsg[site.slug] ? (
           <p className="hosting-hint">{domainMsg[site.slug]}</p>
         ) : null}
+        <div className="hosting-ssl">
+          <p className="hosting-card-meta">{copy.sslFreeDomain}</p>
+        </div>
         {site.customDomain ? (
           <div className="hosting-ssl">
             <strong>{copy.sslTitle}</strong>

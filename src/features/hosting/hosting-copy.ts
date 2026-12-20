@@ -94,13 +94,13 @@ const ZH = {
   dbPassword: "密码",
   domainTitle: "绑定自己的域名",
   domainHint:
-    "绑定只验证所有权：在域名 DNS 里加一条 TXT 记录，不要改域名现有解析指向。证书用 DNS 验证先签发，自定义域名访问待接入完成后开通。",
+    "先加 TXT 记录验证所有权，再把域名 CNAME 到 cl-gl47eb973f.gcorecdn.com，系统自动开通 CDN 并签发免费 HTTPS 证书（约 15 分钟生效）。",
   domainPlaceholder: "如 www.example.com",
   domainBind: "绑定",
   domainVerify: "验证解析",
   domainRemove: "解绑",
   domainPendingDns: "待验证解析",
-  domainPendingActivation: "已验证 · 待接入",
+  domainPendingActivation: "已验证 · 开通中（请加 CNAME）",
   domainActive: "已生效",
   sslTitle: "SSL 证书（可选）",
   sslHint:
@@ -111,7 +111,7 @@ const ZH = {
   sslPendingDns: "待添加 TXT 记录",
   sslTxtLabel: "在域名 DNS 里添加 TXT 记录（主机记录 / 记录值）：",
   sslIssued: "证书已签发",
-  sslIssuedNote: "到期自动续期，HTTPS 待接入完成后生效。",
+  sslIssuedNote: "到期自动续期。自定义域名 HTTPS 由 CDN 免费证书提供。",
   sslFreeDomain: "免费域名已由通配证书覆盖，HTTPS 已启用，无需申请。",
   sslFailed: "签发失败",
   sslRetry: "重试",
@@ -292,13 +292,13 @@ const EN: typeof ZH = {
   dbPassword: "Password",
   domainTitle: "Custom domain",
   domainHint:
-    "Binding only verifies ownership: add a TXT record, do not change where your domain points. Certificates are issued via DNS validation first; custom-domain access opens once termination is connected.",
+    "First add the TXT record to verify ownership, then CNAME your domain to cl-gl47eb973f.gcorecdn.com. We provision the CDN and a free HTTPS certificate automatically (about 15 minutes).",
   domainPlaceholder: "e.g. www.example.com",
   domainBind: "Bind",
   domainVerify: "Verify DNS",
   domainRemove: "Unbind",
   domainPendingDns: "Awaiting DNS",
-  domainPendingActivation: "Verified · pending connection",
+  domainPendingActivation: "Verified · provisioning (add the CNAME)",
   domainActive: "Active",
   sslTitle: "SSL certificate (optional)",
   sslHint:
@@ -310,7 +310,7 @@ const EN: typeof ZH = {
   sslTxtLabel: "Add this TXT record at your DNS host (name / value):",
   sslIssued: "Certificate issued",
   sslIssuedNote:
-    "Renewal is automatic; HTTPS takes effect once connection is ready.",
+    "Renewal is automatic. Custom-domain HTTPS is served by the CDN free certificate.",
   sslFreeDomain:
     "The free domain is covered by a wildcard certificate; HTTPS is already on.",
   sslFailed: "Issuance failed",

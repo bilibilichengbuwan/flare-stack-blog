@@ -652,6 +652,26 @@ function redirectToApp(params: Record<string, string>): Response {
   });
 }
 
+const OWN_HOSTS = new Set(["www.chengbuwan.com", "chengbuwan.com"]);
+
+function isOwnOrigin(origin: string, url: URL): boolean {
+  try {
+    const parsed = new URL(origin);
+    if (parsed.origin === url.origin) return true;
+    return (
+      parsed.protocol === "https:" &&
+      OWN_HOSTS.has(parsed.hostname) &&
+      (parsed.port === "" || parsed.port === "443")
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isSameOriginFetch(request: Request): boolean {
+  return request.headers.get("sec-fetch-site") === "same-origin";
+}
+
 /** GET/POST /oauth/authorize — consent page and code issuance. */
 export async function handleOAuthAuthorize(
   request: Request,
@@ -692,8 +712,14 @@ export async function handleOAuthAuthorize(
   }
   // The consent POST must come from this site: the session cookie is
   // SameSite=Lax, and an explicit cross-site Origin is refused outright.
+  // Compare parsed origins, not raw strings — real browsers (Via/WebView
+  // on the user's phone) send variants the exact match rejected: the
+  // apex host, an explicit :443, a trailing slash, or "null" with a
+  // same-origin fetch-metadata assertion. Our own two hosts over https
+  // (or the request's own origin, for local dev) are the only passes.
   const origin = request.headers.get("origin");
-  if (origin && origin !== url.origin) {
+  if (origin && !isOwnOrigin(origin, url) && !isSameOriginFetch(request)) {
+    console.warn("oauth consent rejected origin:", origin);
     return errorPage("请求来源不合法。", 403);
   }
   const form = await request.formData().catch(() => null);

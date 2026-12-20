@@ -236,6 +236,42 @@ describe("authorize endpoint", () => {
     expect(location.searchParams.get("state")).toBe("state-123");
     expect(location.searchParams.get("code")).toBeNull();
   });
+
+  it("accepts own-host Origin variants, refuses cross-site", async () => {
+    const cookie = await signIn("oauth-origin");
+    const { challenge } = await pkcePair();
+    const post = (headers: Record<string, string>) =>
+      handleOAuthAuthorize(
+        new Request(authorizeUrl(challenge), {
+          method: "POST",
+          headers: {
+            cookie,
+            "content-type": "application/x-www-form-urlencoded",
+            ...headers,
+          },
+          body: new URLSearchParams({ decision: "deny" }),
+        }),
+        env,
+      );
+    // Variants real phone browsers send (Via/WebView): apex host,
+    // explicit default port, trailing slash, opaque origin with a
+    // same-origin fetch-metadata assertion.
+    for (const headers of [
+      { origin: "https://chengbuwan.com" },
+      { origin: "https://www.chengbuwan.com:443" },
+      { origin: "https://www.chengbuwan.com/" },
+      { origin: "null", "sec-fetch-site": "same-origin" },
+    ]) {
+      expect((await post(headers)).status).toBe(302);
+    }
+    for (const headers of [
+      { origin: "https://evil.example.com" },
+      { origin: "null" },
+      { origin: "https://www.chengbuwan.com.evil.example.com" },
+    ]) {
+      expect((await post(headers)).status).toBe(403);
+    }
+  });
 });
 
 describe("token endpoint", () => {

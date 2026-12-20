@@ -159,6 +159,15 @@ export class RateLimiter extends DurableObject {
     return this.windowState(this.quotaEvents, windows, now);
   }
 
+  /**
+   * Admin quota reset: clear the rolling-window charge events so every
+   * window reads zero again. The all-time total is statistics, kept.
+   */
+  async resetQuotaWindows(): Promise<void> {
+    this.quotaEvents = [];
+    await this.ctx.storage.put("quota-events", this.quotaEvents);
+  }
+
   /** All-time charged total for this bucket (admin usage view). */
   async quotaTotal(): Promise<number> {
     return (await this.ctx.storage.get<number>("quota-total")) ?? 0;

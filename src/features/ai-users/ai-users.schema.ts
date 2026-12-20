@@ -52,6 +52,15 @@ export const UnbanUserInputSchema = z.strictObject({
   sendEmail: z.boolean().default(false),
 });
 
+export const ResetQuotaInputSchema = z.strictObject({
+  userId: z.string().min(1),
+});
+
+export const ResetQuotaResultSchema = z.object({
+  success: z.boolean(),
+  windows: z.array(AiUserWindowSchema),
+});
+
 export const BanActionResultSchema = z.object({
   success: z.boolean(),
   emailSent: z.boolean(),

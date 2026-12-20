@@ -808,6 +808,16 @@
         }
       }
     },
+    "resetQuota": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/admin/ai-users/{userId}/reset-quota"
+        }
+      }
+    },
     "banLog": {
       "~orpc": {
         "errorMap": {},

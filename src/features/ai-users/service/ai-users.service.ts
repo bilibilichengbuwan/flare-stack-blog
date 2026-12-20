@@ -173,6 +173,22 @@ export async function unbanUser(
   });
 }
 
+/** Clear a user's rolling quota windows (all-time total is kept). */
+export async function resetUserQuota(
+  context: DbContext,
+  input: { userId: string },
+) {
+  const target = await AiUsersRepo.findUserById(context.db, input.userId);
+  if (!target) return err({ reason: "USER_NOT_FOUND" as const });
+  const limiter = await getRateLimiter(`ai-quota:${target.id}`);
+  await limiter.resetQuotaWindows();
+  const windows = (AI_PLANS[PLAN].windows ?? AI_QUOTA_WINDOWS).map((w) => ({
+    ...w,
+  }));
+  const states = await limiter.peekQuotaWindows({ windows });
+  return ok({ success: true, windows: states });
+}
+
 export async function listBanLog(context: DbContext) {
   return await AiUsersRepo.listBanLog(context.db);
 }

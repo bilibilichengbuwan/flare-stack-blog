@@ -5,6 +5,8 @@ import {
   BanLogEntrySchema,
   BanUserInputSchema,
   ListAiUsersInputSchema,
+  ResetQuotaInputSchema,
+  ResetQuotaResultSchema,
   UnbanUserInputSchema,
 } from "@/features/ai-users/ai-users.schema";
 import * as AiUsersService from "@/features/ai-users/service/ai-users.service";
@@ -66,6 +68,24 @@ const unban = adminProcedure
     }),
   );
 
+const resetQuota = adminProcedure
+  .errors(banErrors)
+  .route({
+    method: "POST",
+    path: "/admin/ai-users/{userId}/reset-quota",
+    summary: "Reset a user's AI token quota windows to zero",
+    tags: ["Admin AI Users"],
+  })
+  .input(ResetQuotaInputSchema)
+  .output(ResetQuotaResultSchema)
+  .handler(({ context, input, errors }) =>
+    unwrapResult(AiUsersService.resetUserQuota(context, input), {
+      USER_NOT_FOUND: () => {
+        throw errors.USER_NOT_FOUND();
+      },
+    }),
+  );
+
 const banLog = adminProcedure
   .route({
     method: "GET",
@@ -80,5 +100,6 @@ export default {
   list,
   ban,
   unban,
+  resetQuota,
   banLog,
 };

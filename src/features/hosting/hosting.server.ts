@@ -344,7 +344,7 @@ async function handleMe(user: SessionUser, env: Env): Promise<Response> {
   const stats = await originCall(env, "stats", {}, 8_000);
   const originSites = (stats.data.sites ?? {}) as Record<
     string,
-    { views?: number }
+    { views?: number; rootDir?: string; extensions?: string[] }
   >;
   const rows = await db.query.hostedSite.findMany({
     where: eq(hostedSite.ownerId, user.id),
@@ -375,7 +375,14 @@ async function handleMe(user: SessionUser, env: Env): Promise<Response> {
   const certs = await db.query.hostedSiteCert.findMany();
   const certBySite = new Map(certs.map((c) => [c.siteId, c]));
   return json({
-    sites: rows.map((r) => sitePayload(r, certBySite.get(r.id))),
+    sites: rows.map((r) => ({
+      ...sitePayload(r, certBySite.get(r.id)),
+      rootDir: originSites[r.slug]?.rootDir ?? "",
+      extensions: originSites[r.slug]?.extensions ?? [],
+    })),
+    extCatalog: Array.isArray(stats.data.extCatalog)
+      ? stats.data.extCatalog
+      : [],
     plan: benefits.plan,
     planExpiresAt: benefits.expiresAt,
     usage: {
@@ -1150,6 +1157,37 @@ async function handleDb(
   });
 }
 
+async function handleSiteSettings(
+  user: SessionUser,
+  env: Env,
+  request: Request,
+): Promise<Response> {
+  const body = (await request.json().catch(() => ({}))) as Record<
+    string,
+    unknown
+  >;
+  const slug = str(body.slug).toLowerCase();
+  const row = await ownSite(user, env, slug);
+  if (!row) return fail("站点不存在。", 404);
+  const payload: Record<string, unknown> = { slug };
+  if ("rootDir" in body) payload.rootDir = str(body.rootDir);
+  if ("extensions" in body) {
+    if (!Array.isArray(body.extensions)) return fail("extensions 不合法。");
+    payload.extensions = body.extensions.filter(
+      (e): e is string => typeof e === "string",
+    );
+  }
+  const res = await originCall(env, "site-settings", payload, 20_000);
+  if (res.status !== 200) {
+    return fail(str(res.data.error) || "设置失败，稍后再试。", res.status || 502);
+  }
+  return json({
+    ok: true,
+    rootDir: res.data.rootDir ?? "",
+    extensions: res.data.extensions ?? [],
+  });
+}
+
 // ------------------------------------------------------------------ admin
 async function handleAdmin(
   user: SessionUser,
@@ -1361,6 +1399,9 @@ export async function handleHosting(
     request.method === "POST"
   ) {
     return handleSsl(user, env, request, action);
+  }
+  if (action === "site-settings" && request.method === "POST") {
+    return handleSiteSettings(user, env, request);
   }
   if (
     ["db-ensure", "db-reset-password"].includes(action) &&

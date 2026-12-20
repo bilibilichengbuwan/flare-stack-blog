@@ -7,6 +7,8 @@
   "nav_hosting": "Free Hosting",
   "hosting_title": "Free Hosting",
   "hosting_desc": "Free PHP hosting: upload HTML/PHP sites with MySQL and custom domains.",
+  "hosting_status_title": "Hosting server status",
+  "hosting_status_desc": "Live check: is the free-hosting Europe server online?",
   "ai_title": "Free AI",
   "ai_desc": "Free AI chat and image generation for signed-in users, 100,000 tokens a day.",
   "nav_search": "Search",

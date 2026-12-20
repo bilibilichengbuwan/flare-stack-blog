@@ -317,6 +317,12 @@ export function HostingPage() {
           >
             {copy.demo}
           </a>
+          <a
+            className={buttonClass({ variant: "regular" })}
+            href="/hosting/status"
+          >
+            {copy.statusEntry}
+          </a>
         </div>
         {!signedIn && !sessionPending ? (
           <p className="hosting-hint">{copy.loginHint}</p>

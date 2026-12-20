@@ -97,6 +97,23 @@ const ZH = {
   adminLog: "审核日志",
   adminEmpty: "没有符合条件的站点。",
   retry: "重试",
+  statusEntry: "托管服务器检测",
+  statusTitle: "托管服务器检测",
+  statusIntro:
+    "免费主机的欧洲服务器现在在不在线，这里能看到。状态每 30 秒更新一次。",
+  statusChecking: "检测中…",
+  statusOnline: "在线",
+  statusOffline: "离线",
+  statusOnlineHint: "服务器正常，托管站点可以访问，发布和更新也能用。",
+  statusOfflineHint:
+    "服务器暂时连不上，托管站点可能打不开。数据还在，恢复后自动回来，稍后再看。",
+  statusCheckedAt: "检测时间",
+  statusSpeed: "响应",
+  statusSpeedFast: "快",
+  statusSpeedNormal: "正常",
+  statusSpeedSlow: "慢",
+  statusRefresh: "重新检测",
+  statusBack: "回免费主机",
 };
 
 const EN: typeof ZH = {
@@ -197,6 +214,24 @@ const EN: typeof ZH = {
   adminLog: "Moderation log",
   adminEmpty: "No sites match.",
   retry: "Retry",
+  statusEntry: "Server status",
+  statusTitle: "Hosting server status",
+  statusIntro:
+    "Whether the free-hosting Europe server is up right now. Updated every 30 seconds.",
+  statusChecking: "Checking…",
+  statusOnline: "Online",
+  statusOffline: "Offline",
+  statusOnlineHint:
+    "The server is up. Hosted sites are reachable and publishing works.",
+  statusOfflineHint:
+    "The server is unreachable right now and hosted sites may not load. Your data is safe; check back shortly.",
+  statusCheckedAt: "Checked at",
+  statusSpeed: "Response",
+  statusSpeedFast: "Fast",
+  statusSpeedNormal: "Normal",
+  statusSpeedSlow: "Slow",
+  statusRefresh: "Check again",
+  statusBack: "Back to free hosting",
 };
 
 export type HostingCopy = typeof ZH;

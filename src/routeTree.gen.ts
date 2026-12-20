@@ -55,6 +55,7 @@ import { Route as PublicAuthResetLinkRouteImport } from './routes/_public/_auth/
 import { Route as PublicAuthVerifyEmailRouteImport } from './routes/_public/_auth/verify-email'
 import { Route as PublicUserProfileRouteImport } from './routes/_public/_user/profile'
 import { Route as PublicUserSubmitFriendLinkRouteImport } from './routes/_public/_user/submit-friend-link'
+import { Route as PublicHostingStatusRouteImport } from './routes/_public/hosting_.status'
 import { Route as PublicMomentsIndexRouteImport } from './routes/_public/moments/index'
 import { Route as PublicMomentsIdRouteImport } from './routes/_public/moments/$id'
 import { Route as PublicPostSlugRouteImport } from './routes/_public/post/$slug'
@@ -76,6 +77,7 @@ import { Route as ApiAiQuotaRouteImport } from './routes/api.ai.quota'
 import { Route as ApiAiRelayRouteImport } from './routes/api.ai.relay'
 import { Route as ApiAuthSplatRouteImport } from './routes/api.auth.$'
 import { Route as ApiHostingSplatRouteImport } from './routes/api.hosting.$'
+import { Route as ApiHostingStatusRouteImport } from './routes/api.hosting.status'
 import { Route as AdminPostsEditIdRouteRouteImport } from './routes/admin/posts/edit.$id/route'
 import { Route as ApiAiChatsIdRouteImport } from './routes/api.ai.chats.$id'
 import { Route as ApiAiFilesIdRouteImport } from './routes/api.ai.files.$id'
@@ -312,6 +314,11 @@ const PublicUserSubmitFriendLinkRoute =
     path: '/submit-friend-link',
     getParentRoute: () => PublicUserRouteRoute,
   } as any)
+const PublicHostingStatusRoute = PublicHostingStatusRouteImport.update({
+  id: '/hosting_/status',
+  path: '/hosting/status',
+  getParentRoute: () => PublicRouteRoute,
+} as any)
 const PublicMomentsIndexRoute = PublicMomentsIndexRouteImport.update({
   id: '/moments/',
   path: '/moments/',
@@ -419,6 +426,11 @@ const ApiHostingSplatRoute = ApiHostingSplatRouteImport.update({
   path: '/api/hosting/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHostingStatusRoute = ApiHostingStatusRouteImport.update({
+  id: '/api/hosting/status',
+  path: '/api/hosting/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminPostsEditIdRouteRoute = AdminPostsEditIdRouteRouteImport.update({
   id: '/edit/$id',
   path: '/edit/$id',
@@ -495,6 +507,7 @@ export interface FileRoutesByFullPath {
   '/verify-email': typeof PublicAuthVerifyEmailRoute
   '/profile': typeof PublicUserProfileRoute
   '/submit-friend-link': typeof PublicUserSubmitFriendLinkRoute
+  '/hosting/status': typeof PublicHostingStatusRoute
   '/moments/$id': typeof PublicMomentsIdRoute
   '/post/$slug': typeof PublicPostSlugRoute
   '/admin/access/agent-skill': typeof AdminAccessAgentSkillRoute
@@ -510,6 +523,7 @@ export interface FileRoutesByFullPath {
   '/api/ai/relay': typeof ApiAiRelayRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/hosting/$': typeof ApiHostingSplatRoute
+  '/api/hosting/status': typeof ApiHostingStatusRoute
   '/moments/': typeof PublicMomentsIndexRoute
   '/admin/access/': typeof AdminAccessIndexRoute
   '/admin/friend-links/': typeof AdminFriendLinksIndexRoute
@@ -563,6 +577,7 @@ export interface FileRoutesByTo {
   '/verify-email': typeof PublicAuthVerifyEmailRoute
   '/profile': typeof PublicUserProfileRoute
   '/submit-friend-link': typeof PublicUserSubmitFriendLinkRoute
+  '/hosting/status': typeof PublicHostingStatusRoute
   '/moments/$id': typeof PublicMomentsIdRoute
   '/post/$slug': typeof PublicPostSlugRoute
   '/admin/access/agent-skill': typeof AdminAccessAgentSkillRoute
@@ -578,6 +593,7 @@ export interface FileRoutesByTo {
   '/api/ai/relay': typeof ApiAiRelayRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/hosting/$': typeof ApiHostingSplatRoute
+  '/api/hosting/status': typeof ApiHostingStatusRoute
   '/moments': typeof PublicMomentsIndexRoute
   '/admin/access': typeof AdminAccessIndexRoute
   '/admin/friend-links': typeof AdminFriendLinksIndexRoute
@@ -638,6 +654,7 @@ export interface FileRoutesById {
   '/_public/_auth/verify-email': typeof PublicAuthVerifyEmailRoute
   '/_public/_user/profile': typeof PublicUserProfileRoute
   '/_public/_user/submit-friend-link': typeof PublicUserSubmitFriendLinkRoute
+  '/_public/hosting_/status': typeof PublicHostingStatusRoute
   '/_public/moments/$id': typeof PublicMomentsIdRoute
   '/_public/post/$slug': typeof PublicPostSlugRoute
   '/admin/access/agent-skill': typeof AdminAccessAgentSkillRoute
@@ -653,6 +670,7 @@ export interface FileRoutesById {
   '/api/ai/relay': typeof ApiAiRelayRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/hosting/$': typeof ApiHostingSplatRoute
+  '/api/hosting/status': typeof ApiHostingStatusRoute
   '/_public/moments/': typeof PublicMomentsIndexRoute
   '/admin/access/': typeof AdminAccessIndexRoute
   '/admin/friend-links/': typeof AdminFriendLinksIndexRoute
@@ -712,6 +730,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/profile'
     | '/submit-friend-link'
+    | '/hosting/status'
     | '/moments/$id'
     | '/post/$slug'
     | '/admin/access/agent-skill'
@@ -727,6 +746,7 @@ export interface FileRouteTypes {
     | '/api/ai/relay'
     | '/api/auth/$'
     | '/api/hosting/$'
+    | '/api/hosting/status'
     | '/moments/'
     | '/admin/access/'
     | '/admin/friend-links/'
@@ -780,6 +800,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/profile'
     | '/submit-friend-link'
+    | '/hosting/status'
     | '/moments/$id'
     | '/post/$slug'
     | '/admin/access/agent-skill'
@@ -795,6 +816,7 @@ export interface FileRouteTypes {
     | '/api/ai/relay'
     | '/api/auth/$'
     | '/api/hosting/$'
+    | '/api/hosting/status'
     | '/moments'
     | '/admin/access'
     | '/admin/friend-links'
@@ -854,6 +876,7 @@ export interface FileRouteTypes {
     | '/_public/_auth/verify-email'
     | '/_public/_user/profile'
     | '/_public/_user/submit-friend-link'
+    | '/_public/hosting_/status'
     | '/_public/moments/$id'
     | '/_public/post/$slug'
     | '/admin/access/agent-skill'
@@ -869,6 +892,7 @@ export interface FileRouteTypes {
     | '/api/ai/relay'
     | '/api/auth/$'
     | '/api/hosting/$'
+    | '/api/hosting/status'
     | '/_public/moments/'
     | '/admin/access/'
     | '/admin/friend-links/'
@@ -907,6 +931,7 @@ export interface RootRouteChildren {
   ApiAiQuotaRoute: typeof ApiAiQuotaRoute
   ApiAiRelayRoute: typeof ApiAiRelayRoute
   ApiHostingSplatRoute: typeof ApiHostingSplatRoute
+  ApiHostingStatusRoute: typeof ApiHostingStatusRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1233,6 +1258,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PublicUserSubmitFriendLinkRouteImport
       parentRoute: typeof PublicUserRouteRoute
     }
+    '/_public/hosting_/status': {
+      id: '/_public/hosting_/status'
+      path: '/hosting/status'
+      fullPath: '/hosting/status'
+      preLoaderRoute: typeof PublicHostingStatusRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
     '/_public/moments/': {
       id: '/_public/moments/'
       path: '/moments'
@@ -1380,6 +1412,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHostingSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/hosting/status': {
+      id: '/api/hosting/status'
+      path: '/api/hosting/status'
+      fullPath: '/api/hosting/status'
+      preLoaderRoute: typeof ApiHostingStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/posts/edit/$id': {
       id: '/admin/posts/edit/$id'
       path: '/edit/$id'
@@ -1472,6 +1511,7 @@ interface PublicRouteRouteChildren {
   PublicTermsRoute: typeof PublicTermsRoute
   PublicUnsubscribeRoute: typeof PublicUnsubscribeRoute
   PublicIndexRoute: typeof PublicIndexRoute
+  PublicHostingStatusRoute: typeof PublicHostingStatusRoute
   PublicMomentsIdRoute: typeof PublicMomentsIdRoute
   PublicPostSlugRoute: typeof PublicPostSlugRoute
   PublicMomentsIndexRoute: typeof PublicMomentsIndexRoute
@@ -1490,6 +1530,7 @@ const PublicRouteRouteChildren: PublicRouteRouteChildren = {
   PublicTermsRoute: PublicTermsRoute,
   PublicUnsubscribeRoute: PublicUnsubscribeRoute,
   PublicIndexRoute: PublicIndexRoute,
+  PublicHostingStatusRoute: PublicHostingStatusRoute,
   PublicMomentsIdRoute: PublicMomentsIdRoute,
   PublicPostSlugRoute: PublicPostSlugRoute,
   PublicMomentsIndexRoute: PublicMomentsIndexRoute,
@@ -1658,6 +1699,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiQuotaRoute: ApiAiQuotaRoute,
   ApiAiRelayRoute: ApiAiRelayRoute,
   ApiHostingSplatRoute: ApiHostingSplatRoute,
+  ApiHostingStatusRoute: ApiHostingStatusRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

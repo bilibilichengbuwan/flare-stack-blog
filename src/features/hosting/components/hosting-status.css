@@ -1,0 +1,92 @@
+.hosting-status-card {
+  margin-top: 26px;
+  border: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 20%, transparent));
+  border-radius: 14px;
+  padding: 28px 24px 24px;
+  box-sizing: border-box;
+  max-width: 100%;
+}
+.hosting-status-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.hosting-status-dot {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--fuwari-fg-50);
+}
+.hosting-status-card[data-state="online"] .hosting-status-dot {
+  background: #2e9e5b;
+  box-shadow: 0 0 0 6px color-mix(in srgb, #2e9e5b 18%, transparent);
+}
+.hosting-status-card[data-state="offline"] .hosting-status-dot {
+  background: #c93a3a;
+  box-shadow: 0 0 0 6px color-mix(in srgb, #c93a3a 16%, transparent);
+}
+.hosting-status-card[data-state="checking"] .hosting-status-dot {
+  animation: hosting-status-pulse 1.2s ease-in-out infinite;
+}
+@keyframes hosting-status-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+.hosting-status-word {
+  font-family: var(--theme-heading-font);
+  font-size: clamp(34px, 9vw, 48px);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--fuwari-fg);
+  overflow-wrap: anywhere;
+}
+.hosting-status-hint {
+  color: var(--fuwari-fg-50);
+  font-size: 15px;
+  line-height: 1.7;
+  margin: 14px 0 0;
+  overflow-wrap: anywhere;
+}
+.hosting-status-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 36px;
+  margin: 20px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 16%, transparent));
+}
+.hosting-status-meta div {
+  min-width: 0;
+}
+.hosting-status-meta dt {
+  color: var(--fuwari-fg-50);
+  font-size: 12.5px;
+  margin: 0 0 3px;
+}
+.hosting-status-meta dd {
+  color: var(--fuwari-fg);
+  font-size: 15px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.hosting-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+.hosting-status-actions a {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+@media (max-width: 480px) {
+  .hosting-status-card {
+    padding: 22px 18px 20px;
+  }
+}

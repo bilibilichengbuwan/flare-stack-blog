@@ -9,7 +9,7 @@ import "./hosting.css";
 
 interface Site {
   slug: string;
-  primaryDomain?: "xyz" | "de5";
+  primaryDomain?: "xyz" | "de5" | "dpdns";
   url: string;
   status: "active" | "pending" | "rejected" | "disabled";
   reviewReason: string | null;
@@ -110,10 +110,14 @@ function de5Address(slug: string): string {
   return `chengbuwan.de5.net/${slug}`;
 }
 
+function dpdnsAddress(slug: string): string {
+  return `${slug}.chengbuwan.dpdns.org`;
+}
+
 function primaryAddress(site: Site): string {
-  return site.primaryDomain === "de5"
-    ? de5Address(site.slug)
-    : xyzAddress(site.slug);
+  if (site.primaryDomain === "de5") return de5Address(site.slug);
+  if (site.primaryDomain === "dpdns") return dpdnsAddress(site.slug);
+  return xyzAddress(site.slug);
 }
 
 function statusLabel(copy: HostingCopy, status: Site["status"]): string {
@@ -145,7 +149,7 @@ export function HostingPage() {
   const me = meQuery.data;
 
   const [slug, setSlug] = useState("");
-  const [domainChoice, setDomainChoice] = useState<"xyz" | "de5">("xyz");
+  const [domainChoice, setDomainChoice] = useState<"xyz" | "de5" | "dpdns">("xyz");
   const [slugState, setSlugState] = useState<{
     kind: "idle" | "checking" | "ok" | "bad";
     text: string;
@@ -944,6 +948,7 @@ export function HostingPage() {
                             [
                               ["xyz", copy.domainXyz, copy.domainXyzHint],
                               ["de5", copy.domainDe5, copy.domainDe5Hint],
+                              ["dpdns", copy.domainDpdns, copy.domainDpdnsHint],
                             ] as const
                           ).map(([key, label, hint]) => (
                             <label
@@ -989,6 +994,10 @@ export function HostingPage() {
                           {domainChoice === "xyz" ? (
                             <span className="hosting-slug-prefix">
                               .host.chengbuwan.xyz
+                            </span>
+                          ) : domainChoice === "dpdns" ? (
+                            <span className="hosting-slug-prefix">
+                              .chengbuwan.dpdns.org
                             </span>
                           ) : null}
                         </span>
@@ -1157,7 +1166,9 @@ export function HostingPage() {
                           <dd>
                             {domainChoice === "de5"
                               ? de5Address(slug.trim().toLowerCase())
-                              : xyzAddress(slug.trim().toLowerCase())}
+                              : domainChoice === "dpdns"
+                                ? dpdnsAddress(slug.trim().toLowerCase())
+                                : xyzAddress(slug.trim().toLowerCase())}
                           </dd>
                         </div>
                         <div>

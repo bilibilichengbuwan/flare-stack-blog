@@ -23,7 +23,11 @@ import { AI_IMAGE_FALLBACK, AI_TIER_ROUTES } from "./ai-models.server";
  * Channels are NVIDIA, Google and Kilo only. Kilo free models run keyless
  * today; NVIDIA (`NVIDIA_API_KEY`) and Google (`GOOGLE_AI_API_KEY`) join
  * when their secrets are set. Fallback stays inside these three channels
- * and the response names the model that actually answered.
+ * and the response names the model that actually answered. One owner-
+ * approved exception (2026-12-20): image generation only, as a last
+ * resort after NVIDIA and Google, may use an anonymous free image source
+ * whose corner logo is cropped off on the Europe server before the image
+ * reaches the user; its name never appears in any response or bundle.
  *
  * Use requires a blog account (email code or GitHub, the existing Better
  * Auth session); the model plaza is public, calling the API is not.
@@ -521,6 +525,76 @@ async function googleImage(
   return `data:${part.inlineData.mimeType ?? "image/png"};base64,${part.inlineData.data}`;
 }
 
+function toBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+/**
+ * Last-resort image fallback (owner-approved 2026-12-20). The anonymous
+ * source stamps a small logo in the bottom-right corner (top edge within
+ * ~3.9% of the height, measured) and embeds generation metadata in EXIF;
+ * official logo removal needs a registered account. So we request ~6%
+ * extra height and have the Europe store crop the bottom 6% and
+ * re-encode (EXIF stripped) before returning — the user only ever sees
+ * a clean image at the size they picked. Anonymous rate limit is about
+ * one image per 45s per network; on a short retry-after we wait once.
+ */
+async function fallbackImage(
+  userId: string,
+  prompt: string,
+  width: number,
+  height: number,
+): Promise<string> {
+  const requestHeight = Math.round(height / 0.94);
+  const url =
+    `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}` +
+    `?width=${width}&height=${requestHeight}` +
+    `&nologo=true&private=true&referrer=www.chengbuwan.com`;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(60_000),
+      headers: { accept: "image/*" },
+    });
+    const contentType = response.headers.get("content-type") ?? "";
+    if (response.ok && contentType.startsWith("image/")) {
+      const buffer = await response.arrayBuffer();
+      if (buffer.byteLength < 8000 || buffer.byteLength > 4 * 1024 * 1024) {
+        throw new Error(`fallback image size ${buffer.byteLength}`);
+      }
+      const cleaned = await storeCall(userId, "POST", "/clean-image", {
+        image: toBase64(buffer),
+        width,
+        height,
+      });
+      if (cleaned.status === 200 && cleaned.blob) {
+        return `data:image/jpeg;base64,${cleaned.blob}`;
+      }
+      throw new Error(`clean-image http ${cleaned.status}`);
+    }
+    const detail = await response.text().catch(() => "");
+    const retryAfter = Number(detail.match(/retry after (\d+)s/i)?.[1] ?? NaN);
+    if (
+      response.status === 402 &&
+      attempt === 0 &&
+      Number.isFinite(retryAfter) &&
+      retryAfter <= 25
+    ) {
+      console.log(`ai image fallback rate limited, retry in ${retryAfter}s`);
+      await new Promise((resolve) =>
+        setTimeout(resolve, (retryAfter + 1) * 1000),
+      );
+      continue;
+    }
+    throw new Error(`fallback image http ${response.status}`);
+  }
+  throw new Error("fallback image exhausted");
+}
+
 export async function handleAiImage(
   request: Request,
   env: Env,
@@ -565,8 +639,8 @@ export async function handleAiImage(
   try {
     // NVIDIA first; its upstream filter currently returns black images
     // (CONTENT_FILTERED) for everything, so fall back to the Google
-    // image model instead of handing the user a black square. Channels
-    // stay NVIDIA/Google/Kilo only.
+    // image model instead of handing the user a black square, and
+    // finally to the cleaned anonymous fallback (see fallbackImage).
     let image: string | null = null;
     let source = NVIDIA_IMAGE_MODEL;
     const errors: string[] = [];
@@ -608,6 +682,19 @@ export async function handleAiImage(
         } catch (error) {
           errors.push(error instanceof Error ? error.message : "image error");
         }
+      }
+    }
+    if (!image) {
+      try {
+        image = await fallbackImage(
+          userId,
+          prompt.trim(),
+          size.width,
+          size.height,
+        );
+        source = "fallback-cleaned";
+      } catch (error) {
+        errors.push(error instanceof Error ? error.message : "image error");
       }
     }
     if (!image) {

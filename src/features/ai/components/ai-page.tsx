@@ -283,9 +283,10 @@ export function AiPage() {
         model: imageModelId,
         size: sizeId,
       });
-      const raw = `data:image/jpeg;base64,${
-        typeof data.image === "string" ? data.image : ""
-      }`;
+      const returned = typeof data.image === "string" ? data.image : "";
+      const raw = returned.startsWith("data:")
+        ? returned
+        : `data:image/jpeg;base64,${returned}`;
       const width = typeof data.width === "number" ? data.width : 1024;
       const height = typeof data.height === "number" ? data.height : 1024;
       const native = data.nativeSize === true;

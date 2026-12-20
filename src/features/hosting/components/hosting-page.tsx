@@ -23,6 +23,8 @@ interface Site {
   sslExpiresAt?: number | null;
   forceHttps?: boolean;
   sslError?: string | null;
+  sslDnsName?: string | null;
+  sslDnsValue?: string | null;
   createdAt: number;
   updatedAt: number;
   rootDir?: string;
@@ -565,6 +567,15 @@ export function HostingPage() {
                       ? `${copy.sslPendingDns}：${site.sslError ?? ""}`
                       : copy.sslIssuing}
             </p>
+            {site.sslDnsName && site.sslDnsValue ? (
+              <p className="hosting-card-meta">
+                {copy.sslTxtLabel}
+                <br />
+                <code>{site.sslDnsName}</code>
+                <br />
+                <code>{site.sslDnsValue}</code>
+              </p>
+            ) : null}
             <div className="hosting-domain-row">
               {!site.sslEnabled || site.sslStatus === "failed" ? (
                 <button

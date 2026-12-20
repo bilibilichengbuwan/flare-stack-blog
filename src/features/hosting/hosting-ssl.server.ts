@@ -10,11 +10,13 @@ import {
 
 /**
  * Custom-domain SSL via the owner's freessl service (ACME client Worker).
- * Flow: panel generates key+CSR -> freessl order (http-01) -> challenge
- * token/content registered on the Altare origin, which materializes
- * .well-known/acme-challenge/<token> in the site dir and serves it ->
- * freessl check triggers CA validation -> issued cert polled back and
- * stored here (private key AES-GCM encrypted in D1). The TLS
+ * Flow: panel generates key+CSR -> freessl order (dns-01) -> panel shows
+ * the _acme-challenge TXT record for the user to add at their DNS host
+ * (issuance must NOT depend on pointing the domain at us: Cloudflare
+ * does not serve Hosts that are not onboarded to a zone, so a CNAME to
+ * the de5 hosting domain returns error 1001 / TLS failure) -> TXT seen
+ * via DoH -> freessl check triggers CA validation -> issued cert polled
+ * back and stored here (private key AES-GCM encrypted in D1). The TLS
  * termination machine (pending) pulls domain->cert mapping through the
  * internal cert-sync endpoint; until it exists status reads "issued"
  * and the panel says HTTPS takes effect once it is connected.
@@ -219,6 +221,8 @@ export function sslPayload(row: CertRow | null | undefined) {
       sslExpiresAt: null,
       forceHttps: false,
       sslError: null,
+      sslDnsName: null,
+      sslDnsValue: null,
     };
   }
   return {
@@ -227,6 +231,14 @@ export function sslPayload(row: CertRow | null | undefined) {
     sslExpiresAt: row.expiresAt?.getTime() ?? null,
     forceHttps: row.forceHttps,
     sslError: row.error,
+    sslDnsName:
+      row.status === "pending_dns" && row.challengeToken?.startsWith("_acme-challenge.")
+        ? row.challengeToken
+        : null,
+    sslDnsValue:
+      row.status === "pending_dns" && row.challengeToken?.startsWith("_acme-challenge.")
+        ? row.challengeContent
+        : null,
   };
 }
 
@@ -253,36 +265,33 @@ export async function getCert(env: Env, siteId: number) {
 }
 
 
-/** Is the ACME challenge file reachable via the custom domain itself?
- *  If DNS still points at the user's old server the CA can never
- *  validate; surface pending_dns instead of a stuck "issuing". */
-async function challengeReachable(
-  domain: string,
-  token: string,
-  content: string,
-): Promise<boolean> {
+/** Has the user published the dns-01 TXT record yet? Checked via DoH;
+ *  issuance does not require the domain to point at us. */
+async function txtPublished(name: string, value: string): Promise<boolean> {
   try {
     const res = await fetch(
-      `http://${domain}/.well-known/acme-challenge/${token}`,
-      { signal: AbortSignal.timeout(10_000), redirect: "follow" },
+      `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=TXT`,
+      { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(10_000) },
     );
-    if (!res.ok) return false;
-    return (await res.text()).trim() === content.trim();
+    const data = (await res.json()) as { Answer?: Array<{ data?: string }> };
+    return (data.Answer ?? []).some(
+      (a) => (a.data ?? "").replace(/"/g, "").trim() === value.trim(),
+    );
   } catch {
     return false;
   }
 }
 const PENDING_DNS_MSG =
-  "域名还没解析到本站，证书无法验证。请把域名 CNAME 解析到 chengbuwan.de5.net，生效后点刷新状态，系统会自动继续签发。";
+  "请在域名 DNS 里添加下面这条 TXT 记录（不要改域名现有解析指向），生效后系统会自动继续签发。";
 
 /**
- * Start (or restart) issuance for a site's custom domain.
- * originChallenge registers/clears the verification file on Altare.
+ * Start (or restart) issuance for a site's custom domain (dns-01).
+ * originChallenge kept for signature compatibility; no longer used.
  */
 export async function startSslIssuance(
   env: Env,
   site: { id: number; slug: string; customDomain: string },
-  originChallenge: (
+  _originChallenge: (
     slug: string,
     token: string,
     content: string,
@@ -311,16 +320,16 @@ export async function startSslIssuance(
   const order = await freessl(env, "POST", "/api/orders", {
     domains: [site.customDomain],
     ca: "letsencrypt",
-    method: "http01",
+    method: "dns01",
     key_type: "ec256",
     csr_b64: csrB64,
   });
   const orderObj = order.data.order as { id?: string } | undefined;
   const challenges = (order.data.challenges ?? []) as Array<{
-    url?: string;
-    content?: string;
+    name?: string;
+    value?: string;
   }>;
-  if (order.status !== 200 || !orderObj?.id || !challenges[0]?.content) {
+  if (order.status !== 200 || !orderObj?.id || !challenges[0]?.name || !challenges[0]?.value) {
     const message =
       typeof order.data.error === "string"
         ? order.data.error
@@ -333,41 +342,29 @@ export async function startSslIssuance(
     });
     return { ok: false, status: "failed", message };
   }
-  const token = (challenges[0].url ?? "").split("/").pop() ?? "";
-  const placed = await originChallenge(
-    site.slug,
-    token,
-    challenges[0].content,
-  );
+  const txtName = challenges[0].name;
+  const txtValue = challenges[0].value;
   await upsertCert(env, site.id, {
     domain: site.customDomain,
     enabled: true,
-    status: placed ? "challenge" : "failed",
+    status: "pending_dns",
     freesslOrderId: orderObj.id,
-    challengeToken: token,
-    challengeContent: challenges[0].content,
+    challengeToken: txtName,
+    challengeContent: txtValue,
     keyEnc: await encryptText(env, keyPem),
     certPem: null,
     expiresAt: null,
-    error: placed ? null : "验证文件创建失败，稍后再试。",
+    error: PENDING_DNS_MSG,
   });
-  if (!placed) {
-    return { ok: false, status: "failed", message: "验证文件创建失败。" };
-  }
-  if (!(await challengeReachable(site.customDomain, token, challenges[0].content))) {
-    await upsertCert(env, site.id, {
-      status: "pending_dns",
-      error: PENDING_DNS_MSG,
-    });
+  if (!(await txtPublished(txtName, txtValue))) {
     return { ok: true, status: "pending_dns", message: PENDING_DNS_MSG };
   }
-  // Trigger CA validation now; issuance completes via polling.
   await freessl(env, "POST", `/api/orders/${orderObj.id}/check`);
-  await upsertCert(env, site.id, { status: "issuing" });
+  await upsertCert(env, site.id, { status: "issuing", error: null });
   return {
     ok: true,
     status: "issuing",
-    message: "验证文件已自动创建，证书签发中，通常几分钟。",
+    message: "TXT 记录已生效，证书签发中，通常几分钟。",
   };
 }
 
@@ -402,12 +399,20 @@ export async function pollSslIssuance(
   }
   if (!cert.freesslOrderId) return cert.status as SslStatus;
   if (cert.challengeToken && cert.challengeContent) {
-    const reachable = await challengeReachable(
-      cert.domain,
+    if (!cert.challengeToken.startsWith("_acme-challenge.")) {
+      // Legacy http-01 order: cannot validate without the domain
+      // pointing here (and pointing it at the CF domain breaks it).
+      await upsertCert(env, cert.siteId, {
+        status: "failed",
+        error: "已切换为 DNS 验证，请点重试重新申请。",
+      });
+      return "failed";
+    }
+    const published = await txtPublished(
       cert.challengeToken,
       cert.challengeContent,
     );
-    if (!reachable) {
+    if (!published) {
       if (cert.status !== "pending_dns") {
         await upsertCert(env, cert.siteId, {
           status: "pending_dns",
@@ -453,7 +458,7 @@ export async function pollSslIssuance(
   if (order.status === "invalid") {
     await upsertCert(env, cert.siteId, {
       status: "failed",
-      error: order.error || "域名验证失败，确认解析已指向本站后重试。",
+      error: order.error || "域名验证失败，确认 TXT 记录已添加后重试。",
     });
     return "failed";
   }
@@ -475,7 +480,7 @@ export async function runSslMaintenance(
   for (const cert of rows) {
     if (!cert.enabled) continue;
     try {
-      if (cert.status === "challenge" || cert.status === "issuing") {
+      if (cert.status === "challenge" || cert.status === "issuing" || cert.status === "pending_dns") {
         await pollSslIssuance(env, cert);
       } else if (
         cert.status === "issued" &&

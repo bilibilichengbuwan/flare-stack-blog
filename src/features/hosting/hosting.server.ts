@@ -1041,35 +1041,26 @@ async function handleDomain(
       ok: true,
       domain,
       domainStatus: "pending_dns",
-      instruction: `在你的域名 DNS 里添加 CNAME 记录：${domain} → ${HOSTING_DOMAIN}，然后回来点「验证解析」。`,
+      instruction: `在你的域名 DNS 里添加 TXT 记录：_chengbuwan-hosting.${domain} → chengbuwan-site=${slug}（只加 TXT，不要改域名现有解析指向），然后回来点「验证解析」。`,
     });
   }
-  // domain-verify: the CNAME must point at the hosting domain.
+  // domain-verify: ownership via TXT record. Do NOT ask users to point
+  // the domain at the de5 hosting domain: Cloudflare does not serve
+  // Hosts that are not onboarded to a zone (error 1001 / TLS failure),
+  // and there is no TLS termination machine for custom domains yet.
   if (!row.customDomain) return fail("先填写要绑定的域名。");
   let points = false;
   try {
     const res = await fetch(
-      `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(row.customDomain)}&type=CNAME`,
+      `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(`_chengbuwan-hosting.${row.customDomain}`)}&type=TXT`,
       { headers: { accept: "application/dns-json" } },
     );
     const data = (await res.json()) as {
       Answer?: Array<{ data?: string }>;
     };
     points = (data.Answer ?? []).some(
-      (a) => (a.data ?? "").replace(/\.$/, "").toLowerCase() === HOSTING_DOMAIN,
+      (a) => (a.data ?? "").replace(/"/g, "").trim() === `chengbuwan-site=${slug}`,
     );
-    if (!points) {
-      // Proxied (orange-cloud) CNAMEs flatten to A records at the edge;
-      // any A answer means DNS is pointed at Cloudflare already.
-      const resA = await fetch(
-        `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(row.customDomain)}&type=A`,
-        { headers: { accept: "application/dns-json" } },
-      );
-      const dataA = (await resA.json()) as {
-        Answer?: Array<{ type?: number; data?: string }>;
-      };
-      points = (dataA.Answer ?? []).some((a) => a.type === 1 && !!a.data);
-    }
   } catch {
     points = false;
   }
@@ -1077,11 +1068,11 @@ async function handleDomain(
     return json({
       ok: false,
       domainStatus: "pending_dns",
-      message: `还没查到 ${row.customDomain} 的 CNAME 指向 ${HOSTING_DOMAIN}，DNS 生效可能要等几分钟。`,
+      message: `还没查到 TXT 记录 _chengbuwan-hosting.${row.customDomain} → chengbuwan-site=${slug}，DNS 生效可能要等几分钟。不要改域名现有解析指向。`,
     });
   }
-  // DNS proven: sync the Host map to the origin. The TLS hostname is
-  // provisioned on the CDN side; until then status stays activating.
+  // Ownership proven: sync the Host map to the origin for when the TLS
+  // termination machine is connected; status stays pending_activation.
   await originCall(env, "domain", { slug, domain: row.customDomain });
   const status =
     row.domainStatus === "active" ? "active" : "pending_activation";
@@ -1095,7 +1086,7 @@ async function handleDomain(
     message:
       status === "active"
         ? "域名已生效。"
-        : "解析验证通过，证书签发中，通常几分钟内生效。",
+        : "所有权验证通过。证书可先签发；自定义域名访问待接入完成后开通，先不要改域名现有解析指向。",
   });
 }
 
@@ -1143,7 +1134,22 @@ async function handleSsl(
   }
   if (action === "ssl-status") {
     let cert = await getCert(env, row.id);
-    if (cert && (cert.status === "challenge" || cert.status === "issuing" || cert.status === "pending_dns")) {
+    if (
+      cert &&
+      cert.enabled &&
+      cert.domain === row.customDomain &&
+      (cert.status === "challenge" || cert.status === "pending_dns") &&
+      cert.challengeToken &&
+      !cert.challengeToken.startsWith("_acme-challenge.")
+    ) {
+      // Legacy http-01 order: restart as dns-01 automatically.
+      await startSslIssuance(
+        env,
+        { id: row.id, slug, customDomain: row.customDomain },
+        (s2, token, content) => originChallenge(env, s2, token, content),
+      );
+      cert = await getCert(env, row.id);
+    } else if (cert && (cert.status === "challenge" || cert.status === "issuing" || cert.status === "pending_dns")) {
       await pollSslIssuance(env, cert);
       cert = await getCert(env, row.id);
     }

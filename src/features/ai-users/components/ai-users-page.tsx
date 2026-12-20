@@ -148,7 +148,7 @@ export function AiUsersPage() {
                     {user.providers.map(providerLabel).join(" / ") ||
                       copy.providerEmail}
                     {" · "}
-                    {copy.planFree}
+                    {copy.planLabel(user.plan)}
                     {" · "}
                     {copy.lastActive}{" "}
                     {user.lastActiveAt

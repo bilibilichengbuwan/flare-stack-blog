@@ -12,7 +12,8 @@ export function aiUsersCopy(locale: string) {
       retry: "Retry",
       providerEmail: "Email code",
       providerGithub: "GitHub",
-      planFree: "Free",
+      planLabel: (plan: string) =>
+        plan === "plus" ? "Plus" : plan === "pro" ? "Pro" : "Free",
       admin: "Admin",
       totalUsed: "All-time",
       lastActive: "Last active",
@@ -64,7 +65,8 @@ export function aiUsersCopy(locale: string) {
     retry: "重试",
     providerEmail: "邮箱验证码",
     providerGithub: "GitHub",
-    planFree: "免费版",
+    planLabel: (plan: string) =>
+      plan === "plus" ? "Plus" : plan === "pro" ? "Pro" : "免费版",
     admin: "管理员",
     totalUsed: "累计",
     lastActive: "最后活跃",

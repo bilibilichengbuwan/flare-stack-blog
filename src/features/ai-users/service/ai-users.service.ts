@@ -1,4 +1,5 @@
 import { AI_PLANS, AI_QUOTA_WINDOWS } from "@/features/ai/ai-models";
+import { effectivePlan } from "@/features/billing/billing-core";
 import * as AiUsersRepo from "@/features/ai-users/data/ai-users.data";
 import { getRateLimiter } from "@/lib/do/rate-limiter-binding";
 import { err, ok } from "@/lib/errors";
@@ -6,15 +7,21 @@ import { err, ok } from "@/lib/errors";
 const CONTACT_EMAIL = "chengbuwan@chengbuwan.com";
 const SITE = "https://www.chengbuwan.com";
 
-/** Everyone is on the free plan until Plus/Pro launch (ai.server userPlan). */
-const PLAN = "free" as const;
+/**
+ * AI quota windows are the same on every plan (paid plans carry no AI
+ * allowance), so usage always reads against the free windows. The plan
+ * shown per user comes from user_plan via effectivePlan.
+ */
+const QUOTA_PLAN = "free" as const;
 
 async function usageOf(userId: string) {
   try {
     const limiter = await getRateLimiter(`ai-quota:${userId}`);
-    const windows = (AI_PLANS[PLAN].windows ?? AI_QUOTA_WINDOWS).map((w) => ({
-      ...w,
-    }));
+    const windows = (AI_PLANS[QUOTA_PLAN].windows ?? AI_QUOTA_WINDOWS).map(
+      (w) => ({
+        ...w,
+      }),
+    );
     const [states, totalUsed] = await Promise.all([
       limiter.peekQuotaWindows({ windows }),
       limiter.quotaTotal(),
@@ -34,9 +41,10 @@ export async function listAiUsers(
 ) {
   const { rows, total } = await AiUsersRepo.listUsers(context.db, input);
   const ids = rows.map((row) => row.id);
-  const [providers, lastActive] = await Promise.all([
+  const [providers, lastActive, plans] = await Promise.all([
     AiUsersRepo.providersByUser(context.db, ids),
     AiUsersRepo.lastActiveByUser(context.db, ids),
+    AiUsersRepo.plansByUser(context.db, ids),
   ]);
   const items = await Promise.all(
     rows.map(async (row) => {
@@ -51,7 +59,7 @@ export async function listAiUsers(
         image: row.image,
         role: row.role,
         providers: providers.get(row.id) ?? [],
-        plan: PLAN,
+        plan: effectivePlan(plans.get(row.id) ?? null, Date.now()).plan,
         windows: usage.windows,
         totalUsed: usage.totalUsed,
         lastActiveAt: lastActive.get(row.id) ?? null,
@@ -182,9 +190,11 @@ export async function resetUserQuota(
   if (!target) return err({ reason: "USER_NOT_FOUND" as const });
   const limiter = await getRateLimiter(`ai-quota:${target.id}`);
   await limiter.resetQuotaWindows();
-  const windows = (AI_PLANS[PLAN].windows ?? AI_QUOTA_WINDOWS).map((w) => ({
-    ...w,
-  }));
+  const windows = (AI_PLANS[QUOTA_PLAN].windows ?? AI_QUOTA_WINDOWS).map(
+    (w) => ({
+      ...w,
+    }),
+  );
   const states = await limiter.peekQuotaWindows({ windows });
   return ok({ success: true, windows: states });
 }

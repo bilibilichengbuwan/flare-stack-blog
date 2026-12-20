@@ -1,6 +1,6 @@
 import { count, desc, eq, inArray, like, max, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
-import { account, session, user, userBanLog } from "@/lib/db/schema";
+import { account, session, user, userBanLog, userPlan } from "@/lib/db/schema";
 
 export async function findUserById(db: DB, userId: string) {
   return await db.query.user.findFirst({ where: eq(user.id, userId) });
@@ -52,6 +52,27 @@ export async function providersByUser(db: DB, userIds: string[]) {
     const list = map.get(row.userId) ?? [];
     if (!list.includes(row.providerId)) list.push(row.providerId);
     map.set(row.userId, list);
+  }
+  return map;
+}
+
+/** Raw user_plan rows by user id; expiry is judged by the caller. */
+export async function plansByUser(db: DB, userIds: string[]) {
+  const map = new Map<
+    string,
+    { plan: "free" | "plus" | "pro"; expiresAt: number }
+  >();
+  if (userIds.length === 0) return map;
+  const rows = await db
+    .select({
+      userId: userPlan.userId,
+      plan: userPlan.plan,
+      expiresAt: userPlan.expiresAt,
+    })
+    .from(userPlan)
+    .where(inArray(userPlan.userId, userIds));
+  for (const row of rows) {
+    map.set(row.userId, { plan: row.plan, expiresAt: row.expiresAt.getTime() });
   }
   return map;
 }

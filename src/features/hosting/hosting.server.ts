@@ -1,5 +1,5 @@
 import { and, desc, eq, gte, ne } from "drizzle-orm";
-import { unzipSync } from "fflate";
+import { Unzip, UnzipInflate, UnzipPassThrough } from "fflate";
 import { getAuth } from "@/lib/auth/auth.server";
 import { getDb } from "@/lib/db";
 import { user as userTable } from "@/lib/db/schema/auth.table";
@@ -112,7 +112,41 @@ const ALLOWED_EXT = new Set([
   "csv",
   "map",
   "webmanifest",
-  "htaccess",
+]);
+// Server config files never land, whatever the extension trick.
+const CONFIG_NAMES = new Set([
+  ".htaccess",
+  ".user.ini",
+  "web.config",
+  "php.ini",
+  ".htpasswd",
+  "nginx.conf",
+  ".env",
+]);
+// Dangerous middle extension (shell.php.jpg): rejected outright even
+// though only a final .php executes on the origin.
+const DANGEROUS_MID_EXT = new Set([
+  "php",
+  "phtml",
+  "phar",
+  "cgi",
+  "pl",
+  "py",
+  "asp",
+  "aspx",
+  "jsp",
+  "jspx",
+  "sh",
+  "bash",
+  "exe",
+  "dll",
+  "so",
+  "com",
+  "bat",
+  "cmd",
+  "ini",
+  "conf",
+  "config",
 ]);
 
 function json(body: unknown, status = 200): Response {
@@ -339,8 +373,110 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(bin);
 }
 
+const ZIP_JUNK = new Set([".ds_store", "thumbs.db", "desktop.ini"]);
+
+/**
+ * Streaming unzip with hard caps enforced DURING decompression, so a
+ * zip bomb (or a header lying about originalSize) cannot blow Worker
+ * memory before validation runs: entry count, per-file and total
+ * decompressed bytes are all bounded, duplicates are rejected, and
+ * OS junk files are skipped. Symlink entries become plain files with
+ * the target path as content (fflate exposes no unix mode, and the
+ * origin writes regular files only), then face the same validation.
+ */
+function unzipCapped(bytes: Uint8Array): PublishFile[] | string {
+  const files: PublishFile[] = [];
+  const seen = new Set<string>();
+  let entries = 0;
+  let declaredTotal = 0;
+  let actualTotal = 0;
+  let junkTotal = 0;
+  let failure: string | null = null;
+  const unzip = new Unzip((file) => {
+    if (failure) return;
+    entries += 1;
+    if (entries > 300) {
+      failure = "zip 里文件太多了。";
+      return;
+    }
+    const path = file.name.replace(/\\/g, "/").replace(/^\.\//, "");
+    const base = (path.split("/").pop() ?? "").toLowerCase();
+    if (
+      !path ||
+      path.endsWith("/") ||
+      path.includes("__MACOSX/") ||
+      ZIP_JUNK.has(base)
+    ) {
+      // Skipped, but still counted if the stream runs: junk must not
+      // be a free decompression bomb either.
+      file.ondata = (_err, chunk) => {
+        junkTotal += chunk.length;
+        if (junkTotal > 1024 * 1024) failure = "zip 解压失败，确认文件没损坏。";
+      };
+      return;
+    }
+    if (seen.has(path.toLowerCase())) {
+      failure = `zip 里文件名重复：${path}`;
+      return;
+    }
+    seen.add(path.toLowerCase());
+    if (file.originalSize !== undefined) {
+      declaredTotal += file.originalSize;
+      if (
+        file.originalSize > MAX_FILE_BYTES ||
+        declaredTotal > MAX_FILE_BYTES
+      ) {
+        failure = "站点文件总大小超过 5MB。";
+        return;
+      }
+    }
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    file.ondata = (err, chunk, final) => {
+      if (failure) return;
+      if (err) {
+        failure = "zip 解压失败，确认文件没损坏。";
+        return;
+      }
+      size += chunk.length;
+      actualTotal += chunk.length;
+      if (size > MAX_FILE_BYTES || actualTotal > MAX_FILE_BYTES) {
+        failure = "站点文件总大小超过 5MB。";
+        chunks.length = 0;
+        return;
+      }
+      chunks.push(chunk);
+      if (final) {
+        const data = new Uint8Array(size);
+        let off = 0;
+        for (const c of chunks) {
+          data.set(c, off);
+          off += c.length;
+        }
+        files.push({ path, data });
+      }
+    };
+    try {
+      file.start();
+    } catch {
+      failure = "zip 解压失败，确认文件没损坏。";
+    }
+  });
+  unzip.register(UnzipInflate);
+  unzip.register(UnzipPassThrough);
+  try {
+    unzip.push(bytes, true);
+  } catch {
+    return failure ?? "zip 解压失败，确认文件没损坏。";
+  }
+  if (failure) return failure;
+  return files;
+}
+
 /** Normalize the three publish modes into a file list, or an error. */
-function collectFiles(body: Record<string, unknown>): PublishFile[] | string {
+export function collectFiles(
+  body: Record<string, unknown>,
+): PublishFile[] | string {
   const mode = body.mode;
   if (mode === "paste") {
     const code = typeof body.code === "string" ? body.code : "";
@@ -361,18 +497,9 @@ function collectFiles(body: Record<string, unknown>): PublishFile[] | string {
   }
   if (mode === "zip") {
     if (bytes.length > 8 * 1024 * 1024) return "zip 文件超过 8MB。";
-    let entries: Record<string, Uint8Array>;
-    try {
-      entries = unzipSync(bytes);
-    } catch {
-      return "zip 解压失败，确认文件没损坏。";
-    }
-    const files: PublishFile[] = [];
-    for (const [rawPath, data] of Object.entries(entries)) {
-      const path = rawPath.replace(/\\/g, "/").replace(/^\.\//, "");
-      if (!path || path.endsWith("/") || path.includes("__MACOSX/")) continue;
-      files.push({ path, data });
-    }
+    const unzipped = unzipCapped(bytes);
+    if (typeof unzipped === "string") return unzipped;
+    const files = unzipped;
     // A single top-level folder wrapping everything is unwrapped.
     const tops = new Set(files.map((f) => f.path.split("/")[0]));
     if (
@@ -388,24 +515,47 @@ function collectFiles(body: Record<string, unknown>): PublishFile[] | string {
   return "发布方式不对。";
 }
 
-function validateFiles(files: PublishFile[]): string | null {
+export function validateFiles(files: PublishFile[]): string | null {
   if (files.length === 0) return "没有可发布的文件。";
   if (files.length > MAX_FILES) return `文件数超过 ${MAX_FILES} 个。`;
   let total = 0;
+  const seen = new Set<string>();
   for (const f of files) {
     const parts = f.path.split("/");
+    const name = parts[parts.length - 1];
     if (
       f.path.startsWith("/") ||
+      f.path.includes(":") ||
+      f.path.length > 240 ||
+      parts.length > 10 ||
       parts.some(
-        (p) => p === "" || p === "." || p === ".." || p.startsWith("."),
+        (p) =>
+          p === "" ||
+          p === "." ||
+          p === ".." ||
+          p.startsWith(".") ||
+          p.endsWith(".") ||
+          p.endsWith(" ") ||
+          p.length > 100 ||
+          // eslint-disable-next-line no-control-regex
+          /[\x00-\x1f\x7f]/.test(p),
       )
     ) {
       return `非法路径：${f.path}`;
     }
-    const ext = (parts[parts.length - 1].split(".").pop() ?? "").toLowerCase();
+    if (CONFIG_NAMES.has(name.toLowerCase())) {
+      return `不允许上传服务器配置文件：${f.path}`;
+    }
+    const ext = (name.split(".").pop() ?? "").toLowerCase();
     if (!ALLOWED_EXT.has(ext)) {
       return `不支持的文件类型：${f.path}（只允许网页静态文件与 PHP）`;
     }
+    const midExts = name.toLowerCase().split(".").slice(1, -1);
+    if (midExts.some((p) => DANGEROUS_MID_EXT.has(p))) {
+      return `不允许双扩展名文件：${f.path}`;
+    }
+    if (seen.has(f.path.toLowerCase())) return `文件名重复：${f.path}`;
+    seen.add(f.path.toLowerCase());
     total += f.data.length;
   }
   if (total > MAX_FILE_BYTES) return "站点文件总大小超过 5MB。";

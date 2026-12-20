@@ -62,6 +62,15 @@ const ZH = {
   dropHint: "把 .html / .php 单文件或 .zip 拖到这里，或点击选择",
   dropZipHint:
     "zip 里放 index.html 或 index.php 和静态资源，解压后总大小不超过 5MB。",
+  fileChecking: "正在检查文件…",
+  fileZipOk: (count: number, size: string) =>
+    `已检查：${count} 个文件，解压后 ${size}，入口文件齐全，可以发布。`,
+  fileNoIndex:
+    "这个 zip 里没有入口文件 index.html（或 index.php）。把 index.html 放在 zip 根目录，重新打包再上传。",
+  fileBadZip: "这个 zip 打不开，确认文件没损坏，重新打包再上传。",
+  fileSingleBad: "单个文件只支持 .html / .htm / .php，多文件请打包 zip 上传。",
+  fileNeedZip: "zip 模式请选 .zip 文件；单文件请切到「上传单文件」。",
+  fileSingleOk: "已检查：单文件没问题，可以发布。",
   pasteHint: "粘贴 HTML 或 PHP 代码，作为站点首页发布。",
   codeHtml: "HTML",
   codePhp: "PHP",
@@ -243,6 +252,18 @@ const EN: typeof ZH = {
   dropHint: "Drop a .html / .php file or .zip here, or click to choose",
   dropZipHint:
     "Zip with index.html or index.php plus assets; 5MB total after unzip.",
+  fileChecking: "Checking the file…",
+  fileZipOk: (count: number, size: string) =>
+    `Checked: ${count} files, ${size} unzipped, entry file present. Ready to publish.`,
+  fileNoIndex:
+    "This zip has no entry file index.html (or index.php). Put index.html at the zip root, re-pack and upload again.",
+  fileBadZip:
+    "This zip cannot be opened. Check it is not corrupted, re-pack and upload again.",
+  fileSingleBad:
+    "Single files must be .html / .htm / .php. Pack multiple files as a zip.",
+  fileNeedZip:
+    "Zip mode needs a .zip file; switch to Single file for one file.",
+  fileSingleOk: "Checked: single file looks fine. Ready to publish.",
   pasteHint: "Paste HTML or PHP code; it becomes the site homepage.",
   codeHtml: "HTML",
   codePhp: "PHP",

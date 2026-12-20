@@ -162,6 +162,13 @@ export function HostingPage() {
   >("overview");
   const [step, setStep] = useState(1);
   const [file, setFile] = useState<File | null>(null);
+  const [fileCheck, setFileCheck] = useState<{
+    kind: "checking" | "ok" | "error";
+    text: string;
+  } | null>(null);
+  const [publishError, setPublishError] = useState<string | null>(null);
+  const publishErrorRef = useRef<HTMLDivElement>(null);
+  const checkSeq = useRef(0);
   const [dragging, setDragging] = useState(false);
   const [code, setCode] = useState("");
   const [codeType, setCodeType] = useState<"html" | "php">("html");
@@ -215,14 +222,106 @@ export function HostingPage() {
     }
   }
 
+  // Pre-check the chosen file in the browser, mirroring the server rules
+  // (entry file at zip root, one wrapping folder unwrapped), so a bad
+  // zip is flagged where it was picked instead of after publishing.
+  async function checkFile(picked: File, forMode: typeof mode) {
+    const seq = ++checkSeq.current;
+    const ext = (picked.name.split(".").pop() ?? "").toLowerCase();
+    if (forMode === "zip" && ext !== "zip") {
+      setFileCheck({ kind: "error", text: copy.fileNeedZip });
+      return;
+    }
+    if (ext !== "zip") {
+      setFileCheck(
+        ["html", "htm", "php"].includes(ext)
+          ? { kind: "ok", text: copy.fileSingleOk }
+          : { kind: "error", text: copy.fileSingleBad },
+      );
+      return;
+    }
+    setFileCheck({ kind: "checking", text: copy.fileChecking });
+    try {
+      const { unzipSync } = await import("fflate");
+      const bytes = new Uint8Array(await picked.arrayBuffer());
+      const entries: Array<{ path: string; size: number }> = [];
+      unzipSync(bytes, {
+        filter: (entry) => {
+          const path = entry.name.replace(/\\/g, "/").replace(/^\.\//, "");
+          const base = (path.split("/").pop() ?? "").toLowerCase();
+          if (
+            path &&
+            !path.endsWith("/") &&
+            !path.includes("__MACOSX/") &&
+            ![".ds_store", "thumbs.db", "desktop.ini"].includes(base)
+          ) {
+            entries.push({ path, size: entry.originalSize ?? 0 });
+          }
+          return false; // list only, never decompress in the browser
+        },
+      });
+      if (seq !== checkSeq.current) return;
+      let paths = entries.map((e) => e.path);
+      const tops = new Set(paths.map((p) => p.split("/")[0]));
+      if (
+        tops.size === 1 &&
+        paths.every((p) => p.includes("/")) &&
+        !paths.some((p) => p === "index.html" || p === "index.php")
+      ) {
+        const prefix = `${[...tops][0]}/`;
+        paths = paths.map((p) => p.slice(prefix.length));
+      }
+      const total = entries.reduce((sum, e) => sum + e.size, 0);
+      setFileCheck(
+        paths.some((p) => ["index.html", "index.htm", "index.php"].includes(p))
+          ? {
+              kind: "ok",
+              text: copy.fileZipOk(entries.length, formatBytes(total)),
+            }
+          : { kind: "error", text: copy.fileNoIndex },
+      );
+    } catch {
+      if (seq === checkSeq.current) {
+        setFileCheck({ kind: "error", text: copy.fileBadZip });
+      }
+    }
+  }
+
+  function chooseFile(picked: File | null) {
+    setFile(picked);
+    setPublishError(null);
+    if (picked) void checkFile(picked, mode);
+    else {
+      checkSeq.current += 1;
+      setFileCheck(null);
+    }
+  }
+
+  // Publish errors render next to the publish button; bring them into
+  // view so a tap at the bottom never fails silently off-screen.
+  useEffect(() => {
+    if (publishError) {
+      publishErrorRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }
+  }, [publishError]);
+
   async function publish() {
     const value = slug.trim().toLowerCase();
     if (!value) {
       setNotice({ kind: "error", text: copy.slugHint });
+      setPublishError(copy.slugHint);
+      return;
+    }
+    if (mode !== "paste" && fileCheck?.kind === "error") {
+      setPublishError(fileCheck.text);
       return;
     }
     setBusy(true);
     setNotice(null);
+    setPublishError(null);
     try {
       let payload: Record<string, unknown> = {
         slug: value,
@@ -233,6 +332,7 @@ export function HostingPage() {
       } else {
         if (!file) {
           setNotice({ kind: "error", text: copy.dropHint });
+          setPublishError(copy.dropHint);
           return;
         }
         const buf = new Uint8Array(await file.arrayBuffer());
@@ -258,6 +358,7 @@ export function HostingPage() {
           kind: "error",
           text: res.data.error ?? copy.loadError,
         });
+        setPublishError(res.data.error ?? copy.loadError);
         return;
       }
       if (res.data.verdict === "pass") {
@@ -269,6 +370,7 @@ export function HostingPage() {
           kind: "error",
           text: `${copy.publishRejected}：${res.data.reason}`,
         });
+        setPublishError(`${copy.publishRejected}：${res.data.reason}`);
       }
       await refresh();
     } finally {
@@ -902,7 +1004,12 @@ export function HostingPage() {
                             role="tab"
                             aria-selected={mode === key}
                             data-active={mode === key || undefined}
-                            onClick={() => setMode(key)}
+                            onClick={() => {
+                              setMode(key);
+                              if (file && key !== "paste") {
+                                void checkFile(file, key);
+                              }
+                            }}
                           >
                             <strong>{label}</strong>
                             <span>{hint}</span>
@@ -910,48 +1017,64 @@ export function HostingPage() {
                         ))}
                       </div>
                       {mode !== "paste" ? (
-                        <div
-                          className="hosting-drop"
-                          data-dragging={dragging || undefined}
-                          onDragOver={(e) => {
-                            e.preventDefault();
-                            setDragging(true);
-                          }}
-                          onDragLeave={() => setDragging(false)}
-                          onDrop={(e) => {
-                            e.preventDefault();
-                            setDragging(false);
-                            const dropped = e.dataTransfer.files[0];
-                            if (dropped) setFile(dropped);
-                          }}
-                          onClick={() => fileInput.current?.click()}
-                          role="button"
-                          tabIndex={0}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") fileInput.current?.click();
-                          }}
-                        >
-                          <input
-                            ref={fileInput}
-                            type="file"
-                            accept={
-                              mode === "zip" ? ".zip" : ".html,.htm,.php,.zip"
+                        <>
+                          <div
+                            className="hosting-drop"
+                            data-dragging={dragging || undefined}
+                            data-invalid={
+                              fileCheck?.kind === "error" || undefined
                             }
-                            hidden
-                            onChange={(e) =>
-                              setFile(e.target.files?.[0] ?? null)
-                            }
-                          />
-                          {file ? (
-                            <span>
-                              <strong>{file.name}</strong> ·{" "}
-                              {formatBytes(file.size)}
-                            </span>
-                          ) : (
-                            <span>{copy.dropHint}</span>
-                          )}
-                          <small>{copy.dropZipHint}</small>
-                        </div>
+                            onDragOver={(e) => {
+                              e.preventDefault();
+                              setDragging(true);
+                            }}
+                            onDragLeave={() => setDragging(false)}
+                            onDrop={(e) => {
+                              e.preventDefault();
+                              setDragging(false);
+                              const dropped = e.dataTransfer.files[0];
+                              if (dropped) chooseFile(dropped);
+                            }}
+                            onClick={() => fileInput.current?.click()}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") fileInput.current?.click();
+                            }}
+                          >
+                            <input
+                              ref={fileInput}
+                              type="file"
+                              accept={
+                                mode === "zip" ? ".zip" : ".html,.htm,.php,.zip"
+                              }
+                              hidden
+                              onChange={(e) =>
+                                chooseFile(e.target.files?.[0] ?? null)
+                              }
+                            />
+                            {file ? (
+                              <span>
+                                <strong>{file.name}</strong> ·{" "}
+                                {formatBytes(file.size)}
+                              </span>
+                            ) : (
+                              <span>{copy.dropHint}</span>
+                            )}
+                            <small>{copy.dropZipHint}</small>
+                          </div>
+                          {file && fileCheck ? (
+                            <p
+                              className="hosting-file-check"
+                              data-kind={fileCheck.kind}
+                              role={
+                                fileCheck.kind === "error" ? "alert" : undefined
+                              }
+                            >
+                              {fileCheck.text}
+                            </p>
+                          ) : null}
+                        </>
                       ) : (
                         <div className="hosting-paste">
                           <div className="hosting-tabs">
@@ -994,7 +1117,11 @@ export function HostingPage() {
                           {copy.prev}
                         </button>
                         <Button
-                          disabled={mode === "paste" ? !code.trim() : !file}
+                          disabled={
+                            mode === "paste"
+                              ? !code.trim()
+                              : !file || fileCheck?.kind !== "ok"
+                          }
                           onClick={() => setStep(3)}
                         >
                           {copy.next}
@@ -1033,6 +1160,16 @@ export function HostingPage() {
                       </dl>
                       <p className="hosting-hint">{copy.confirmReview}</p>
                       <p className="hosting-hint">{copy.rules}</p>
+                      {publishError ? (
+                        <div
+                          ref={publishErrorRef}
+                          className="hosting-notice hosting-publish-error"
+                          data-kind="error"
+                          role="alert"
+                        >
+                          {publishError}
+                        </div>
+                      ) : null}
                       <div className="hosting-hero-actions">
                         <button
                           type="button"
@@ -1041,7 +1178,13 @@ export function HostingPage() {
                         >
                           {copy.prev}
                         </button>
-                        <Button onClick={() => void publish()} disabled={busy}>
+                        <Button
+                          onClick={() => void publish()}
+                          disabled={
+                            busy ||
+                            (mode !== "paste" && fileCheck?.kind === "error")
+                          }
+                        >
                           {busy ? copy.publishing : copy.publish}
                         </Button>
                       </div>

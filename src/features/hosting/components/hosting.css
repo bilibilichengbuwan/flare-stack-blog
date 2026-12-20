@@ -405,6 +405,26 @@
   border-color: var(--theme-accent);
   background: color-mix(in srgb, var(--theme-accent) 8%, transparent);
 }
+.hosting-drop[data-invalid] {
+  border-color: #c0392b;
+}
+.hosting-file-check {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--fuwari-fg-50);
+  overflow-wrap: anywhere;
+}
+.hosting-file-check[data-kind="error"] {
+  color: #c0392b;
+  font-weight: 600;
+}
+.hosting-file-check[data-kind="ok"] {
+  color: #1e7d46;
+}
+.hosting-publish-error {
+  scroll-margin-bottom: 7rem;
+}
 .hosting-paste textarea {
   width: 100%;
   box-sizing: border-box;
@@ -534,3 +554,14 @@
 .hosting-domain-option small{font-size:12.5px;color:var(--fuwari-fg-50)}
 .hosting-domain-option[data-active]{border-color:var(--theme-accent);background:color-mix(in srgb,var(--theme-accent) 9%,transparent)}
 @media (max-width:560px){.hosting-domain-choice{grid-template-columns:minmax(0,1fr)}}
+
+/* Clear the fixed mobile dock so the publish button is never covered.
+   Kept last: the 560px padding shorthand above would override it. */
+@media (width < 64rem) {
+  .hosting-page {
+    padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+  }
+  .hosting-hero-actions {
+    scroll-margin-bottom: 6rem;
+  }
+}

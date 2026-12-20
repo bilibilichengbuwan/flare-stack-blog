@@ -320,12 +320,6 @@ async function handleMe(user: SessionUser, env: Env): Promise<Response> {
     orderBy: desc(hostedSite.createdAt),
   });
   for (const row of rows) {
-    // Custom-domain activation is automatic: refresh pending bindings
-    // from Cloudflare so a panel reload shows the live status.
-    if (row.customDomain && row.domainStatus !== "active") {
-      const { status } = await refreshDomainStatus(env, row);
-      row.domainStatus = status as typeof row.domainStatus;
-    }
     const views = originSites[row.slug]?.views;
     if (typeof views === "number" && views !== row.views) {
       row.views = views;
@@ -888,7 +882,6 @@ async function handleDelete(
   if (!row) return fail("站点不存在。", 404);
   const res = await originCall(env, "delete", { slug });
   if (res.status !== 200) return fail("删除失败，稍后再试。", 503);
-  if (row.customDomain) await deleteCustomHostname(env, row.customDomain);
   const db = getDb(env);
   await db.delete(hostedSite).where(eq(hostedSite.id, row.id));
   return json({ ok: true });
@@ -896,160 +889,6 @@ async function handleDelete(
 
 const DOMAIN_RE =
   /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
-
-// Custom domains run on Cloudflare for SaaS: the de5.net zone is the
-// SaaS zone, its fallback origin is chengbuwan.de5.net itself (AAAA
-// 100:: proxied), and the distribution Worker has a */* route there so
-// custom-hostname traffic reaches the same Altare origin, which routes
-// by Host. Binding creates the custom hostname via API; the user only
-// adds one CNAME to chengbuwan.de5.net and HTTP DCV + certificate
-// issuance happen automatically. No manual Cloudflare step.
-const SAAS_ZONE_ID = "7a1e40ac9378e3e1bcff96eeeb2021d7";
-/** Our own domains can never be bound as a user custom domain. */
-const OWN_DOMAINS = [
-  "chengbuwan.com",
-  "chengbuwan.de5.net",
-  "chengbuwan.dpdns.org",
-  "chengbuwan.ink",
-  "lsywang.top",
-  "yulancloud.us.ci",
-  "yulankeji.cn",
-];
-
-interface CustomHostname {
-  id: string;
-  hostname: string;
-  status: string;
-  ssl?: { status?: string };
-  verification_errors?: string[];
-}
-
-async function cfSaas(
-  env: Env,
-  method: string,
-  path: string,
-  body?: unknown,
-): Promise<{ ok: boolean; result: unknown; errors: string }> {
-  const token = serverEnv(env).CF_SAAS_TOKEN;
-  if (!token) return { ok: false, result: null, errors: "not_configured" };
-  try {
-    const res = await fetch(
-      `https://api.cloudflare.com/client/v4/zones/${SAAS_ZONE_ID}/custom_hostnames${path}`,
-      {
-        method,
-        headers: {
-          authorization: `Bearer ${token}`,
-          "content-type": "application/json",
-        },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      },
-    );
-    const data = (await res.json().catch(() => ({}))) as {
-      success?: boolean;
-      result?: unknown;
-      errors?: Array<{ message?: string }>;
-    };
-    return {
-      ok: data.success === true,
-      result: data.result ?? null,
-      errors: (data.errors ?? []).map((e) => e.message ?? "").join("; "),
-    };
-  } catch {
-    return { ok: false, result: null, errors: "network" };
-  }
-}
-
-async function findCustomHostname(
-  env: Env,
-  domain: string,
-): Promise<CustomHostname | null> {
-  const res = await cfSaas(
-    env,
-    "GET",
-    `?hostname=${encodeURIComponent(domain)}`,
-  );
-  const list = Array.isArray(res.result)
-    ? (res.result as CustomHostname[])
-    : [];
-  return list.find((h) => h.hostname === domain) ?? null;
-}
-
-/** Create the custom hostname if missing. Returns an error message or null. */
-async function ensureCustomHostname(
-  env: Env,
-  domain: string,
-): Promise<string | null> {
-  if (!serverEnv(env).CF_SAAS_TOKEN) {
-    return "自定义域名自动化尚未配置，请联系站长。";
-  }
-  const existing = await findCustomHostname(env, domain);
-  if (existing) return null;
-  const res = await cfSaas(env, "POST", "", {
-    hostname: domain,
-    ssl: { method: "http", type: "dv", settings: { min_tls_version: "1.2" } },
-  });
-  if (res.ok) return null;
-  if (/already exists/i.test(res.errors)) return null;
-  if (/quota|limit|exceeded/i.test(res.errors)) {
-    return "自定义域名名额已满，请联系站长。";
-  }
-  return `域名开通失败：${res.errors || "稍后再试"}`;
-}
-
-async function deleteCustomHostname(env: Env, domain: string): Promise<void> {
-  const existing = await findCustomHostname(env, domain);
-  if (existing) await cfSaas(env, "DELETE", `/${existing.id}`);
-}
-
-/**
- * Poll Cloudflare for one bound domain and persist the derived status.
- * Active only when hostname + certificate are both active; then the
- * Host map is synced to the origin. Returns the status + user message.
- */
-async function refreshDomainStatus(
-  env: Env,
-  row: typeof hostedSite.$inferSelect,
-): Promise<{ status: string; message: string }> {
-  const domain = row.customDomain;
-  if (!domain)
-    return { status: "pending_dns", message: "先填写要绑定的域名。" };
-  const db = getDb(env);
-  const host = await findCustomHostname(env, domain);
-  if (!host) {
-    const err = await ensureCustomHostname(env, domain);
-    if (err) return { status: row.domainStatus ?? "pending_dns", message: err };
-    return {
-      status: "pending_dns",
-      message: `在你的域名 DNS 里添加 CNAME 记录：${domain} → ${HOSTING_DOMAIN}，生效后证书自动签发。`,
-    };
-  }
-  if (host.status === "active" && host.ssl?.status === "active") {
-    await originCall(env, "domain", { slug: row.slug, domain });
-    if (row.domainStatus !== "active") {
-      await db
-        .update(hostedSite)
-        .set({ domainStatus: "active", updatedAt: new Date() })
-        .where(eq(hostedSite.id, row.id));
-    }
-    return { status: "active", message: "域名已生效。" };
-  }
-  const cnameMissing = (host.verification_errors ?? []).some((e) =>
-    /cname/i.test(e),
-  );
-  const status = cnameMissing ? "pending_dns" : "pending_activation";
-  if (row.domainStatus !== status) {
-    await db
-      .update(hostedSite)
-      .set({ domainStatus: status, updatedAt: new Date() })
-      .where(eq(hostedSite.id, row.id));
-  }
-  return {
-    status,
-    message: cnameMissing
-      ? `还没查到 ${domain} 的 CNAME 指向 ${HOSTING_DOMAIN}，添加后等几分钟再刷新。`
-      : "解析已通过，证书自动签发中，通常几分钟内生效，刷新页面看状态。",
-  };
-}
 
 async function handleDomain(
   user: SessionUser,
@@ -1066,7 +905,6 @@ async function handleDomain(
   if (!row) return fail("站点不存在。", 404);
   const db = getDb(env);
   if (action === "domain-remove") {
-    if (row.customDomain) await deleteCustomHostname(env, row.customDomain);
     await originCall(env, "domain", { slug, domain: null });
     await db
       .update(hostedSite)
@@ -1078,7 +916,8 @@ async function handleDomain(
     const domain = str(body.domain).toLowerCase().trim();
     if (
       !DOMAIN_RE.test(domain) ||
-      OWN_DOMAINS.some((own) => domain === own || domain.endsWith(`.${own}`))
+      domain.endsWith(`.${HOSTING_DOMAIN}`) ||
+      domain === HOSTING_DOMAIN
     ) {
       return fail("域名格式不对，填你自己的域名，如 www.example.com。");
     }
@@ -1089,13 +928,6 @@ async function handleDomain(
       ),
     });
     if (taken) return fail("这个域名已被其他站点绑定。", 409);
-    // Rebinding to a different domain releases the old hostname.
-    if (row.customDomain && row.customDomain !== domain) {
-      await deleteCustomHostname(env, row.customDomain);
-      await originCall(env, "domain", { slug, domain: null });
-    }
-    const err = await ensureCustomHostname(env, domain);
-    if (err) return fail(err, 503);
     await db
       .update(hostedSite)
       .set({
@@ -1108,13 +940,50 @@ async function handleDomain(
       ok: true,
       domain,
       domainStatus: "pending_dns",
-      instruction: `只差一步：在你的域名 DNS 里添加 CNAME 记录：${domain} → ${HOSTING_DOMAIN}。解析生效后证书自动签发，刷新页面看状态，不用再点验证。`,
+      instruction: `在你的域名 DNS 里添加 CNAME 记录：${domain} → ${HOSTING_DOMAIN}，然后回来点「验证解析」。`,
     });
   }
-  // domain-verify: poll Cloudflare; activation is automatic.
+  // domain-verify: the CNAME must point at the hosting domain.
   if (!row.customDomain) return fail("先填写要绑定的域名。");
-  const { status, message } = await refreshDomainStatus(env, row);
-  return json({ ok: status === "active", domainStatus: status, message });
+  let points = false;
+  try {
+    const res = await fetch(
+      `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(row.customDomain)}&type=CNAME`,
+      { headers: { accept: "application/dns-json" } },
+    );
+    const data = (await res.json()) as {
+      Answer?: Array<{ data?: string }>;
+    };
+    points = (data.Answer ?? []).some(
+      (a) => (a.data ?? "").replace(/\.$/, "").toLowerCase() === HOSTING_DOMAIN,
+    );
+  } catch {
+    points = false;
+  }
+  if (!points) {
+    return json({
+      ok: false,
+      domainStatus: "pending_dns",
+      message: `还没查到 ${row.customDomain} 的 CNAME 指向 ${HOSTING_DOMAIN}，DNS 生效可能要等几分钟。`,
+    });
+  }
+  // DNS proven: sync the Host map to the origin. The TLS hostname is
+  // provisioned on the CDN side; until then status stays activating.
+  await originCall(env, "domain", { slug, domain: row.customDomain });
+  const status =
+    row.domainStatus === "active" ? "active" : "pending_activation";
+  await db
+    .update(hostedSite)
+    .set({ domainStatus: status, updatedAt: new Date() })
+    .where(eq(hostedSite.id, row.id));
+  return json({
+    ok: true,
+    domainStatus: status,
+    message:
+      status === "active"
+        ? "域名已生效。"
+        : "解析验证通过，证书签发中，通常几分钟内生效。",
+  });
 }
 
 async function handleDb(
@@ -1235,7 +1104,6 @@ async function handleAdmin(
   if (action === "admin/delete") {
     const res = await originCall(env, "delete", { slug });
     if (res.status !== 200) return fail("删除失败，稍后再试。", 503);
-    if (row.customDomain) await deleteCustomHostname(env, row.customDomain);
     await db.delete(hostedSite).where(eq(hostedSite.id, row.id));
     return json({ ok: true });
   }
@@ -1273,11 +1141,13 @@ async function handleAdmin(
     return json({ ok: true, status });
   }
   if (action === "admin/domain-activate") {
-    // Activation is automatic via Cloudflare for SaaS; this just
-    // re-polls and syncs, it no longer forces the status.
     if (!row.customDomain) return fail("该站点没有绑定域名。");
-    const { status, message } = await refreshDomainStatus(env, row);
-    return json({ ok: status === "active", domainStatus: status, message });
+    await originCall(env, "domain", { slug, domain: row.customDomain });
+    await db
+      .update(hostedSite)
+      .set({ domainStatus: "active", updatedAt: new Date() })
+      .where(eq(hostedSite.id, row.id));
+    return json({ ok: true, domainStatus: "active" });
   }
   return fail("未知操作。", 404);
 }

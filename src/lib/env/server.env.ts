@@ -26,10 +26,6 @@ const serverEnvSchema = z.object({
   // Google AI Studio (Gemini) free-tier key for /ai; unset = pending.
   GOOGLE_AI_API_KEY: z.string().optional(),
   AI_STORE_TOKEN: z.string().optional(),
-  // Cloudflare for SaaS custom hostnames (hosting custom domains).
-  // Scoped token: SSL and Certificates Write on the de5.net zone only.
-  // Unset = custom-domain automation off, panel says so.
-  CF_SAAS_TOKEN: z.string().optional(),
   // Waffo Pancake payments (/pricing). All unset = payment not open,
   // purchase buttons stay "coming soon". Product IDs are one-time
   // products (Plus/Pro annual, CNY). Environment: "test" or "prod".

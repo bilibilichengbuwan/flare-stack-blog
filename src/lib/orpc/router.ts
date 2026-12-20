@@ -31,6 +31,9 @@ export const router = {
   mutedUsers: lazy(() => import("@/features/muted-users/server/router"), {
     prefix: "/admin/muted-users",
   }),
+  aiUsers: lazy(() => import("@/features/ai-users/server/router"), {
+    prefix: "/admin/ai-users",
+  }),
   config: configRouter,
   friendLinks: friendLinksRouter,
   email: emailRouter,

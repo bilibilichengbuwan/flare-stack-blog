@@ -145,22 +145,34 @@ export class RateLimiter extends DurableObject {
     const events = await this.loadQuotaEvents();
     const maxWindow = Math.max(...windows.map((w) => w.windowMs));
     this.quotaEvents = events.filter((e) => e.at > now - maxWindow);
-    this.quotaEvents.push({ at: now, cost: Math.max(0, Math.ceil(cost)) });
+    const charged = Math.max(0, Math.ceil(cost));
+    this.quotaEvents.push({ at: now, cost: charged });
+    const total =
+      ((await this.ctx.storage.get<number>("quota-total")) ?? 0) + charged;
     this.ctx.waitUntil(
       Promise.all([
         this.ctx.storage.put("quota-events", this.quotaEvents),
+        this.ctx.storage.put("quota-total", total),
         this.ctx.storage.setAlarm(now + this.CLEANUP_INTERVAL),
       ]),
     );
     return this.windowState(this.quotaEvents, windows, now);
   }
 
+  /** All-time charged total for this bucket (admin usage view). */
+  async quotaTotal(): Promise<number> {
+    return (await this.ctx.storage.get<number>("quota-total")) ?? 0;
+  }
+
   // 清理不活跃的数据
   async alarm() {
     const now = Date.now();
     if (now - this.state.lastRefill > this.CLEANUP_INTERVAL) {
+      // The all-time quota total outlives the cleanup; everything else goes.
+      const total = await this.ctx.storage.get<number>("quota-total");
       await this.ctx.storage.deleteAlarm();
       await this.ctx.storage.deleteAll();
+      if (total) await this.ctx.storage.put("quota-total", total);
     } else {
       await this.ctx.storage.setAlarm(now + this.CLEANUP_INTERVAL);
     }

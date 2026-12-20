@@ -14,6 +14,8 @@ import { AuthHeading } from "./auth-elements";
 import { PublicNameForm } from "./public-name-form";
 
 interface LoginPageProps {
+  /** Set when an OAuth sign-in came back refused for a banned account. */
+  banMessage?: string | null;
   isEmailConfigured: boolean;
   loginForm: ReturnType<typeof useLoginForm> & { turnstilePending: boolean };
   socialLogin: ReturnType<typeof useSocialLogin>;
@@ -21,6 +23,7 @@ interface LoginPageProps {
 }
 
 export function LoginPage({
+  banMessage,
   isEmailConfigured,
   loginForm,
   socialLogin,
@@ -50,6 +53,11 @@ export function LoginPage({
   return (
     <div className="auth-page">
       <AuthHeading title={heading.title} description={heading.description} />
+      {banMessage && (
+        <Callout tone="danger" icon={CircleAlert} role="alert">
+          {banMessage}
+        </Callout>
+      )}
       {step === "email" && (
         <>
           <Button
@@ -181,6 +189,10 @@ export function LoginPage({
           </form>
         )
       )}
+      <p className="auth-agree">
+        {m.login_agree_prefix()} <a href="/terms">{m.footer_terms()}</a>{" "}
+        {m.login_agree_and()} <a href="/privacy">{m.footer_privacy()}</a>
+      </p>
     </div>
   );
 }

@@ -21,6 +21,7 @@ type CommonAuthErrorCode = (typeof COMMON_AUTH_ERROR_CODES)[number];
 
 export interface AuthClientErrorLike {
   code?: string | null;
+  message?: string | null;
   retryAfterMs?: number | null;
 }
 
@@ -66,6 +67,15 @@ function getCustomAuthErrorMessage(
 function getSharedAuthErrorMessage(
   error: AuthClientErrorLike | null | undefined,
 ): string | undefined {
+  // A ban refusal carries the owner's reason in the server message; show
+  // it as-is instead of a generic failure.
+  if (
+    getErrorCode(error) === "BANNED_USER" &&
+    typeof error?.message === "string" &&
+    error.message.trim()
+  ) {
+    return error.message;
+  }
   const customMessage = getCustomAuthErrorMessage(error);
   if (customMessage) return customMessage;
 

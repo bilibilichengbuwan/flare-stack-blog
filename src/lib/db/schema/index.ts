@@ -8,3 +8,4 @@ export * from "./pairing-codes.table";
 export * from "./post-revisions.table";
 export * from "./posts.table";
 export * from "./search.table";
+export * from "./user-ban-log.table";

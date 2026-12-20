@@ -101,3 +101,15 @@
     padding: 24px;
   }
 }
+
+.auth-agree {
+  color: var(--fuwari-fg-50);
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.auth-agree a {
+  color: var(--theme-accent);
+  font-weight: 600;
+}

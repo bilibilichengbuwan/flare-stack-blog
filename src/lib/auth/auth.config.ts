@@ -25,7 +25,17 @@ export function createAuthConfig() {
       },
     },
     plugins: [
-      admin(),
+      admin({
+        // Sign-in (email code and GitHub alike) is refused at session
+        // creation; the message names the ban and the owner's reason.
+        bannedUserMessage: (user) => {
+          const reason =
+            typeof user.banReason === "string" && user.banReason.trim()
+              ? user.banReason.trim()
+              : "违反服务条款";
+          return `您的账号已被封禁。理由：${reason}（Your account has been banned. Reason: ${reason}）`;
+        },
+      }),
       apiKey({
         enableSessionForAPIKeys: true,
         requireName: true,

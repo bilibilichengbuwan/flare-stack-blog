@@ -113,7 +113,12 @@ describe("The Admin sidebar", () => {
       ),
     ).toEqual([
       ["/admin/posts", "/admin/media", "/admin/taxonomy"],
-      ["/admin/comments", "/admin/friend-links", "/admin/muted-users"],
+      [
+        "/admin/comments",
+        "/admin/friend-links",
+        "/admin/ai-users",
+        "/admin/muted-users",
+      ],
       ["/admin/personalize", "/admin/access/api-keys", "/admin/settings/site"],
     ]);
     expect(
@@ -128,6 +133,7 @@ describe("The Admin sidebar", () => {
       m.admin_sidebar_taxonomy(),
       m.admin_sidebar_comments(),
       m.admin_sidebar_friend_links(),
+      m.admin_sidebar_ai_users(),
       m.muted_users_title(),
       m.admin_sidebar_personalize(),
       m.admin_sidebar_access(),

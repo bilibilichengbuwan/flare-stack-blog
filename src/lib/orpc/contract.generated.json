@@ -777,6 +777,48 @@
       }
     }
   },
+  "aiUsers": {
+    "list": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/admin/ai-users"
+        }
+      }
+    },
+    "ban": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/admin/ai-users/{userId}/ban"
+        }
+      }
+    },
+    "unban": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/admin/ai-users/{userId}/unban"
+        }
+      }
+    },
+    "banLog": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/admin/ai-users/ban-log"
+        }
+      }
+    }
+  },
   "config": {
     "siteConfig": {
       "~orpc": {

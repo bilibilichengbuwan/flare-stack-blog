@@ -56,6 +56,8 @@ export function aiCopy(locale: string) {
       trainWarning: "Prompts may be used for training",
       compressedNote:
         "Saved copy is compressed; download the fresh image for full size.",
+      termsLink: "Terms of Service",
+      privacyLink: "Privacy Policy",
     };
   }
   return {
@@ -110,5 +112,7 @@ export function aiCopy(locale: string) {
     loginCta: "去登录（邮箱验证码或 GitHub）",
     trainWarning: "提示词可能用于训练",
     compressedNote: "历史里存的是压缩图，要原图请在生成后直接下载。",
+    termsLink: "服务条款",
+    privacyLink: "隐私政策",
   };
 }

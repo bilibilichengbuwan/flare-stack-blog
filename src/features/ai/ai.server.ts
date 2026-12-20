@@ -1,4 +1,6 @@
+import { eq } from "drizzle-orm";
 import { getAuth } from "@/lib/auth/auth.server";
+import { user as userTable } from "@/lib/db/schema/auth.table";
 import { getDb } from "@/lib/db";
 import { serverEnv } from "@/lib/env/server.env";
 import { enforceIpRateLimit } from "@/lib/http/rate-limit";
@@ -217,15 +219,40 @@ async function openAiChat(
   };
 }
 
-/** Signed-in user id, or null. Reuses the blog's Better Auth session. */
+/**
+ * Signed-in user id, null when signed out, or the ban refusal when the
+ * account is banned. The ban is read from the database, not the session,
+ * so it bites at once even while a session cookie cache is still warm.
+ * Unlike upstream failures this message is shown to the user as-is.
+ */
 async function requireUserId(
   request: Request,
   env: Env,
-): Promise<string | null> {
+): Promise<string | Response | null> {
   try {
-    const auth = getAuth({ db: getDb(env), env });
+    const db = getDb(env);
+    const auth = getAuth({ db, env });
     const session = await auth.api.getSession({ headers: request.headers });
-    return session?.user?.id ?? null;
+    const userId = session?.user?.id;
+    if (!userId) return null;
+    const row = await db.query.user.findFirst({
+      where: eq(userTable.id, userId),
+      columns: { banned: true, banReason: true, banExpires: true },
+    });
+    if (
+      row?.banned &&
+      !(row.banExpires && row.banExpires.getTime() < Date.now())
+    ) {
+      const reason = row.banReason?.trim() || "违反服务条款";
+      return json(
+        {
+          error: `您的账号已被封禁。理由：${reason}`,
+          code: "BANNED_USER",
+        },
+        403,
+      );
+    }
+    return userId;
   } catch {
     return null;
   }
@@ -327,7 +354,7 @@ export async function handleAiQuota(
   env: Env,
 ): Promise<Response> {
   const userId = await requireUserId(request, env);
-  if (!userId) return loginRequired();
+  if (typeof userId !== "string") return userId ?? loginRequired();
   const windows = await peekQuota(userId);
   if (!windows) return upstream429();
   return json({
@@ -346,7 +373,7 @@ export async function handleAiChat(
 ): Promise<Response> {
   if (request.method !== "POST") return fail("只允许 POST。", 405);
   const userId = await requireUserId(request, env);
-  if (!userId) return loginRequired();
+  if (typeof userId !== "string") return userId ?? loginRequired();
   const minute = await enforceIpRateLimit(request, {
     capacity: 6,
     interval: "1m",
@@ -566,7 +593,7 @@ export async function handleAiImage(
 ): Promise<Response> {
   if (request.method !== "POST") return fail("只允许 POST。", 405);
   const userId = await requireUserId(request, env);
-  if (!userId) return loginRequired();
+  if (typeof userId !== "string") return userId ?? loginRequired();
   const minute = await enforceIpRateLimit(request, {
     capacity: 2,
     interval: "1m",
@@ -735,7 +762,7 @@ export async function handleAiChats(
   env: Env,
 ): Promise<Response> {
   const userId = await requireUserId(request, env);
-  if (!userId) return loginRequired();
+  if (typeof userId !== "string") return userId ?? loginRequired();
   if (request.method === "GET") {
     const res = await storeCall(userId, "GET", "/chats");
     return storeJson(res, "chats list", { chats: [] });
@@ -755,7 +782,7 @@ export async function handleAiChatDelete(
   chatId: string,
 ): Promise<Response> {
   const userId = await requireUserId(request, env);
-  if (!userId) return loginRequired();
+  if (typeof userId !== "string") return userId ?? loginRequired();
   const res = await storeCall(userId, "DELETE", `/chats/${chatId}`);
   return storeJson(res, "chats delete");
 }
@@ -765,7 +792,7 @@ export async function handleAiFiles(
   env: Env,
 ): Promise<Response> {
   const userId = await requireUserId(request, env);
-  if (!userId) return loginRequired();
+  if (typeof userId !== "string") return userId ?? loginRequired();
   const body = await readJsonBody(request, 2 * 1024 * 1024 + 65536);
   if (body === null) return fail("文件包太大或格式不对。", 400);
   const res = await storeCall(userId, "POST", "/files", body);
@@ -778,7 +805,7 @@ export async function handleAiFileDownload(
   fileId: string,
 ): Promise<Response> {
   const userId = await requireUserId(request, env);
-  if (!userId) return loginRequired();
+  if (typeof userId !== "string") return userId ?? loginRequired();
   const res = await storeCall(userId, "GET", `/files/${fileId}`);
   if (res.status !== 200 || !res.blob) {
     if (res.status >= 500) {

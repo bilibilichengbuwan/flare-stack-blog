@@ -27,10 +27,12 @@ import { Route as PublicFriendLinksRouteImport } from './routes/_public/friend-l
 import { Route as PublicPostsRouteImport } from './routes/_public/posts'
 import { Route as PublicPrivacyRouteImport } from './routes/_public/privacy'
 import { Route as PublicSearchRouteImport } from './routes/_public/search'
+import { Route as PublicTermsRouteImport } from './routes/_public/terms'
 import { Route as PublicUnsubscribeRouteImport } from './routes/_public/unsubscribe'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminSplatRouteImport } from './routes/admin/$'
 import { Route as AdminAccessRouteRouteImport } from './routes/admin/access/route'
+import { Route as AdminAiUsersRouteImport } from './routes/admin/ai-users'
 import { Route as AdminCommentsRouteImport } from './routes/admin/comments'
 import { Route as AdminMutedUsersRouteImport } from './routes/admin/muted-users'
 import { Route as AdminPersonalizeRouteImport } from './routes/admin/personalize'
@@ -165,6 +167,11 @@ const PublicSearchRoute = PublicSearchRouteImport.update({
   path: '/search',
   getParentRoute: () => PublicRouteRoute,
 } as any)
+const PublicTermsRoute = PublicTermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => PublicRouteRoute,
+} as any)
 const PublicUnsubscribeRoute = PublicUnsubscribeRouteImport.update({
   id: '/unsubscribe',
   path: '/unsubscribe',
@@ -183,6 +190,11 @@ const AdminSplatRoute = AdminSplatRouteImport.update({
 const AdminAccessRouteRoute = AdminAccessRouteRouteImport.update({
   id: '/access',
   path: '/access',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminAiUsersRoute = AdminAiUsersRouteImport.update({
+  id: '/ai-users',
+  path: '/ai-users',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminCommentsRoute = AdminCommentsRouteImport.update({
@@ -440,8 +452,10 @@ export interface FileRoutesByFullPath {
   '/posts': typeof PublicPostsRoute
   '/privacy': typeof PublicPrivacyRoute
   '/search': typeof PublicSearchRoute
+  '/terms': typeof PublicTermsRoute
   '/unsubscribe': typeof PublicUnsubscribeRoute
   '/admin/$': typeof AdminSplatRoute
+  '/admin/ai-users': typeof AdminAiUsersRoute
   '/admin/comments': typeof AdminCommentsRoute
   '/admin/muted-users': typeof AdminMutedUsersRoute
   '/admin/personalize': typeof AdminPersonalizeRoute
@@ -503,8 +517,10 @@ export interface FileRoutesByTo {
   '/posts': typeof PublicPostsRoute
   '/privacy': typeof PublicPrivacyRoute
   '/search': typeof PublicSearchRoute
+  '/terms': typeof PublicTermsRoute
   '/unsubscribe': typeof PublicUnsubscribeRoute
   '/admin/$': typeof AdminSplatRoute
+  '/admin/ai-users': typeof AdminAiUsersRoute
   '/admin/comments': typeof AdminCommentsRoute
   '/admin/muted-users': typeof AdminMutedUsersRoute
   '/admin/personalize': typeof AdminPersonalizeRoute
@@ -572,8 +588,10 @@ export interface FileRoutesById {
   '/_public/posts': typeof PublicPostsRoute
   '/_public/privacy': typeof PublicPrivacyRoute
   '/_public/search': typeof PublicSearchRoute
+  '/_public/terms': typeof PublicTermsRoute
   '/_public/unsubscribe': typeof PublicUnsubscribeRoute
   '/admin/$': typeof AdminSplatRoute
+  '/admin/ai-users': typeof AdminAiUsersRoute
   '/admin/comments': typeof AdminCommentsRoute
   '/admin/muted-users': typeof AdminMutedUsersRoute
   '/admin/personalize': typeof AdminPersonalizeRoute
@@ -642,8 +660,10 @@ export interface FileRouteTypes {
     | '/posts'
     | '/privacy'
     | '/search'
+    | '/terms'
     | '/unsubscribe'
     | '/admin/$'
+    | '/admin/ai-users'
     | '/admin/comments'
     | '/admin/muted-users'
     | '/admin/personalize'
@@ -705,8 +725,10 @@ export interface FileRouteTypes {
     | '/posts'
     | '/privacy'
     | '/search'
+    | '/terms'
     | '/unsubscribe'
     | '/admin/$'
+    | '/admin/ai-users'
     | '/admin/comments'
     | '/admin/muted-users'
     | '/admin/personalize'
@@ -773,8 +795,10 @@ export interface FileRouteTypes {
     | '/_public/posts'
     | '/_public/privacy'
     | '/_public/search'
+    | '/_public/terms'
     | '/_public/unsubscribe'
     | '/admin/$'
+    | '/admin/ai-users'
     | '/admin/comments'
     | '/admin/muted-users'
     | '/admin/personalize'
@@ -976,6 +1000,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PublicSearchRouteImport
       parentRoute: typeof PublicRouteRoute
     }
+    '/_public/terms': {
+      id: '/_public/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof PublicTermsRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
     '/_public/unsubscribe': {
       id: '/_public/unsubscribe'
       path: '/unsubscribe'
@@ -1002,6 +1033,13 @@ declare module '@tanstack/react-router' {
       path: '/access'
       fullPath: '/admin/access'
       preLoaderRoute: typeof AdminAccessRouteRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/ai-users': {
+      id: '/admin/ai-users'
+      path: '/ai-users'
+      fullPath: '/admin/ai-users'
+      preLoaderRoute: typeof AdminAiUsersRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/admin/comments': {
@@ -1372,6 +1410,7 @@ interface PublicRouteRouteChildren {
   PublicPostsRoute: typeof PublicPostsRoute
   PublicPrivacyRoute: typeof PublicPrivacyRoute
   PublicSearchRoute: typeof PublicSearchRoute
+  PublicTermsRoute: typeof PublicTermsRoute
   PublicUnsubscribeRoute: typeof PublicUnsubscribeRoute
   PublicIndexRoute: typeof PublicIndexRoute
   PublicMomentsIdRoute: typeof PublicMomentsIdRoute
@@ -1388,6 +1427,7 @@ const PublicRouteRouteChildren: PublicRouteRouteChildren = {
   PublicPostsRoute: PublicPostsRoute,
   PublicPrivacyRoute: PublicPrivacyRoute,
   PublicSearchRoute: PublicSearchRoute,
+  PublicTermsRoute: PublicTermsRoute,
   PublicUnsubscribeRoute: PublicUnsubscribeRoute,
   PublicIndexRoute: PublicIndexRoute,
   PublicMomentsIdRoute: PublicMomentsIdRoute,
@@ -1468,6 +1508,7 @@ interface AdminRouteRouteChildren {
   AdminPostsRouteRoute: typeof AdminPostsRouteRouteWithChildren
   AdminSettingsRouteRoute: typeof AdminSettingsRouteRouteWithChildren
   AdminSplatRoute: typeof AdminSplatRoute
+  AdminAiUsersRoute: typeof AdminAiUsersRoute
   AdminCommentsRoute: typeof AdminCommentsRoute
   AdminMutedUsersRoute: typeof AdminMutedUsersRoute
   AdminPersonalizeRoute: typeof AdminPersonalizeRoute
@@ -1482,6 +1523,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminPostsRouteRoute: AdminPostsRouteRouteWithChildren,
   AdminSettingsRouteRoute: AdminSettingsRouteRouteWithChildren,
   AdminSplatRoute: AdminSplatRoute,
+  AdminAiUsersRoute: AdminAiUsersRoute,
   AdminCommentsRoute: AdminCommentsRoute,
   AdminMutedUsersRoute: AdminMutedUsersRoute,
   AdminPersonalizeRoute: AdminPersonalizeRoute,

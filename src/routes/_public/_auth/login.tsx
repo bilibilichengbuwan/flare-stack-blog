@@ -45,8 +45,14 @@ function RouteComponent() {
     </div>
   ) : null;
 
+  const banMessage =
+    search.error === "BANNED_USER" && search.error_description
+      ? search.error_description
+      : null;
+
   return (
     <LoginPage
+      banMessage={banMessage}
       isEmailConfigured={isEmailConfigured}
       loginForm={{
         ...loginForm,

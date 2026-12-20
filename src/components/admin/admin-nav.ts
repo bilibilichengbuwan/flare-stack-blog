@@ -8,6 +8,7 @@ import {
   Palette,
   Settings,
   Tags,
+  Users,
   VolumeX,
   type LucideIcon,
 } from "lucide-react";
@@ -94,6 +95,13 @@ export const ADMIN_NAV: ReadonlyArray<AdminNavGroup> = [
         label: () => m.admin_sidebar_friend_links(),
         icon: Link2,
         count: "friendLinks",
+      },
+      {
+        id: "ai-users",
+        to: "/admin/ai-users",
+        prefix: "/admin/ai-users",
+        label: () => m.admin_sidebar_ai_users(),
+        icon: Users,
       },
       {
         id: "muted-users",

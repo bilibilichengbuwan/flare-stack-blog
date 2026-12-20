@@ -52,6 +52,13 @@ export function FooterCaption() {
             className="fuwari-expand-animation rounded-md px-1 -m-1 font-medium hover:text-(--theme-accent) text-(--theme-accent)"
           >
             {m.footer_privacy()}
+          </Link>{" "}
+          /{" "}
+          <Link
+            to="/terms"
+            className="fuwari-expand-animation rounded-md px-1 -m-1 font-medium hover:text-(--theme-accent) text-(--theme-accent)"
+          >
+            {m.footer_terms()}
           </Link>
           <br />
           {m.footer_powered_by()}{" "}

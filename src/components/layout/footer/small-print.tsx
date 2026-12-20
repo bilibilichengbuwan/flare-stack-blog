@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Network, Rss, ShieldCheck } from "lucide-react";
+import { Network, Rss, ScrollText, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages";
 
@@ -8,17 +8,17 @@ const LINK =
 
 /**
  * The small print two forms of the footer end in, the signature and the
- * colophon (signature.tsx, colophon.tsx): the feed, sitemap and privacy
+ * colophon (signature.tsx, colophon.tsx): the feed, sitemap, privacy and terms
  * links, and the Footer Notes. Each form places the two itself and may add
  * to their classes; what they say and how they look is the same in both.
  */
 
-/** The feed, sitemap and privacy links on one line, each by name after its icon. */
+/** The feed, sitemap, privacy and terms links on one line, each by name after its icon. */
 export function FeedLinks({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "flex items-center gap-6 text-sm fuwari-text-75",
+        "flex flex-wrap items-center gap-x-6 gap-y-1 text-sm fuwari-text-75",
         className,
       )}
     >
@@ -33,6 +33,10 @@ export function FeedLinks({ className }: { className?: string }) {
       <Link to="/privacy" className={LINK}>
         <ShieldCheck size={14} strokeWidth={2} aria-hidden="true" />
         {m.footer_privacy()}
+      </Link>
+      <Link to="/terms" className={LINK}>
+        <ScrollText size={14} strokeWidth={2} aria-hidden="true" />
+        {m.footer_terms()}
       </Link>
     </div>
   );

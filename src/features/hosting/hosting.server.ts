@@ -1373,13 +1373,14 @@ async function handleDomain(
       ok: true,
       domain,
       domainStatus: "pending_dns",
-      instruction: `在你的域名 DNS 里添加 TXT 记录：_chengbuwan-hosting.${domain} → chengbuwan-site=${slug}（只加 TXT，不要改域名现有解析指向），然后回来点「验证解析」。`,
+      instruction: `在你的域名 DNS 里添加 TXT 记录：_chengbuwan-hosting.${domain} → chengbuwan-site=${slug}，然后回来点「验证解析」。验证通过后再把域名 CNAME 到 cl-gl47eb973f.gcorecdn.com。`,
     });
   }
   // domain-verify: ownership via TXT record. Do NOT ask users to point
   // the domain at the de5 hosting domain: Cloudflare does not serve
-  // Hosts that are not onboarded to a zone (error 1001 / TLS failure),
-  // and there is no TLS termination machine for custom domains yet.
+  // Hosts that are not onboarded to a zone (error 1001 / TLS failure).
+  // Custom domains go through Gcore CDN instead (CNAME to the Gcore
+  // edge domain, per-domain resource, free Let's Encrypt).
   if (!row.customDomain) return fail("先填写要绑定的域名。");
   if (isOwnerDomain(row.customDomain)) {
     return fail("这个域名不能绑定，填你自己的域名。");
@@ -1407,8 +1408,10 @@ async function handleDomain(
       message: `还没查到 TXT 记录 _chengbuwan-hosting.${row.customDomain} → chengbuwan-site=${slug}，DNS 生效可能要等几分钟。不要改域名现有解析指向。`,
     });
   }
-  // Ownership proven: sync the Host map to the origin for when the TLS
-  // termination machine is connected; status stays pending_activation.
+  // Ownership proven: sync the Host map to the origin. Custom domains
+  // are served via Gcore CDN (resource provisioned per domain, user
+  // CNAMEs to the account edge domain); status stays
+  // pending_activation until provisioning + certificate complete.
   await originCall(env, "domain", { slug, domain: row.customDomain });
   const status =
     row.domainStatus === "active" ? "active" : "pending_activation";
@@ -1422,7 +1425,7 @@ async function handleDomain(
     message:
       status === "active"
         ? "域名已生效。"
-        : "所有权验证通过。证书可先签发；自定义域名访问待接入完成后开通，先不要改域名现有解析指向。",
+        : "所有权验证通过。最后一步：把域名 CNAME 到 cl-gl47eb973f.gcorecdn.com，系统自动开通并签发免费 HTTPS 证书，约 15 分钟生效。",
   });
 }
 

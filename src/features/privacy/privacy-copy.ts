@@ -59,31 +59,37 @@ const ZH: PrivacyCopy = {
       ],
     },
     {
-      heading: "6. 服务器日志",
+      heading: "6. 广告",
+      paragraphs: [
+        "本站可能展示 Google AdSense 广告（文章页末尾与首页/列表页页脚各一处手动广告位，不使用弹窗、插页或自动广告）。Google 及其合作伙伴可能使用 Cookie 或类似技术，根据你访问本站及其他网站的记录投放广告；本站不向 Google 提供你的邮箱等账号信息。你可以在 Google 广告设置（adssettings.google.com）关闭个性化广告，也可以在浏览器中禁用第三方 Cookie，广告仍可能以非个性化形式展示。",
+      ],
+    },
+    {
+      heading: "7. 服务器日志",
       paragraphs: [
         "本站经 Cloudflare 提供服务，Cloudflare 的边缘网络会产生常规访问日志（IP 地址、User-Agent、请求时间等），用于安全防护与故障排查，保留期限遵循 Cloudflare 的政策。",
       ],
     },
     {
-      heading: "7. 本地存储",
+      heading: "8. 本地存储",
       paragraphs: [
         "本站会在你的浏览器本地保存少量偏好设置（如深浅色模式、主题色相），仅用于让页面按你的习惯显示，不会上传到服务器做画像。",
       ],
     },
     {
-      heading: "8. 信息的使用与共享",
+      heading: "9. 信息的使用与共享",
       paragraphs: [
         "收集的信息仅用于：网站运行与安全、访问统计、账号登录、评论展示、免费 AI 服务与额度管理。本站不出售个人信息。涉及的服务商包括：Cloudflare（托管与网络）、邮件发送服务（登录验证码与账号通知）、GitHub（仅当你选择 GitHub 登录时）、第三方 AI 服务商（仅处理你提交给 AI 的内容）。",
       ],
     },
     {
-      heading: "9. 你的权利",
+      heading: "10. 你的权利",
       paragraphs: [
         "你可以在 AI 页面自行删除对话记录；也可以随时联系站长，要求查询、更正或删除你的账号及相关数据（如评论、对话与用量记录）。联系邮箱：chengbuwan@chengbuwan.com。",
       ],
     },
     {
-      heading: "10. 政策更新",
+      heading: "11. 政策更新",
       paragraphs: [
         "本政策如有变更，会在本页更新并注明日期。继续使用本站即表示你接受更新后的政策。",
       ],
@@ -134,31 +140,37 @@ const EN: PrivacyCopy = {
       ],
     },
     {
-      heading: "6. Server logs",
+      heading: "6. Advertising",
+      paragraphs: [
+        "This site may show Google AdSense ads (one manual slot at the end of articles and one in the footer of the home and post-list pages; no pop-ups, vignettes, or Auto ads). Google and its partners may use cookies or similar technologies to serve ads based on your visits to this and other sites; this site does not give Google your email or other account details. You can turn off personalized ads in Google Ads Settings (adssettings.google.com) or block third-party cookies in your browser; ads may still appear in non-personalized form.",
+      ],
+    },
+    {
+      heading: "7. Server logs",
       paragraphs: [
         "This site is served through Cloudflare. Cloudflare's edge network generates standard access logs (IP address, User-Agent, request time) for security and troubleshooting, retained according to Cloudflare's policies.",
       ],
     },
     {
-      heading: "7. Local storage",
+      heading: "8. Local storage",
       paragraphs: [
         "This site stores a few preferences in your browser (such as color scheme and theme hue) purely so pages render the way you like. They are not uploaded or used for profiling.",
       ],
     },
     {
-      heading: "8. Use and sharing",
+      heading: "9. Use and sharing",
       paragraphs: [
         "Collected information is used only for: running and securing the site, analytics, sign-in, displaying comments, and running the free AI service and its quotas. This site does not sell personal information. Service providers involved are Cloudflare (hosting and network), an email delivery service (sign-in codes and account notices), GitHub (only if you choose GitHub sign-in), and third-party AI providers (only processing what you submit to the AI).",
       ],
     },
     {
-      heading: "9. Your rights",
+      heading: "10. Your rights",
       paragraphs: [
         "You can delete your chat history yourself on the AI page, and you may contact the site owner at any time to access, correct, or delete your account and related data (such as comments, chats, and usage records). Contact: chengbuwan@chengbuwan.com.",
       ],
     },
     {
-      heading: "10. Changes to this policy",
+      heading: "11. Changes to this policy",
       paragraphs: [
         "If this policy changes, the updated version will be posted on this page with its date. Continued use of this site means you accept the updated policy.",
       ],

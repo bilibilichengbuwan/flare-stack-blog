@@ -10,6 +10,7 @@ import { useCallback, useEffect } from "react";
 import type { NavOption } from "@/components/layout/layout-props";
 import { customNavOptions } from "@/components/layout/nav-options";
 import { LazyToaster } from "@/components/layout/lazy-toaster";
+import { AdSlot } from "@/features/ads/components/ad-slot";
 import { NameGate } from "@/features/auth/components/name-gate";
 import { categoriesQueryOptions } from "@/features/categories/queries";
 import { useLogout } from "@/features/auth/hooks/use-logout";
@@ -98,6 +99,11 @@ function PublicLayout() {
   const embedded = useLocation({
     select: (location) => isThemePreviewEmbedded(location.search),
   });
+  // One restrained footer ad, only on the home and post-list pages.
+  const showFooterAd = useLocation({
+    select: (location) =>
+      location.pathname === "/" || location.pathname === "/posts",
+  });
   const exitPreview = useCallback(
     () =>
       void navigate({
@@ -180,6 +186,7 @@ function PublicLayout() {
         logout={logout}
       >
         <Outlet />
+        {showFooterAd ? <AdSlot slot="footer" /> : null}
       </PublicShell>
       {themePreview && !embedded ? (
         <ThemePreviewBar themeName={theme.name()} onExit={exitPreview} />

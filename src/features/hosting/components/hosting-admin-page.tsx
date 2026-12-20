@@ -69,11 +69,14 @@ export function HostingAdminPage() {
       const params = new URLSearchParams();
       if (search) params.set("search", search);
       if (status) params.set("status", status);
-      const res = await api<{ items: AdminSite[] }>(
+      const res = await api<{ items: AdminSite[]; pendingCount?: number }>(
         `admin/sites?${params.toString()}`,
       );
       if (!res.ok) throw new Error(res.data.error ?? "load failed");
-      return res.data.items;
+      return {
+        items: res.data.items,
+        pendingCount: res.data.pendingCount ?? 0,
+      };
     },
     refetchOnMount: "always",
   });
@@ -111,7 +114,8 @@ export function HostingAdminPage() {
       disabled: copy.statusDisabled,
     })[s];
 
-  const items = sitesQuery.data ?? [];
+  const items = sitesQuery.data?.items ?? [];
+  const pendingCount = sitesQuery.data?.pendingCount ?? 0;
 
   return (
     <AdminPage
@@ -132,6 +136,9 @@ export function HostingAdminPage() {
                     onClick={() => setStatus(s)}
                   >
                     {s ? statusLabel(s as AdminSite["status"]) : copy.adminAll}
+                    {s === "pending" && pendingCount > 0
+                      ? ` (${pendingCount})`
+                      : ""}
                   </button>
                 ))}
               </span>
@@ -170,128 +177,147 @@ export function HostingAdminPage() {
       ) : items.length === 0 ? (
         <EmptyState icon={Globe} title={copy.adminEmpty} />
       ) : (
-        <ul className="hosting-admin-list">
-          {items.map((site) => (
-            <li key={site.slug} className="hosting-admin-row">
-              <div className="hosting-admin-main">
-                <span className="hosting-admin-slug">
-                  <a href={site.url} target="_blank" rel="noreferrer">
-                    /{site.slug}
-                  </a>
-                  <Badge
-                    tone={
-                      site.status === "active"
-                        ? undefined
-                        : site.status === "pending"
+        <>
+          {pendingCount > 0 ? (
+            <p className="hosting-admin-pending-banner" role="alert">
+              <CircleAlert size={16} aria-hidden="true" />
+              {copy.adminPendingBanner(pendingCount)}
+            </p>
+          ) : null}
+          <ul className="hosting-admin-list">
+            {items.map((site) => (
+              <li
+                key={site.slug}
+                className="hosting-admin-row"
+                data-pending={site.status === "pending" || undefined}
+              >
+                <div className="hosting-admin-main">
+                  <span className="hosting-admin-slug">
+                    <a href={site.url} target="_blank" rel="noreferrer">
+                      /{site.slug}
+                    </a>
+                    <Badge
+                      tone={
+                        site.status === "active"
                           ? undefined
-                          : "danger"
-                    }
-                  >
-                    {statusLabel(site.status)}
-                  </Badge>
-                  {site.customDomain ? (
-                    <Badge>
-                      {site.customDomain}
-                      {site.domainStatus !== "active"
-                        ? ` · ${site.domainStatus}`
-                        : ""}
+                          : site.status === "pending"
+                            ? undefined
+                            : "danger"
+                      }
+                    >
+                      {statusLabel(site.status)}
                     </Badge>
+                    {site.customDomain ? (
+                      <Badge>
+                        {site.customDomain}
+                        {site.domainStatus !== "active"
+                          ? ` · ${site.domainStatus}`
+                          : ""}
+                      </Badge>
+                    ) : null}
+                  </span>
+                  <span className="hosting-admin-meta">
+                    {copy.adminOwner}: {site.ownerName || site.ownerEmail} (
+                    {site.ownerEmail}) · {formatBytes(site.sizeBytes)} ·{" "}
+                    {site.fileCount} {copy.files} · {site.views} {copy.views} ·{" "}
+                    {new Date(site.updatedAt).toLocaleString(
+                      locale === "en" ? "en-US" : "zh-CN",
+                    )}
+                    {site.reviewReason ? ` · ${site.reviewReason}` : ""}
+                  </span>
+                </div>
+                <div className="hosting-admin-actions">
+                  {site.status === "pending" ? (
+                    <>
+                      <button
+                        type="button"
+                        disabled={busySlug === site.slug}
+                        onClick={() =>
+                          void act(site.slug, "admin/review", { approve: true })
+                        }
+                      >
+                        {copy.adminApprove}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busySlug === site.slug}
+                        onClick={() =>
+                          void act(site.slug, "admin/review", {
+                            approve: false,
+                          })
+                        }
+                      >
+                        {copy.adminReject}
+                      </button>
+                    </>
                   ) : null}
-                </span>
-                <span className="hosting-admin-meta">
-                  {copy.adminOwner}: {site.ownerName || site.ownerEmail} (
-                  {site.ownerEmail}) · {formatBytes(site.sizeBytes)} ·{" "}
-                  {site.fileCount} {copy.files} · {site.views} {copy.views} ·{" "}
-                  {new Date(site.updatedAt).toLocaleString(
-                    locale === "en" ? "en-US" : "zh-CN",
+                  {site.status === "disabled" ? (
+                    <button
+                      type="button"
+                      disabled={busySlug === site.slug}
+                      onClick={() =>
+                        void act(site.slug, "admin/set-status", {
+                          status: "active",
+                        })
+                      }
+                    >
+                      {copy.adminEnable}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={busySlug === site.slug}
+                      onClick={() =>
+                        void act(site.slug, "admin/set-status", {
+                          status: "disabled",
+                        })
+                      }
+                    >
+                      {copy.adminDisable}
+                    </button>
                   )}
-                  {site.reviewReason ? ` · ${site.reviewReason}` : ""}
-                </span>
-              </div>
-              <div className="hosting-admin-actions">
-                {site.status === "pending" ? (
-                  <>
+                  {site.customDomain && site.domainStatus !== "active" ? (
                     <button
                       type="button"
                       disabled={busySlug === site.slug}
                       onClick={() =>
-                        void act(site.slug, "admin/review", { approve: true })
+                        void act(site.slug, "admin/domain-activate")
                       }
                     >
-                      {copy.adminApprove}
+                      {copy.domainActive}
                     </button>
-                    <button
-                      type="button"
-                      disabled={busySlug === site.slug}
-                      onClick={() =>
-                        void act(site.slug, "admin/review", { approve: false })
-                      }
-                    >
-                      {copy.adminReject}
-                    </button>
-                  </>
-                ) : null}
-                {site.status === "disabled" ? (
-                  <button
-                    type="button"
-                    disabled={busySlug === site.slug}
-                    onClick={() =>
-                      void act(site.slug, "admin/set-status", {
-                        status: "active",
-                      })
-                    }
-                  >
-                    {copy.adminEnable}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={busySlug === site.slug}
-                    onClick={() =>
-                      void act(site.slug, "admin/set-status", {
-                        status: "disabled",
-                      })
-                    }
-                  >
-                    {copy.adminDisable}
-                  </button>
-                )}
-                {site.customDomain && site.domainStatus !== "active" ? (
-                  <button
-                    type="button"
-                    disabled={busySlug === site.slug}
-                    onClick={() => void act(site.slug, "admin/domain-activate")}
-                  >
-                    {copy.domainActive}
-                  </button>
-                ) : null}
-                {confirmDelete === site.slug ? (
-                  <>
+                  ) : null}
+                  {confirmDelete === site.slug ? (
+                    <>
+                      <button
+                        type="button"
+                        className="hosting-danger"
+                        disabled={busySlug === site.slug}
+                        onClick={() => void act(site.slug, "admin/delete")}
+                      >
+                        {copy.confirmRemove}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDelete("")}
+                      >
+                        {copy.cancel}
+                      </button>
+                    </>
+                  ) : (
                     <button
                       type="button"
                       className="hosting-danger"
-                      disabled={busySlug === site.slug}
-                      onClick={() => void act(site.slug, "admin/delete")}
+                      onClick={() => setConfirmDelete(site.slug)}
                     >
-                      {copy.confirmRemove}
+                      {copy.remove}
                     </button>
-                    <button type="button" onClick={() => setConfirmDelete("")}>
-                      {copy.cancel}
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    className="hosting-danger"
-                    onClick={() => setConfirmDelete(site.slug)}
-                  >
-                    {copy.remove}
-                  </button>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
 
       <h3 className="hosting-admin-log-title">{copy.adminLog}</h3>

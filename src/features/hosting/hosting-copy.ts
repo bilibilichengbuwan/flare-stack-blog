@@ -76,7 +76,7 @@ const ZH = {
   codePhp: "PHP",
   lines: "行",
   publish: "发布",
-  publishing: "审核并发布中…（本地模型审核，可能要几十秒）",
+  publishing: "审核并发布中…（AI 审核，可能要几十秒）",
   publishOk: "发布成功，站点已上线",
   publishPending: "已提交，内容审核中，通过后自动上线",
   publishRejected: "内容审核未通过，已退回",
@@ -116,7 +116,7 @@ const ZH = {
   sslForceConfirm: "开启强制 SSL？开启后 http 访问会自动跳到 https。",
   sslExpires: "到期",
   rules:
-    "发布内容会先经自动审核（关键词 + 本地模型），涉黄、赌博、诈骗钓鱼等违法内容会被退回，违规站点下线并封号。详见服务条款。",
+    "发布内容会先经自动审核（关键词 + AI 模型），涉黄、赌博、诈骗钓鱼等违法内容会被退回，违规站点下线并封号。详见服务条款。",
   loadError: "加载失败，刷新再试。",
   originDown: "欧洲服务器暂时连不上，站点数据还在，稍后再试。",
   phpVersion: "PHP 版本",
@@ -131,6 +131,8 @@ const ZH = {
   adminEnable: "启用",
   adminLog: "审核日志",
   adminEmpty: "没有符合条件的站点。",
+  adminPendingBanner: (count: number) =>
+    `有 ${count} 个站点待人工审核，点上方「审核中」筛选后通过或退回。`,
   retry: "重试",
   statusEntry: "托管服务器检测",
   statusTitle: "托管服务器检测",
@@ -269,7 +271,7 @@ const EN: typeof ZH = {
   codePhp: "PHP",
   lines: "lines",
   publish: "Publish",
-  publishing: "Reviewing and publishing… (local model, may take a while)",
+  publishing: "Reviewing and publishing… (AI review, may take a while)",
   publishOk: "Published — your site is live",
   publishPending: "Submitted — in review, goes live once approved",
   publishRejected: "Returned by content review",
@@ -310,7 +312,7 @@ const EN: typeof ZH = {
   sslForceConfirm: "Enable force SSL? HTTP visits will redirect to HTTPS.",
   sslExpires: "Expires",
   rules:
-    "Content is auto-reviewed before publishing (keywords + a local model). Porn, gambling, fraud and other illegal content is returned; violations are taken down and the account banned. See the Terms.",
+    "Content is auto-reviewed before publishing (keywords + AI models). Porn, gambling, fraud and other illegal content is returned; violations are taken down and the account banned. See the Terms.",
   loadError: "Failed to load, please refresh.",
   originDown: "Europe server unreachable right now; your data is safe.",
   phpVersion: "PHP version",
@@ -326,6 +328,8 @@ const EN: typeof ZH = {
   adminEnable: "Enable",
   adminLog: "Moderation log",
   adminEmpty: "No sites match.",
+  adminPendingBanner: (count: number) =>
+    `${count} site(s) waiting for manual review — filter by "In review" above to approve or return.`,
   retry: "Retry",
   statusEntry: "Server status",
   statusTitle: "Hosting server status",

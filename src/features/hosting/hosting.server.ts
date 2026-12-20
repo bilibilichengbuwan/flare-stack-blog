@@ -229,6 +229,7 @@ function fail(message: string, status = 400): Response {
 interface SessionUser {
   id: string;
   role: string | null;
+  email: string;
 }
 
 /** Signed-in non-banned user, or the refusal Response. Ban read from DB. */
@@ -261,7 +262,11 @@ async function requireUser(
         403,
       );
     }
-    return { id: userId, role: row?.role ?? null };
+    return {
+      id: userId,
+      role: row?.role ?? null,
+      email: session?.user?.email ?? "",
+    };
   } catch {
     return json(
       { error: "请先登录再使用免费主机。", code: "LOGIN_REQUIRED" },
@@ -771,6 +776,40 @@ async function cloudPreModerate(
   return { verdict: "pass", category: "normal", detail: "云端模型判定正常" };
 }
 
+/**
+ * A publish landed in the manual review queue: tell the admin instead
+ * of letting it sit silently. Goes through the same email queue as
+ * ban notices (mail-api delivery). Best-effort — a mail failure must
+ * never fail the publish itself.
+ */
+async function notifyManualReview(
+  env: Env,
+  slug: string,
+  ownerEmail: string,
+  detail: string,
+): Promise<void> {
+  const escape = (s: string) =>
+    s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  try {
+    await env.QUEUE.send({
+      type: "EMAIL",
+      data: {
+        to: "1775735838@qq.com",
+        subject: `【免费主机】站点 ${slug} 待人工审核`,
+        html: [
+          `<p>站点 <b>${escape(slug)}</b>（属主 ${escape(ownerEmail)}）自动审核未判定，已进入人工审核队列。</p>`,
+          `<p>判定详情：${escape(detail)}</p>`,
+          `<p>审核入口：https://www.chengbuwan.com/admin/hosting（筛选「审核中」，点通过/退回）</p>`,
+        ].join("\n"),
+      },
+    });
+  } catch (error) {
+    console.log(
+      `hosting manual-review notify failed err=${error instanceof Error ? error.message : "unknown"}`,
+    );
+  }
+}
+
 async function handlePublish(
   user: SessionUser,
   env: Env,
@@ -872,15 +911,48 @@ async function handlePublish(
       res.status === 400 ? 400 : 503,
     );
   }
-  const verdict = str(res.data.verdict, "pending");
-  const category = str(res.data.category, "unsure");
-  const reason = str(res.data.reason);
+  let verdict = str(res.data.verdict, "pending");
+  let category = str(res.data.category, "unsure");
+  let reason = str(res.data.reason);
+  let detail = str(res.data.detail);
+  // Free plan: the local model already ran on the origin. Only when it
+  // could not decide (unsure / low confidence / unavailable / queue
+  // busy) do we spend a cloud call to re-judge — same prompt and
+  // thresholds, providers never named to the user. Cloud pass/reject
+  // is applied to the staged publish right away; still unsure (or
+  // every channel down) stays in the manual queue below. Paid plans
+  // already had the cloud verdict as preVerdict, so no second call.
+  if (verdict === "pending" && !preVerdict) {
+    const cloud = await cloudPreModerate(env, collected).catch(() => null);
+    if (cloud && cloud.verdict !== "pending") {
+      const applied = await originCall(env, "review-decision", {
+        slug,
+        approve: cloud.verdict === "pass",
+      });
+      if (applied.status === 200) {
+        detail = `本地模型未判定（${detail}）；${cloud.detail}`;
+        verdict = cloud.verdict;
+        category = cloud.category;
+        reason =
+          verdict === "pass"
+            ? ""
+            : ({
+                porn: "含涉黄内容",
+                gambling: "含赌博内容",
+                fraud: "含诈骗/钓鱼内容",
+                illegal: "含违法内容",
+              }[category] ?? "内容审核未通过");
+      }
+    } else if (cloud) {
+      detail = `本地模型未判定（${detail}）；${cloud.detail}`;
+    }
+  }
   await db.insert(moderationLog).values({
     slug,
     ownerId: user.id,
     verdict,
     category,
-    detail: str(res.data.detail),
+    detail,
   });
   const now = new Date();
   const status =
@@ -916,6 +988,9 @@ async function handlePublish(
       ...values,
       createdAt: now,
     });
+  }
+  if (verdict === "pending") {
+    await notifyManualReview(env, slug, user.email || user.id, detail);
   }
   if (verdict === "pass") {
     // Drop the cached entry page so the new version shows at once;
@@ -1266,7 +1341,10 @@ async function handleAdmin(
         ownerName: owners.get(r.ownerId)?.name ?? "",
         ownerEmail: owners.get(r.ownerId)?.email ?? "",
       }));
-    return json({ items });
+    return json({
+      items,
+      pendingCount: rows.filter((r) => r.status === "pending").length,
+    });
   }
   if (action === "admin/moderation-log") {
     const rows = await db.query.moderationLog.findMany({

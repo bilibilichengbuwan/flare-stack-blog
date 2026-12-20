@@ -34,6 +34,29 @@ import { serverEnv } from "@/lib/env/server.env";
 export const HOSTING_DOMAIN = "chengbuwan.de5.net";
 /** Free subdomain per site: <slug>.host.chengbuwan.xyz (EdgeOne wildcard). */
 export const HOSTING_FREE_DOMAIN = "host.chengbuwan.xyz";
+
+/** Primary free address per site; the other address stays reachable. */
+export type PrimaryDomain = "xyz" | "de5";
+
+export function xyzUrl(slug: string): string {
+  return `https://${slug}.${HOSTING_FREE_DOMAIN}/`;
+}
+
+export function de5Url(slug: string): string {
+  return `https://${HOSTING_DOMAIN}/${slug}/`;
+}
+
+export function primaryUrl(slug: string, primary: PrimaryDomain): string {
+  return primary === "de5" ? de5Url(slug) : xyzUrl(slug);
+}
+
+export function altUrl(slug: string, primary: PrimaryDomain): string {
+  return primary === "de5" ? xyzUrl(slug) : de5Url(slug);
+}
+
+function parsePrimaryDomain(value: unknown): PrimaryDomain {
+  return value === "de5" ? "de5" : "xyz";
+}
 /** Free-plan defaults; live limits come from subscription settings. */
 export const MAX_SITES = 2;
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -321,10 +344,13 @@ function sitePayload(
   row: typeof hostedSite.$inferSelect,
   cert?: typeof hostedSiteCert.$inferSelect | null,
 ) {
+  const primary = parsePrimaryDomain(row.primaryDomain);
   return {
     slug: row.slug,
-    url: `https://${row.slug}.${HOSTING_FREE_DOMAIN}/`,
-    legacyUrl: `https://${HOSTING_DOMAIN}/${row.slug}/`,
+    primaryDomain: primary,
+    url: primaryUrl(row.slug, primary),
+    altUrl: altUrl(row.slug, primary),
+    legacyUrl: de5Url(row.slug),
     status: row.status,
     reviewReason: row.reviewReason,
     sizeBytes: row.sizeBytes,
@@ -413,11 +439,15 @@ async function handleCheckSlug(
   url: URL,
 ): Promise<Response> {
   const slug = (url.searchParams.get("slug") ?? "").toLowerCase();
+  const primary = parsePrimaryDomain(url.searchParams.get("domain"));
   const db = getDb(env);
   const existing = await db.query.hostedSite.findFirst({
     where: eq(hostedSite.slug, slug),
   });
-  const err = slugError(slug, Boolean(existing && existing.ownerId === user.id));
+  const err = slugError(
+    slug,
+    primary === "de5" || Boolean(existing && existing.ownerId === user.id),
+  );
   if (err) return json({ available: false, reason: err });
   if (existing && existing.ownerId !== user.id) {
     return json({ available: false, reason: "这个前缀已被占用。" });
@@ -752,13 +782,15 @@ async function handlePublish(
   > | null;
   if (!body) return fail("请求格式不对。");
   const slug = str(body.slug).toLowerCase().trim();
+  const primary = parsePrimaryDomain(body.primaryDomain);
   const preDb = getDb(env);
   const preExisting = await preDb.query.hostedSite.findFirst({
     where: eq(hostedSite.slug, slug),
   });
   const err = slugError(
     slug,
-    Boolean(preExisting && preExisting.ownerId === user.id),
+    primary === "de5" ||
+      Boolean(preExisting && preExisting.ownerId === user.id),
   );
   if (err) return fail(err);
   const benefits = await planBenefits(env, user.id);
@@ -864,6 +896,7 @@ async function handlePublish(
           ? "active"
           : "rejected";
   const values = {
+    primaryDomain: primary,
     status: status as "active" | "pending" | "rejected" | "disabled",
     reviewReason: verdict === "pass" ? null : reason || "内容审核未通过",
     sizeBytes: verdict === "reject" && existing ? existing.sizeBytes : total,
@@ -901,8 +934,10 @@ async function handlePublish(
     category,
     reason,
     slug,
-    url: `https://${slug}.${HOSTING_FREE_DOMAIN}/`,
-    legacyUrl: `https://${HOSTING_DOMAIN}/${slug}/`,
+    primaryDomain: primary,
+    url: primaryUrl(slug, primary),
+    altUrl: altUrl(slug, primary),
+    legacyUrl: de5Url(slug),
     status,
   });
 }
@@ -956,9 +991,7 @@ async function handleDomain(
     await originCall(env, "domain", { slug, domain: null });
     await originChallenge(env, slug, "", "");
     await originCall(env, "ssl-config", { slug, forceHttps: false });
-    await db
-      .delete(hostedSiteCert)
-      .where(eq(hostedSiteCert.siteId, row.id));
+    await db.delete(hostedSiteCert).where(eq(hostedSiteCert.siteId, row.id));
     await db
       .update(hostedSite)
       .set({ customDomain: null, domainStatus: null, updatedAt: new Date() })
@@ -1074,9 +1107,7 @@ async function handleSsl(
   if (action === "ssl-disable") {
     await originChallenge(env, slug, "", "");
     await originCall(env, "ssl-config", { slug, forceHttps: false });
-    await db
-      .delete(hostedSiteCert)
-      .where(eq(hostedSiteCert.siteId, row.id));
+    await db.delete(hostedSiteCert).where(eq(hostedSiteCert.siteId, row.id));
     return json({ ok: true, ...sslPayload(null) });
   }
   if (!row.customDomain) return fail("先绑定自己的域名再启用 SSL。");
@@ -1179,7 +1210,10 @@ async function handleSiteSettings(
   }
   const res = await originCall(env, "site-settings", payload, 20_000);
   if (res.status !== 200) {
-    return fail(str(res.data.error) || "设置失败，稍后再试。", res.status || 502);
+    return fail(
+      str(res.data.error) || "设置失败，稍后再试。",
+      res.status || 502,
+    );
   }
   return json({
     ok: true,
@@ -1393,9 +1427,7 @@ export async function handleHosting(
     return handleDomain(user, env, request, action);
   }
   if (
-    ["ssl-enable", "ssl-disable", "ssl-status", "ssl-force"].includes(
-      action,
-    ) &&
+    ["ssl-enable", "ssl-disable", "ssl-status", "ssl-force"].includes(action) &&
     request.method === "POST"
   ) {
     return handleSsl(user, env, request, action);

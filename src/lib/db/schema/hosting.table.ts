@@ -21,6 +21,10 @@ export const hostedSite = sqliteTable(
     sizeBytes: integer("size_bytes").default(0).notNull(),
     fileCount: integer("file_count").default(0).notNull(),
     views: integer("views").default(0).notNull(),
+    /** Which free address is primary; the other stays reachable. */
+    primaryDomain: text("primary_domain", { enum: ["xyz", "de5"] })
+      .default("xyz")
+      .notNull(),
     customDomain: text("custom_domain").unique(),
     domainStatus: text("domain_status", {
       enum: ["pending_dns", "pending_activation", "active"],

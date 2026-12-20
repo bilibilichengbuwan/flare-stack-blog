@@ -9,7 +9,9 @@ import "./hosting.css";
 
 interface Site {
   slug: string;
+  primaryDomain?: "xyz" | "de5";
   url: string;
+  altUrl?: string;
   legacyUrl?: string;
   status: "active" | "pending" | "rejected" | "disabled";
   reviewReason: string | null;
@@ -100,6 +102,26 @@ function UsageBar({
   );
 }
 
+function xyzAddress(slug: string): string {
+  return `${slug}.host.chengbuwan.xyz`;
+}
+
+function de5Address(slug: string): string {
+  return `chengbuwan.de5.net/${slug}`;
+}
+
+function primaryAddress(site: Site): string {
+  return site.primaryDomain === "de5"
+    ? de5Address(site.slug)
+    : xyzAddress(site.slug);
+}
+
+function altAddress(site: Site): string {
+  return site.primaryDomain === "de5"
+    ? xyzAddress(site.slug)
+    : de5Address(site.slug);
+}
+
 function statusLabel(copy: HostingCopy, status: Site["status"]): string {
   return {
     active: copy.statusActive,
@@ -129,12 +151,15 @@ export function HostingPage() {
   const me = meQuery.data;
 
   const [slug, setSlug] = useState("");
+  const [domainChoice, setDomainChoice] = useState<"xyz" | "de5">("xyz");
   const [slugState, setSlugState] = useState<{
     kind: "idle" | "checking" | "ok" | "bad";
     text: string;
   }>({ kind: "idle", text: "" });
   const [mode, setMode] = useState<"single" | "zip" | "paste">("single");
-  const [tab, setTab] = useState<"overview" | "sites" | "publish" | "domain" | "settings" | "db">("overview");
+  const [tab, setTab] = useState<
+    "overview" | "sites" | "publish" | "domain" | "settings" | "db"
+  >("overview");
   const [step, setStep] = useState(1);
   const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -155,7 +180,7 @@ export function HostingPage() {
   const [extDraft, setExtDraft] = useState<Record<string, string[]>>({});
   const [settingsMsg, setSettingsMsg] = useState<Record<string, string>>({});
   const fileInput = useRef<HTMLInputElement>(null);
-  
+
   // Debounced suffix availability check.
   useEffect(() => {
     const value = slug.trim().toLowerCase();
@@ -166,7 +191,7 @@ export function HostingPage() {
     setSlugState({ kind: "checking", text: copy.slugChecking });
     const timer = setTimeout(() => {
       void api<{ available: boolean; reason: string }>(
-        `check-slug?slug=${encodeURIComponent(value)}`,
+        `check-slug?slug=${encodeURIComponent(value)}&domain=${domainChoice}`,
       ).then((res) => {
         setSlugState({
           kind: res.data.available ? "ok" : "bad",
@@ -175,7 +200,7 @@ export function HostingPage() {
       });
     }, 400);
     return () => clearTimeout(timer);
-  }, [slug, signedIn, copy.slugChecking]);
+  }, [slug, signedIn, copy.slugChecking, domainChoice]);
 
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: ["hosting", "me"] });
@@ -199,7 +224,10 @@ export function HostingPage() {
     setBusy(true);
     setNotice(null);
     try {
-      let payload: Record<string, unknown> = { slug: value };
+      let payload: Record<string, unknown> = {
+        slug: value,
+        primaryDomain: domainChoice,
+      };
       if (mode === "paste") {
         payload = { ...payload, mode: "paste", code, codeType };
       } else {
@@ -343,9 +371,7 @@ export function HostingPage() {
   const domainBlock = (site: Site) => (
     <article key={site.slug} className="hosting-panel-card">
       <div className="hosting-card-top">
-        <strong className="hosting-card-url">
-          {site.slug}.host.chengbuwan.xyz
-        </strong>
+        <strong className="hosting-card-url">{primaryAddress(site)}</strong>
         <span className="hosting-badge" data-status={site.status}>
           {statusLabel(copy, site.status)}
         </span>
@@ -421,9 +447,7 @@ export function HostingPage() {
                   type="button"
                   onClick={() => void sslAction(site, "ssl-enable")}
                 >
-                  {site.sslStatus === "failed"
-                    ? copy.sslRetry
-                    : copy.sslEnable}
+                  {site.sslStatus === "failed" ? copy.sslRetry : copy.sslEnable}
                 </button>
               ) : (
                 <>
@@ -652,19 +676,20 @@ export function HostingPage() {
                                   target="_blank"
                                   rel="noreferrer"
                                 >
-                                  {site.slug}.host.chengbuwan.xyz
+                                  {primaryAddress(site)}
                                 </a>
                                 <span className="hosting-legacy">
-                                  {copy.legacyAddress}{" "}
+                                  {copy.altAddress}{" "}
                                   <a
                                     href={
+                                      site.altUrl ??
                                       site.legacyUrl ??
                                       `https://chengbuwan.de5.net/${site.slug}/`
                                     }
                                     target="_blank"
                                     rel="noreferrer"
                                   >
-                                    chengbuwan.de5.net/{site.slug}
+                                    {altAddress(site)}
                                   </a>
                                 </span>
                                 {site.reviewReason ? (
@@ -682,8 +707,8 @@ export function HostingPage() {
                                 </span>
                               </td>
                               <td data-label={copy.colUsage}>
-                                {formatBytes(site.sizeBytes)} ·{" "}
-                                {site.fileCount} {copy.files}
+                                {formatBytes(site.sizeBytes)} · {site.fileCount}{" "}
+                                {copy.files}
                               </td>
                               <td data-label={copy.colViews}>{site.views}</td>
                               <td data-label={copy.colUpdated}>
@@ -714,6 +739,9 @@ export function HostingPage() {
                                     type="button"
                                     onClick={() => {
                                       setSlug(site.slug);
+                                      setDomainChoice(
+                                        site.primaryDomain ?? "xyz",
+                                      );
                                       setTab("publish");
                                       setStep(2);
                                     }}
@@ -784,16 +812,52 @@ export function HostingPage() {
 
                   {step === 1 ? (
                     <>
+                      <div className="hosting-field">
+                        <span>{copy.domainChoice}</span>
+                        <div
+                          className="hosting-domain-choice"
+                          role="radiogroup"
+                          aria-label={copy.domainChoice}
+                        >
+                          {(
+                            [
+                              ["xyz", copy.domainXyz, copy.domainXyzHint],
+                              ["de5", copy.domainDe5, copy.domainDe5Hint],
+                            ] as const
+                          ).map(([key, label, hint]) => (
+                            <label
+                              key={key}
+                              className="hosting-domain-option"
+                              data-active={domainChoice === key || undefined}
+                            >
+                              <input
+                                type="radio"
+                                name="hosting-domain"
+                                value={key}
+                                checked={domainChoice === key}
+                                onChange={() => setDomainChoice(key)}
+                              />
+                              <span>
+                                <strong>{label}</strong>
+                                <small>{hint}</small>
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
                       <label className="hosting-field">
                         <span>{copy.slugLabel}</span>
                         <span className="hosting-slug-row">
+                          {domainChoice === "de5" ? (
+                            <span className="hosting-slug-prefix">
+                              chengbuwan.de5.net/
+                            </span>
+                          ) : null}
                           <input
                             value={slug}
                             onChange={(e) =>
                               setSlug(
-                                e.target.value
-                                  .toLowerCase()
-                                  .replace(/\s/g, ""),
+                                e.target.value.toLowerCase().replace(/\s/g, ""),
                               )
                             }
                             placeholder="1"
@@ -801,9 +865,11 @@ export function HostingPage() {
                             autoCapitalize="none"
                             autoCorrect="off"
                           />
-                          <span className="hosting-slug-prefix">
-                            .host.chengbuwan.xyz
-                          </span>
+                          {domainChoice === "xyz" ? (
+                            <span className="hosting-slug-prefix">
+                              .host.chengbuwan.xyz
+                            </span>
+                          ) : null}
                         </span>
                         <small data-kind={slugState.kind}>
                           {slugState.text || copy.slugHint}
@@ -869,9 +935,7 @@ export function HostingPage() {
                             ref={fileInput}
                             type="file"
                             accept={
-                              mode === "zip"
-                                ? ".zip"
-                                : ".html,.htm,.php,.zip"
+                              mode === "zip" ? ".zip" : ".html,.htm,.php,.zip"
                             }
                             hidden
                             onChange={(e) =>
@@ -902,9 +966,8 @@ export function HostingPage() {
                               </button>
                             ))}
                             <span className="hosting-code-meta">
-                              {code ? code.split("\n").length : 0}{" "}
-                              {copy.lines} ·{" "}
-                              {formatBytes(new Blob([code]).size)}
+                              {code ? code.split("\n").length : 0} {copy.lines}{" "}
+                              · {formatBytes(new Blob([code]).size)}
                             </span>
                           </div>
                           <textarea
@@ -946,10 +1009,14 @@ export function HostingPage() {
                         <div>
                           <dt>{copy.confirmAddress}</dt>
                           <dd>
-                            {slug.trim().toLowerCase()}.host.chengbuwan.xyz
+                            {domainChoice === "de5"
+                              ? de5Address(slug.trim().toLowerCase())
+                              : xyzAddress(slug.trim().toLowerCase())}
                             <span className="hosting-legacy">
-                              {copy.legacyAddress} chengbuwan.de5.net/
-                              {slug.trim().toLowerCase()}
+                              {copy.altAddress}{" "}
+                              {domainChoice === "de5"
+                                ? xyzAddress(slug.trim().toLowerCase())
+                                : de5Address(slug.trim().toLowerCase())}
                             </span>
                           </dd>
                         </div>
@@ -1013,7 +1080,7 @@ export function HostingPage() {
                           >
                             <div className="hosting-card-top">
                               <strong className="hosting-card-url">
-                                {site.slug}.host.chengbuwan.xyz
+                                {primaryAddress(site)}
                               </strong>
                               <span
                                 className="hosting-badge"
@@ -1033,9 +1100,7 @@ export function HostingPage() {
                                 </span>
                                 <input
                                   value={
-                                    rootDraft[site.slug] ??
-                                    site.rootDir ??
-                                    ""
+                                    rootDraft[site.slug] ?? site.rootDir ?? ""
                                   }
                                   onChange={(e) =>
                                     setRootDraft((prev) => ({
@@ -1090,9 +1155,7 @@ export function HostingPage() {
                               </div>
                             </div>
                             <div className="hosting-hero-actions">
-                              <Button
-                                onClick={() => void saveSettings(site)}
-                              >
+                              <Button onClick={() => void saveSettings(site)}>
                                 {copy.settingsSave}
                               </Button>
                               {settingsMsg[site.slug] ? (

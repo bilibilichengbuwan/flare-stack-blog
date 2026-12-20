@@ -2,10 +2,40 @@ import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { user } from "./auth.table";
 
 /**
- * OAuth 2.0 grants for the 欲蓝浏览器 app (public client `yulan-browser`).
- * One grant is one authorized device; codes and tokens hang off it and
- * are stored only as SHA-256 hashes, never in plaintext.
+ * OAuth 2.0 applications and grants. Apps are registered rows (the
+ * 欲蓝浏览器 is seeded by migration 0038) so the admin can create more,
+ * and the owner/status columns leave room to open self-service app
+ * creation to regular users later without a remodel: admin-created apps
+ * are `approved`, user-created ones would start `pending`. Codes and
+ * tokens hang off grants and are stored only as SHA-256 hashes.
  */
+export const oauthApp = sqliteTable(
+  "oauth_app",
+  {
+    clientId: text("client_id").primaryKey(),
+    name: text("name").notNull(),
+    iconUrl: text("icon_url"),
+    description: text("description"),
+    /** JSON array of exact redirect URIs. */
+    redirectUris: text("redirect_uris").notNull(),
+    /** Space-separated subset of the defined scopes. */
+    scopes: text("scopes").notNull(),
+    /** Public clients authenticate with PKCE only; confidential ones
+     * must also present the client secret at the token endpoint. */
+    isPublic: integer("is_public", { mode: "boolean" }).default(true).notNull(),
+    clientSecretHash: text("client_secret_hash"),
+    ownerUserId: text("owner_user_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    status: text("status", { enum: ["pending", "approved", "rejected"] })
+      .default("approved")
+      .notNull(),
+    disabled: integer("disabled", { mode: "boolean" }).default(false).notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [index("oauth_app_ownerUserId_idx").on(table.ownerUserId)],
+);
 export const oauthGrant = sqliteTable(
   "oauth_grant",
   {

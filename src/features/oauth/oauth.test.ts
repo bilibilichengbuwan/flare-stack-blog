@@ -4,7 +4,19 @@ import {
   parseAuthorizeParams,
   parseScopes,
   verifyPkce,
+  type OAuthAppConfig,
 } from "./oauth-core";
+
+const APP: OAuthAppConfig = {
+  clientId: "yulan-browser",
+  name: "欲蓝浏览器",
+  iconUrl: null,
+  redirectUris: [OAUTH_REDIRECT_URI],
+  scopes: "ai profile",
+  isPublic: true,
+  status: "approved",
+  disabled: false,
+};
 
 describe("verifyPkce", () => {
   it("accepts the RFC 7636 appendix B vector", async () => {
@@ -59,7 +71,9 @@ describe("parseAuthorizeParams", () => {
     });
 
   it("accepts the contract parameters", () => {
-    expect(parseAuthorizeParams(valid())).toEqual({
+    expect(parseAuthorizeParams(valid(), APP)).toEqual({
+      clientId: "yulan-browser",
+      redirectUri: OAUTH_REDIRECT_URI,
       scope: "ai profile",
       state: "xyz",
       codeChallenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
@@ -76,7 +90,7 @@ describe("parseAuthorizeParams", () => {
     ]) {
       const params = valid();
       params.set("redirect_uri", uri);
-      expect(parseAuthorizeParams(params)).toBeNull();
+      expect(parseAuthorizeParams(params, APP)).toBeNull();
     }
   });
 
@@ -91,10 +105,10 @@ describe("parseAuthorizeParams", () => {
     for (const [key, value] of cases) {
       const params = valid();
       params.set(key, value);
-      expect(parseAuthorizeParams(params)).toBeNull();
+      expect(parseAuthorizeParams(params, APP)).toBeNull();
     }
     const missing = valid();
     missing.delete("code_challenge");
-    expect(parseAuthorizeParams(missing)).toBeNull();
+    expect(parseAuthorizeParams(missing, APP)).toBeNull();
   });
 });

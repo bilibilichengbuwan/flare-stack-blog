@@ -1,4 +1,5 @@
 import {
+  AppWindow,
   FileText,
   Globe,
   Image as ImageIcon,
@@ -110,6 +111,13 @@ export const ADMIN_NAV: ReadonlyArray<AdminNavGroup> = [
         prefix: "/admin/hosting",
         label: () => m.admin_sidebar_hosting(),
         icon: Globe,
+      },
+      {
+        id: "oauth-apps",
+        to: "/admin/oauth-apps",
+        prefix: "/admin/oauth-apps",
+        label: () => m.admin_sidebar_oauth_apps(),
+        icon: AppWindow,
       },
       {
         id: "muted-users",

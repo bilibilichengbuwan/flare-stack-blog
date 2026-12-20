@@ -2,30 +2,39 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { getAuth } from "@/lib/auth/auth.server";
 import { getDb } from "@/lib/db";
 import { user as userTable } from "@/lib/db/schema/auth.table";
-import { oauthCode, oauthGrant, oauthToken } from "@/lib/db/schema/oauth.table";
 import {
-  OAUTH_APP_NAME,
+  oauthApp,
+  oauthCode,
+  oauthGrant,
+  oauthToken,
+} from "@/lib/db/schema/oauth.table";
+import {
   OAUTH_CLIENT_ID,
-  OAUTH_REDIRECT_URI,
+  OAUTH_SCOPES,
+  appUsable,
   parseAuthorizeParams,
+  parseScopes,
   randomToken,
   sha256Hex,
   verifyPkce,
   type AuthorizeParams,
+  type OAuthAppConfig,
   type OAuthScope,
 } from "./oauth-core";
 
 /**
- * OAuth 2.0 authorization server for the 欲蓝浏览器 app, so the browser
- * signs in with the blog account and shares its AI quota.
+ * OAuth 2.0 authorization server: registered applications (oauth_app,
+ * managed in the admin; 欲蓝浏览器 is the seeded first one) sign users
+ * in with the blog account and share its AI quota.
  *
- * One public client (`yulan-browser`, no secret), one exact redirect URI
- * (`yulanbrowser://oauth/callback`), authorization code + PKCE S256 only.
- * Access tokens live 1 hour; refresh tokens 30 days and rotate on every
- * use — replaying a rotated refresh token revokes the whole grant
- * family. Codes and tokens are stored as SHA-256 hashes and never
- * logged. Scopes: `ai` (spend the account's AI quota) and `profile`
- * (nickname and avatar, never the email).
+ * Authorization code + PKCE S256 always; confidential clients must
+ * also present their secret at the token endpoint. Redirect URIs match
+ * exactly against the app's list, scopes stay within the app's
+ * allowance, and a disabled or unapproved app is refused at authorize,
+ * token and Bearer time alike. Access tokens live 1 hour; refresh
+ * tokens 30 days and rotate on every use — replaying a rotated refresh
+ * token revokes the whole grant family. Codes, tokens and client
+ * secrets are stored as SHA-256 hashes and never logged.
  */
 
 const CODE_TTL_MS = 10 * 60_000;
@@ -65,6 +74,7 @@ interface AccountState {
   name: string;
   email: string;
   image: string | null;
+  role: string | null;
   banned: boolean;
   banReason: string | null;
 }
@@ -80,6 +90,7 @@ async function loadAccount(
       name: true,
       email: true,
       image: true,
+      role: true,
       banned: true,
       banReason: true,
       banExpires: true,
@@ -94,6 +105,7 @@ async function loadAccount(
     name: row.name,
     email: row.email,
     image: row.image,
+    role: row.role,
     banned,
     banReason: banned ? row.banReason?.trim() || "违反服务条款" : null,
   };
@@ -115,6 +127,41 @@ async function sessionAccount(
   }
 }
 
+type OAuthAppRow = typeof oauthApp.$inferSelect;
+
+function appConfig(row: OAuthAppRow): OAuthAppConfig {
+  let redirectUris: Array<string> = [];
+  try {
+    const parsed = JSON.parse(row.redirectUris) as unknown;
+    if (Array.isArray(parsed)) {
+      redirectUris = parsed.filter((v): v is string => typeof v === "string");
+    }
+  } catch {
+    redirectUris = [];
+  }
+  return {
+    clientId: row.clientId,
+    name: row.name,
+    iconUrl: row.iconUrl,
+    redirectUris,
+    scopes: row.scopes,
+    isPublic: row.isPublic,
+    status: row.status,
+    disabled: row.disabled,
+  };
+}
+
+async function loadApp(
+  db: DB,
+  clientId: string | null,
+): Promise<OAuthAppRow | null> {
+  if (!clientId) return null;
+  const row = await db.query.oauthApp.findFirst({
+    where: eq(oauthApp.clientId, clientId),
+  });
+  return row ?? null;
+}
+
 async function revokeGrantFamily(db: DB, grantId: string): Promise<void> {
   const now = new Date();
   await db
@@ -129,7 +176,7 @@ async function revokeGrantFamily(db: DB, grantId: string): Promise<void> {
 
 async function issueTokens(
   db: DB,
-  grant: { id: string; userId: string; scope: string },
+  grant: { id: string; userId: string; clientId: string; scope: string },
 ): Promise<{ accessToken: string; refreshToken: string }> {
   const now = Date.now();
   const accessToken = randomToken("yulan_at_");
@@ -139,7 +186,7 @@ async function issueTokens(
       tokenHash: await sha256Hex(accessToken),
       grantId: grant.id,
       userId: grant.userId,
-      clientId: OAUTH_CLIENT_ID,
+      clientId: grant.clientId,
       kind: "access",
       scope: grant.scope,
       expiresAt: new Date(now + ACCESS_TTL_MS),
@@ -149,7 +196,7 @@ async function issueTokens(
       tokenHash: await sha256Hex(refreshToken),
       grantId: grant.id,
       userId: grant.userId,
-      clientId: OAUTH_CLIENT_ID,
+      clientId: grant.clientId,
       kind: "refresh",
       scope: grant.scope,
       expiresAt: new Date(now + REFRESH_TTL_MS),
@@ -207,22 +254,55 @@ export async function handleOAuthToken(
   if (request.method !== "POST") return oauthError("invalid_request", 405);
   const body = await readJsonBody(request);
   if (!body) return oauthError("invalid_request");
-  if (stringField(body, "client_id") !== OAUTH_CLIENT_ID) {
+  const db = getDb(env);
+  const app = await loadApp(db, stringField(body, "client_id"));
+  if (!app || !appUsable(appConfig(app))) {
+    return oauthError("invalid_client", 401);
+  }
+  if (!app.isPublic && !(await clientSecretOk(request, body, app))) {
     return oauthError("invalid_client", 401);
   }
   const grantType = stringField(body, "grant_type");
-  const db = getDb(env);
   if (grantType === "authorization_code") {
-    return exchangeCode(db, body);
+    return exchangeCode(db, app, body);
   }
   if (grantType === "refresh_token") {
-    return rotateRefreshToken(db, body);
+    return rotateRefreshToken(db, app, body);
   }
   return oauthError("unsupported_grant_type");
 }
 
+/** Confidential clients prove themselves with the secret (body or Basic). */
+async function clientSecretOk(
+  request: Request,
+  body: Record<string, unknown>,
+  app: OAuthAppRow,
+): Promise<boolean> {
+  if (!app.clientSecretHash) return false;
+  let presented = stringField(body, "client_secret");
+  if (!presented) {
+    const basic = /^Basic\s+(.+)$/i.exec(
+      request.headers.get("authorization") ?? "",
+    );
+    if (basic) {
+      try {
+        const decoded = atob(basic[1]);
+        const sep = decoded.indexOf(":");
+        if (sep > 0 && decoded.slice(0, sep) === app.clientId) {
+          presented = decoded.slice(sep + 1);
+        }
+      } catch {
+        presented = null;
+      }
+    }
+  }
+  if (!presented) return false;
+  return (await sha256Hex(presented)) === app.clientSecretHash;
+}
+
 async function exchangeCode(
   db: DB,
+  app: OAuthAppRow,
   body: Record<string, unknown>,
 ): Promise<Response> {
   const code = stringField(body, "code");
@@ -243,7 +323,7 @@ async function exchangeCode(
   }
   if (
     row.expiresAt.getTime() < Date.now() ||
-    row.clientId !== OAUTH_CLIENT_ID ||
+    row.clientId !== app.clientId ||
     row.redirectUri !== redirectUri
   ) {
     return oauthError("invalid_grant");
@@ -268,7 +348,7 @@ async function exchangeCode(
   await db.insert(oauthGrant).values({
     id: grantId,
     userId: row.userId,
-    clientId: OAUTH_CLIENT_ID,
+    clientId: app.clientId,
     scope: row.scope,
     createdAt: new Date(),
   });
@@ -279,6 +359,7 @@ async function exchangeCode(
   const tokens = await issueTokens(db, {
     id: grantId,
     userId: row.userId,
+    clientId: app.clientId,
     scope: row.scope,
   });
   return tokenResponse(tokens, row.scope);
@@ -286,6 +367,7 @@ async function exchangeCode(
 
 async function rotateRefreshToken(
   db: DB,
+  app: OAuthAppRow,
   body: Record<string, unknown>,
 ): Promise<Response> {
   const presented = stringField(body, "refresh_token");
@@ -293,7 +375,7 @@ async function rotateRefreshToken(
   const row = await db.query.oauthToken.findFirst({
     where: eq(oauthToken.tokenHash, await sha256Hex(presented)),
   });
-  if (!row || row.kind !== "refresh" || row.clientId !== OAUTH_CLIENT_ID) {
+  if (!row || row.kind !== "refresh" || row.clientId !== app.clientId) {
     return oauthError("invalid_grant");
   }
   if (row.rotatedAt) {
@@ -329,6 +411,7 @@ async function rotateRefreshToken(
   const tokens = await issueTokens(db, {
     id: grant.id,
     userId: row.userId,
+    clientId: app.clientId,
     scope: grant.scope,
   });
   return tokenResponse(tokens, grant.scope);
@@ -410,6 +493,10 @@ export async function authenticateBearer(
     where: eq(oauthGrant.id, row.grantId),
   });
   if (!grant || grant.revokedAt) return { response: invalidToken() };
+  const app = await loadApp(db, row.clientId);
+  if (!app || !appUsable(appConfig(app))) {
+    return { response: invalidToken() };
+  }
   if (!hasScope(row.scope, requiredScope)) {
     return {
       response: json(
@@ -482,11 +569,15 @@ export async function handleOAuthGrants(
       ),
       orderBy: [desc(oauthGrant.createdAt)],
     });
+    const apps = await db.query.oauthApp.findMany();
+    const names = new Map(apps.map((a) => [a.clientId, a.name]));
+    const icons = new Map(apps.map((a) => [a.clientId, a.iconUrl]));
     return json({
       grants: rows.map((row) => ({
         id: row.id,
         clientId: row.clientId,
-        appName: OAUTH_APP_NAME,
+        appName: names.get(row.clientId) ?? row.clientId,
+        appIconUrl: icons.get(row.clientId) ?? null,
         scope: row.scope,
         createdAt: row.createdAt.toISOString(),
         lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
@@ -593,29 +684,23 @@ function errorPage(message: string, status = 400): Response {
   );
 }
 
-const SCOPE_COPY: Record<OAuthScope, { title: string; desc: string }> = {
-  ai: {
-    title: "使用 AI 额度",
-    desc: "在浏览器里使用 AI 时，消耗这个账号的 AI 额度，和在博客网站上共用同一份额度。",
-  },
-  profile: {
-    title: "昵称和头像",
-    desc: "读取这个账号的昵称和头像，用于在浏览器里显示登录状态。不包含邮箱。",
-  },
-};
-
 function consentPage(
   account: AccountState,
+  app: OAuthAppConfig,
   params: AuthorizeParams,
   rawQuery: string,
 ): Response {
   const scopes = params.scope
     .split(" ")
     .map((scope) => {
-      const copy = SCOPE_COPY[scope as OAuthScope];
+      const copy = OAUTH_SCOPES[scope as OAuthScope];
       return `<div class="scope"><b>${copy.title}</b>${copy.desc}</div>`;
     })
     .join("");
+  const appIcon =
+    app.iconUrl && /^https:\/\//i.test(app.iconUrl)
+      ? `<img src="${escapeHtml(app.iconUrl)}" alt="" style="width:44px;height:44px;border-radius:10px;object-fit:cover">`
+      : "";
   const avatar =
     account.image && /^https?:\/\//i.test(account.image)
       ? `<img src="${escapeHtml(account.image)}" alt="">`
@@ -625,9 +710,9 @@ function consentPage(
   // The original query rides in the form action, so the POST re-validates
   // exactly what the user saw; the decision is the only new field.
   return htmlPage(
-    `授权${OAUTH_APP_NAME}`,
-    `<h1>${OAUTH_APP_NAME}请求授权</h1>
-<p class="muted">授权后，${OAUTH_APP_NAME}将以当前账号的身份使用以下权限。随时可以在博客的「我的账号」里撤销。</p>
+    `授权${app.name}`,
+    `<div class="account" style="margin:0 0 14px">${appIcon}<h1 style="margin:0">${escapeHtml(app.name)}请求授权</h1></div>
+<p class="muted">授权后，${escapeHtml(app.name)}将以当前账号的身份使用以下权限。随时可以在博客的「我的账号 - 账号授权」里撤销。</p>
 <div class="account">${avatar}<div><div class="name">${escapeHtml(
       account.name,
     )}</div><div class="email">${escapeHtml(account.email)}</div></div></div>
@@ -641,8 +726,11 @@ ${scopes}
   );
 }
 
-function redirectToApp(params: Record<string, string>): Response {
-  const url = new URL(OAUTH_REDIRECT_URI);
+function redirectToApp(
+  redirectUri: string,
+  params: Record<string, string>,
+): Response {
+  const url = new URL(redirectUri);
   for (const [key, value] of Object.entries(params)) {
     url.searchParams.set(key, value);
   }
@@ -678,7 +766,13 @@ export async function handleOAuthAuthorize(
   env: Env,
 ): Promise<Response> {
   const url = new URL(request.url);
-  const params = parseAuthorizeParams(url.searchParams);
+  const db = getDb(env);
+  const appRow = await loadApp(db, url.searchParams.get("client_id"));
+  if (!appRow || !appUsable(appConfig(appRow))) {
+    return errorPage("应用不存在或已停用，无法授权。", 403);
+  }
+  const app = appConfig(appRow);
+  const params = parseAuthorizeParams(url.searchParams, app);
   if (!params) {
     return errorPage(
       "授权参数不合法（应用、回调地址、权限或 PKCE 参数有误），无法继续。请回到应用里重新发起登录。",
@@ -705,7 +799,7 @@ export async function handleOAuthAuthorize(
     );
   }
   if (request.method === "GET") {
-    return consentPage(account, params, url.searchParams.toString());
+    return consentPage(account, app, params, url.searchParams.toString());
   }
   if (request.method !== "POST") {
     return errorPage("请求方式不对。", 405);
@@ -728,24 +822,310 @@ export async function handleOAuthAuthorize(
     ? { state: params.state }
     : {};
   if (decision === "deny") {
-    return redirectToApp({ error: "access_denied", ...state });
+    return redirectToApp(params.redirectUri, {
+      error: "access_denied",
+      ...state,
+    });
   }
   if (decision !== "approve") {
     return errorPage("请求不完整，请重新确认授权。");
   }
   const code = randomToken("");
   const now = Date.now();
-  await getDb(env)
-    .insert(oauthCode)
-    .values({
-      codeHash: await sha256Hex(code),
-      userId: account.id,
-      clientId: OAUTH_CLIENT_ID,
-      redirectUri: OAUTH_REDIRECT_URI,
-      scope: params.scope,
-      codeChallenge: params.codeChallenge,
-      expiresAt: new Date(now + CODE_TTL_MS),
-      createdAt: new Date(now),
+  await db.insert(oauthCode).values({
+    codeHash: await sha256Hex(code),
+    userId: account.id,
+    clientId: params.clientId,
+    redirectUri: params.redirectUri,
+    scope: params.scope,
+    codeChallenge: params.codeChallenge,
+    expiresAt: new Date(now + CODE_TTL_MS),
+    createdAt: new Date(now),
+  });
+  return redirectToApp(params.redirectUri, { code, ...state });
+}
+
+// ---------------------------------------------------------------------------
+// Admin: OAuth application registry
+// ---------------------------------------------------------------------------
+
+/**
+ * Whether regular users may create apps. Off for now — the table and
+ * permission checks already carry owner/status, so opening it later is
+ * a switch plus a user-facing form, not a remodel.
+ */
+export const USER_APP_CREATION_OPEN = false;
+
+function adminAppView(row: OAuthAppRow, grantUsers: number) {
+  const config = appConfig(row);
+  return {
+    clientId: row.clientId,
+    name: row.name,
+    iconUrl: row.iconUrl,
+    description: row.description,
+    redirectUris: config.redirectUris,
+    scopes: row.scopes,
+    isPublic: row.isPublic,
+    hasSecret: Boolean(row.clientSecretHash),
+    ownerUserId: row.ownerUserId,
+    status: row.status,
+    disabled: row.disabled,
+    grantUsers,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+interface AppInput {
+  name: string;
+  iconUrl: string | null;
+  description: string | null;
+  redirectUris: Array<string>;
+  scopes: string;
+  isPublic: boolean;
+  status: "pending" | "approved" | "rejected";
+  disabled: boolean;
+}
+
+/** Validates admin app fields; returns an error message or the input. */
+function parseAppInput(
+  body: Record<string, unknown>,
+  partial: boolean,
+): AppInput | string {
+  const name = stringField(body, "name")?.trim() ?? "";
+  if (!partial && (!name || name.length > 60))
+    return "应用名称必填（60 字内）。";
+  if (name.length > 60) return "应用名称 60 字内。";
+  const iconRaw = body.iconUrl;
+  const iconUrl =
+    typeof iconRaw === "string" && iconRaw.trim() ? iconRaw.trim() : null;
+  if (iconUrl && !/^https:\/\/[^\s]+$/i.test(iconUrl)) {
+    return "图标必须是 https 链接。";
+  }
+  const descRaw = body.description;
+  const description =
+    typeof descRaw === "string" && descRaw.trim()
+      ? descRaw.trim().slice(0, 300)
+      : null;
+  const urisRaw = body.redirectUris;
+  const redirectUris = Array.isArray(urisRaw)
+    ? urisRaw
+        .filter((v): v is string => typeof v === "string" && !!v.trim())
+        .map((v) => v.trim())
+    : [];
+  if (!partial && (redirectUris.length < 1 || redirectUris.length > 10)) {
+    return "回调地址填 1–10 个。";
+  }
+  for (const uri of redirectUris) {
+    let parsed: URL;
+    try {
+      parsed = new URL(uri);
+    } catch {
+      return `回调地址不合法：${uri}`;
+    }
+    if (parsed.hash) return "回调地址不能带 # 片段。";
+    if (
+      parsed.protocol !== "https:" &&
+      !/^[a-z][a-z0-9+.-]*:$/i.test(parsed.protocol)
+    ) {
+      return `回调地址不合法：${uri}`;
+    }
+    if (parsed.protocol === "http:" && parsed.hostname !== "localhost") {
+      return "http 回调只允许 localhost，其余用 https 或应用 scheme。";
+    }
+  }
+  const scopesRaw = body.scopes;
+  const scopes = parseScopes(
+    Array.isArray(scopesRaw)
+      ? scopesRaw.join(" ")
+      : stringField(body, "scopes"),
+  );
+  if (!partial && !scopes) return "至少选一个已定义的权限。";
+  if (body.scopes !== undefined && !scopes) return "权限不合法。";
+  const statusRaw = body.status;
+  const status =
+    statusRaw === "pending" || statusRaw === "rejected"
+      ? statusRaw
+      : "approved";
+  return {
+    name,
+    iconUrl,
+    description,
+    redirectUris,
+    scopes: scopes ?? "",
+    isPublic: body.isPublic !== false,
+    status,
+    disabled: body.disabled === true,
+  };
+}
+
+/**
+ * GET/POST/PATCH/DELETE /api/admin/oauth-apps — admin session only.
+ * The client secret is returned exactly once (create / rotate) and
+ * stored only as a hash. Deleting an app revokes every grant and
+ * token it holds; the seeded 欲蓝浏览器 app can be edited/disabled
+ * but not deleted.
+ */
+export async function handleAdminOAuthApps(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const account = await sessionAccount(request, env);
+  if (!account)
+    return json({ error: "请先登录。", code: "LOGIN_REQUIRED" }, 401);
+  if (account.role !== "admin") {
+    return json({ error: "需要管理员权限。", code: "FORBIDDEN" }, 403);
+  }
+  const db = getDb(env);
+  const url = new URL(request.url);
+
+  if (request.method === "GET") {
+    const apps = await db.query.oauthApp.findMany({
+      orderBy: [oauthApp.createdAt],
     });
-  return redirectToApp({ code, ...state });
+    const grants = await db.query.oauthGrant.findMany({
+      where: isNull(oauthGrant.revokedAt),
+    });
+    const usersByClient = new Map<string, Set<string>>();
+    for (const grant of grants) {
+      const set = usersByClient.get(grant.clientId) ?? new Set();
+      set.add(grant.userId);
+      usersByClient.set(grant.clientId, set);
+    }
+    return json({
+      apps: apps.map((row) =>
+        adminAppView(row, usersByClient.get(row.clientId)?.size ?? 0),
+      ),
+      availableScopes: Object.entries(OAUTH_SCOPES).map(([id, copy]) => ({
+        id,
+        title: copy.title,
+        desc: copy.desc,
+      })),
+      userCreationOpen: USER_APP_CREATION_OPEN,
+    });
+  }
+
+  const body = await readJsonBody(request);
+  if (!body) return oauthError("invalid_request");
+
+  if (request.method === "POST") {
+    const clientId = stringField(body, "clientId")?.trim() ?? "";
+    if (!/^[a-z0-9][a-z0-9-]{2,63}$/.test(clientId)) {
+      return json(
+        { error: "client_id 用小写字母、数字和连字符，3–64 位。" },
+        400,
+      );
+    }
+    const input = parseAppInput(body, false);
+    if (typeof input === "string") return json({ error: input }, 400);
+    if (await loadApp(db, clientId)) {
+      return json({ error: "这个 client_id 已存在。" }, 409);
+    }
+    const secret = input.isPublic ? null : randomToken("yulan_secret_");
+    const now = new Date();
+    await db.insert(oauthApp).values({
+      clientId,
+      name: input.name,
+      iconUrl: input.iconUrl,
+      description: input.description,
+      redirectUris: JSON.stringify(input.redirectUris),
+      scopes: input.scopes,
+      isPublic: input.isPublic,
+      clientSecretHash: secret ? await sha256Hex(secret) : null,
+      // Admin-created for now; user creation (when opened) sets the
+      // owner and starts pending review.
+      ownerUserId: null,
+      status: input.status,
+      disabled: input.disabled,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const row = await loadApp(db, clientId);
+    return json({
+      app: adminAppView(row!, 0),
+      ...(secret ? { clientSecret: secret } : {}),
+    });
+  }
+
+  const clientId =
+    url.searchParams.get("clientId") ?? stringField(body, "clientId");
+  const existing = await loadApp(db, clientId);
+  if (!existing) return json({ error: "应用不存在。" }, 404);
+
+  if (request.method === "PATCH") {
+    const input = parseAppInput(body, true);
+    if (typeof input === "string") return json({ error: input }, 400);
+    const patch: Partial<OAuthAppRow> = { updatedAt: new Date() };
+    if (body.name !== undefined) patch.name = input.name || existing.name;
+    if (body.iconUrl !== undefined) patch.iconUrl = input.iconUrl;
+    if (body.description !== undefined) patch.description = input.description;
+    if (body.redirectUris !== undefined) {
+      if (input.redirectUris.length < 1) {
+        return json({ error: "回调地址至少留一个。" }, 400);
+      }
+      patch.redirectUris = JSON.stringify(input.redirectUris);
+    }
+    if (body.scopes !== undefined) patch.scopes = input.scopes;
+    if (body.status !== undefined) patch.status = input.status;
+    if (body.disabled !== undefined) patch.disabled = input.disabled;
+    let secret: string | null = null;
+    if (body.isPublic !== undefined) patch.isPublic = input.isPublic;
+    const becomesConfidential = patch.isPublic === false && existing.isPublic;
+    if (body.rotateSecret === true || becomesConfidential) {
+      if (patch.isPublic ?? existing.isPublic) {
+        return json(
+          { error: "公开客户端没有 secret，先改成机密客户端。" },
+          400,
+        );
+      }
+      secret = randomToken("yulan_secret_");
+      patch.clientSecretHash = await sha256Hex(secret);
+    }
+    if (patch.isPublic === true) patch.clientSecretHash = null;
+    await db
+      .update(oauthApp)
+      .set(patch)
+      .where(eq(oauthApp.clientId, existing.clientId));
+    const row = await loadApp(db, existing.clientId);
+    const grants = await db.query.oauthGrant.findMany({
+      where: and(
+        eq(oauthGrant.clientId, existing.clientId),
+        isNull(oauthGrant.revokedAt),
+      ),
+    });
+    return json({
+      app: adminAppView(row!, new Set(grants.map((g) => g.userId)).size),
+      ...(secret ? { clientSecret: secret } : {}),
+    });
+  }
+
+  if (request.method === "DELETE") {
+    if (existing.clientId === OAUTH_CLIENT_ID) {
+      return json({ error: "欲蓝浏览器是内置应用，不能删除，可以禁用。" }, 400);
+    }
+    const now = new Date();
+    await db
+      .update(oauthGrant)
+      .set({ revokedAt: now })
+      .where(
+        and(
+          eq(oauthGrant.clientId, existing.clientId),
+          isNull(oauthGrant.revokedAt),
+        ),
+      );
+    await db
+      .update(oauthToken)
+      .set({ revokedAt: now })
+      .where(
+        and(
+          eq(oauthToken.clientId, existing.clientId),
+          isNull(oauthToken.revokedAt),
+        ),
+      );
+    await db.delete(oauthCode).where(eq(oauthCode.clientId, existing.clientId));
+    await db.delete(oauthApp).where(eq(oauthApp.clientId, existing.clientId));
+    return json({ ok: true });
+  }
+
+  return oauthError("invalid_request", 405);
 }

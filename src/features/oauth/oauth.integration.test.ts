@@ -8,6 +8,7 @@ import { getDb } from "@/lib/db";
 import { oauthCode, user as userTable } from "@/lib/db/schema";
 import { OAUTH_REDIRECT_URI, sha256Hex } from "./oauth-core";
 import {
+  handleAdminOAuthApps,
   handleOAuthAuthorize,
   handleOAuthGrants,
   handleOAuthRevoke,
@@ -199,7 +200,8 @@ describe("authorize endpoint", () => {
         new Request(url, { headers: { cookie } }),
         env,
       );
-      expect(response.status).toBe(400);
+      // Unknown/disabled apps are 403; bad parameters on a real app 400.
+      expect([400, 403]).toContain(response.status);
       expect(response.headers.get("location")).toBeNull();
     }
   });
@@ -256,12 +258,13 @@ describe("authorize endpoint", () => {
     // Variants real phone browsers send (Via/WebView): apex host,
     // explicit default port, trailing slash, opaque origin with a
     // same-origin fetch-metadata assertion.
-    for (const headers of [
+    const accepted: Array<Record<string, string>> = [
       { origin: "https://chengbuwan.com" },
       { origin: "https://www.chengbuwan.com:443" },
       { origin: "https://www.chengbuwan.com/" },
       { origin: "null", "sec-fetch-site": "same-origin" },
-    ]) {
+    ];
+    for (const headers of accepted) {
       expect((await post(headers)).status).toBe(302);
     }
     for (const headers of [
@@ -528,5 +531,94 @@ describe("banned accounts", () => {
     );
     expect(quota.status).toBe(403);
     expect(await quota.json()).toMatchObject({ code: "BANNED_USER" });
+  });
+});
+
+describe("admin oauth apps", () => {
+  async function adminCookie(id: string): Promise<string> {
+    const cookie = await signIn(id);
+    await db
+      .update(userTable)
+      .set({ role: "admin" })
+      .where(eq(userTable.id, id));
+    return cookie;
+  }
+
+  function adminRequest(
+    cookie: string,
+    method: string,
+    body?: Record<string, unknown>,
+  ): Promise<Response> {
+    return handleAdminOAuthApps(
+      new Request(`${ORIGIN}/api/admin/oauth-apps`, {
+        method,
+        headers: { cookie, "content-type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      }),
+      env,
+    );
+  }
+
+  it("creates, disables and deletes an app; non-admins are refused", async () => {
+    const userCookie = await signIn("oauth-apps-user");
+    expect((await adminRequest(userCookie, "GET")).status).toBe(403);
+
+    const cookie = await adminCookie("oauth-apps-admin");
+    const list = await adminRequest(cookie, "GET");
+    expect(list.status).toBe(200);
+    const listed = (await list.json()) as {
+      apps: Array<{ clientId: string }>;
+      userCreationOpen: boolean;
+    };
+    expect(listed.apps.map((a) => a.clientId)).toContain("yulan-browser");
+    expect(listed.userCreationOpen).toBe(false);
+
+    const created = await adminRequest(cookie, "POST", {
+      clientId: "test-app",
+      name: "测试应用",
+      redirectUris: ["https://example.com/callback"],
+      scopes: ["profile"],
+      isPublic: false,
+    });
+    expect(created.status).toBe(200);
+    const createdBody = (await created.json()) as {
+      clientSecret?: string;
+      app: { status: string; ownerUserId: string | null };
+    };
+    expect(createdBody.clientSecret).toBeTruthy();
+    expect(createdBody.app.status).toBe("approved");
+    expect(createdBody.app.ownerUserId).toBeNull();
+
+    // Disabled app is refused at authorize time.
+    await adminRequest(cookie, "PATCH", {
+      clientId: "test-app",
+      disabled: true,
+    });
+    const { challenge } = await pkcePair();
+    const params = new URLSearchParams({
+      response_type: "code",
+      client_id: "test-app",
+      redirect_uri: "https://example.com/callback",
+      scope: "profile",
+      state: "s",
+      code_challenge: challenge,
+      code_challenge_method: "S256",
+    });
+    const refused = await handleOAuthAuthorize(
+      new Request(`${ORIGIN}/oauth/authorize?${params}`, {
+        headers: { cookie: userCookie },
+      }),
+      env,
+    );
+    expect(refused.status).toBe(403);
+
+    // The seeded browser app cannot be deleted; the test app can.
+    expect(
+      (await adminRequest(cookie, "DELETE", { clientId: "yulan-browser" }))
+        .status,
+    ).toBe(400);
+    expect(
+      (await adminRequest(cookie, "DELETE", { clientId: "test-app" })).status,
+    ).toBe(200);
   });
 });

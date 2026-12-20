@@ -1,14 +1,46 @@
 /**
- * Pure OAuth constants and validation for the 欲蓝浏览器 client: one
- * public client, one exact redirect URI, PKCE S256, scopes `ai` and
- * `profile`. Kept free of server dependencies so it unit-tests in Node.
+ * Pure OAuth constants and validation. Applications are registered rows
+ * (oauth_app) the admin manages; this module holds the scope registry
+ * every app picks from and the pure request validation. Kept free of
+ * server dependencies so it unit-tests in Node.
  */
 
+/** The seeded first-party app; also the fallback display name. */
 export const OAUTH_CLIENT_ID = "yulan-browser";
 export const OAUTH_APP_NAME = "欲蓝浏览器";
 export const OAUTH_REDIRECT_URI = "yulanbrowser://oauth/callback";
-export const ALLOWED_SCOPES = ["ai", "profile"] as const;
-export type OAuthScope = (typeof ALLOWED_SCOPES)[number];
+
+/** Every scope an app may request, with consent-page copy. */
+export const OAUTH_SCOPES = {
+  ai: {
+    title: "使用 AI 额度",
+    desc: "使用 AI 时消耗这个账号的 AI 额度，和在博客网站上共用同一份额度。",
+  },
+  profile: {
+    title: "昵称和头像",
+    desc: "读取这个账号的昵称和头像，用于显示登录状态。不包含邮箱。",
+  },
+} as const;
+export const ALLOWED_SCOPES = Object.keys(OAUTH_SCOPES) as Array<
+  keyof typeof OAUTH_SCOPES
+>;
+export type OAuthScope = keyof typeof OAUTH_SCOPES;
+
+/** A registered application, as validation needs it. */
+export interface OAuthAppConfig {
+  clientId: string;
+  name: string;
+  iconUrl: string | null;
+  redirectUris: Array<string>;
+  scopes: string;
+  isPublic: boolean;
+  status: "pending" | "approved" | "rejected";
+  disabled: boolean;
+}
+
+export function appUsable(app: OAuthAppConfig): boolean {
+  return app.status === "approved" && !app.disabled;
+}
 
 function base64Url(bytes: Uint8Array): string {
   let binary = "";
@@ -72,18 +104,26 @@ export function parseScopes(raw: string | null | undefined): string | null {
 }
 
 export interface AuthorizeParams {
+  clientId: string;
+  redirectUri: string;
   scope: string;
   state: string | null;
   codeChallenge: string;
 }
 
-/** Validates the authorize query; null means show the error page. */
+/**
+ * Validates the authorize query against a registered app: exact
+ * redirect URI from the app's list, scopes within the app's allowance,
+ * PKCE S256 always. Null means show the error page.
+ */
 export function parseAuthorizeParams(
   params: URLSearchParams,
+  app: OAuthAppConfig,
 ): AuthorizeParams | null {
   if (params.get("response_type") !== "code") return null;
-  if (params.get("client_id") !== OAUTH_CLIENT_ID) return null;
-  if (params.get("redirect_uri") !== OAUTH_REDIRECT_URI) return null;
+  if (params.get("client_id") !== app.clientId) return null;
+  const redirectUri = params.get("redirect_uri");
+  if (!redirectUri || !app.redirectUris.includes(redirectUri)) return null;
   if (params.get("code_challenge_method") !== "S256") return null;
   const codeChallenge = params.get("code_challenge");
   if (!codeChallenge || !/^[A-Za-z0-9\-_]{43,128}$/.test(codeChallenge)) {
@@ -91,5 +131,13 @@ export function parseAuthorizeParams(
   }
   const scope = parseScopes(params.get("scope"));
   if (!scope) return null;
-  return { scope, state: params.get("state"), codeChallenge };
+  const allowed = app.scopes.split(" ").filter(Boolean);
+  if (!scope.split(" ").every((s) => allowed.includes(s))) return null;
+  return {
+    clientId: app.clientId,
+    redirectUri,
+    scope,
+    state: params.get("state"),
+    codeChallenge,
+  };
 }

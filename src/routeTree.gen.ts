@@ -37,6 +37,7 @@ import { Route as AdminAiUsersRouteImport } from './routes/admin/ai-users'
 import { Route as AdminCommentsRouteImport } from './routes/admin/comments'
 import { Route as AdminHostingRouteImport } from './routes/admin/hosting'
 import { Route as AdminMutedUsersRouteImport } from './routes/admin/muted-users'
+import { Route as AdminOauthAppsRouteImport } from './routes/admin/oauth-apps'
 import { Route as AdminPersonalizeRouteImport } from './routes/admin/personalize'
 import { Route as AdminPostsRouteRouteImport } from './routes/admin/posts/route'
 import { Route as AdminSettingsRouteRouteImport } from './routes/admin/settings/route'
@@ -70,6 +71,7 @@ import { Route as AdminSettingsIndexRouteImport } from './routes/admin/settings/
 import { Route as AdminSettingsMaintenanceRouteImport } from './routes/admin/settings/maintenance'
 import { Route as AdminSettingsNotificationsRouteImport } from './routes/admin/settings/notifications'
 import { Route as AdminSettingsSiteRouteImport } from './routes/admin/settings/site'
+import { Route as ApiAdminOauthAppsRouteImport } from './routes/api.admin.oauth-apps'
 import { Route as ApiAiChatRouteImport } from './routes/api.ai.chat'
 import { Route as ApiAiChatsRouteImport } from './routes/api.ai.chats'
 import { Route as ApiAiFilesRouteImport } from './routes/api.ai.files'
@@ -225,6 +227,11 @@ const AdminHostingRoute = AdminHostingRouteImport.update({
 const AdminMutedUsersRoute = AdminMutedUsersRouteImport.update({
   id: '/muted-users',
   path: '/muted-users',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminOauthAppsRoute = AdminOauthAppsRouteImport.update({
+  id: '/oauth-apps',
+  path: '/oauth-apps',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminPersonalizeRoute = AdminPersonalizeRouteImport.update({
@@ -396,6 +403,11 @@ const AdminSettingsSiteRoute = AdminSettingsSiteRouteImport.update({
   path: '/site',
   getParentRoute: () => AdminSettingsRouteRoute,
 } as any)
+const ApiAdminOauthAppsRoute = ApiAdminOauthAppsRouteImport.update({
+  id: '/api/admin/oauth-apps',
+  path: '/api/admin/oauth-apps',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAiChatRoute = ApiAiChatRouteImport.update({
   id: '/api/ai/chat',
   path: '/api/ai/chat',
@@ -520,6 +532,7 @@ export interface FileRoutesByFullPath {
   '/admin/comments': typeof AdminCommentsRoute
   '/admin/hosting': typeof AdminHostingRoute
   '/admin/muted-users': typeof AdminMutedUsersRoute
+  '/admin/oauth-apps': typeof AdminOauthAppsRoute
   '/admin/personalize': typeof AdminPersonalizeRoute
   '/admin/taxonomy': typeof AdminTaxonomyRoute
   '/api/$': typeof ApiSplatRoute
@@ -546,6 +559,7 @@ export interface FileRoutesByFullPath {
   '/admin/settings/maintenance': typeof AdminSettingsMaintenanceRoute
   '/admin/settings/notifications': typeof AdminSettingsNotificationsRoute
   '/admin/settings/site': typeof AdminSettingsSiteRoute
+  '/api/admin/oauth-apps': typeof ApiAdminOauthAppsRoute
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/ai/chats': typeof ApiAiChatsRouteWithChildren
   '/api/ai/files': typeof ApiAiFilesRouteWithChildren
@@ -595,6 +609,7 @@ export interface FileRoutesByTo {
   '/admin/comments': typeof AdminCommentsRoute
   '/admin/hosting': typeof AdminHostingRoute
   '/admin/muted-users': typeof AdminMutedUsersRoute
+  '/admin/oauth-apps': typeof AdminOauthAppsRoute
   '/admin/personalize': typeof AdminPersonalizeRoute
   '/admin/taxonomy': typeof AdminTaxonomyRoute
   '/api/$': typeof ApiSplatRoute
@@ -621,6 +636,7 @@ export interface FileRoutesByTo {
   '/admin/settings/maintenance': typeof AdminSettingsMaintenanceRoute
   '/admin/settings/notifications': typeof AdminSettingsNotificationsRoute
   '/admin/settings/site': typeof AdminSettingsSiteRoute
+  '/api/admin/oauth-apps': typeof ApiAdminOauthAppsRoute
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/ai/chats': typeof ApiAiChatsRouteWithChildren
   '/api/ai/files': typeof ApiAiFilesRouteWithChildren
@@ -676,6 +692,7 @@ export interface FileRoutesById {
   '/admin/comments': typeof AdminCommentsRoute
   '/admin/hosting': typeof AdminHostingRoute
   '/admin/muted-users': typeof AdminMutedUsersRoute
+  '/admin/oauth-apps': typeof AdminOauthAppsRoute
   '/admin/personalize': typeof AdminPersonalizeRoute
   '/admin/taxonomy': typeof AdminTaxonomyRoute
   '/api/$': typeof ApiSplatRoute
@@ -703,6 +720,7 @@ export interface FileRoutesById {
   '/admin/settings/maintenance': typeof AdminSettingsMaintenanceRoute
   '/admin/settings/notifications': typeof AdminSettingsNotificationsRoute
   '/admin/settings/site': typeof AdminSettingsSiteRoute
+  '/api/admin/oauth-apps': typeof ApiAdminOauthAppsRoute
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/ai/chats': typeof ApiAiChatsRouteWithChildren
   '/api/ai/files': typeof ApiAiFilesRouteWithChildren
@@ -758,6 +776,7 @@ export interface FileRouteTypes {
     | '/admin/comments'
     | '/admin/hosting'
     | '/admin/muted-users'
+    | '/admin/oauth-apps'
     | '/admin/personalize'
     | '/admin/taxonomy'
     | '/api/$'
@@ -784,6 +803,7 @@ export interface FileRouteTypes {
     | '/admin/settings/maintenance'
     | '/admin/settings/notifications'
     | '/admin/settings/site'
+    | '/api/admin/oauth-apps'
     | '/api/ai/chat'
     | '/api/ai/chats'
     | '/api/ai/files'
@@ -833,6 +853,7 @@ export interface FileRouteTypes {
     | '/admin/comments'
     | '/admin/hosting'
     | '/admin/muted-users'
+    | '/admin/oauth-apps'
     | '/admin/personalize'
     | '/admin/taxonomy'
     | '/api/$'
@@ -859,6 +880,7 @@ export interface FileRouteTypes {
     | '/admin/settings/maintenance'
     | '/admin/settings/notifications'
     | '/admin/settings/site'
+    | '/api/admin/oauth-apps'
     | '/api/ai/chat'
     | '/api/ai/chats'
     | '/api/ai/files'
@@ -913,6 +935,7 @@ export interface FileRouteTypes {
     | '/admin/comments'
     | '/admin/hosting'
     | '/admin/muted-users'
+    | '/admin/oauth-apps'
     | '/admin/personalize'
     | '/admin/taxonomy'
     | '/api/$'
@@ -940,6 +963,7 @@ export interface FileRouteTypes {
     | '/admin/settings/maintenance'
     | '/admin/settings/notifications'
     | '/admin/settings/site'
+    | '/api/admin/oauth-apps'
     | '/api/ai/chat'
     | '/api/ai/chats'
     | '/api/ai/files'
@@ -985,6 +1009,7 @@ export interface RootRouteChildren {
   MomentsFeedDotjsonRoute: typeof MomentsFeedDotjsonRoute
   MomentsRssDotxmlRoute: typeof MomentsRssDotxmlRoute
   OauthAuthorizeRoute: typeof OauthAuthorizeRoute
+  ApiAdminOauthAppsRoute: typeof ApiAdminOauthAppsRoute
   ApiAiChatRoute: typeof ApiAiChatRoute
   ApiAiChatsRoute: typeof ApiAiChatsRouteWithChildren
   ApiAiFilesRoute: typeof ApiAiFilesRouteWithChildren
@@ -1195,6 +1220,13 @@ declare module '@tanstack/react-router' {
       path: '/muted-users'
       fullPath: '/admin/muted-users'
       preLoaderRoute: typeof AdminMutedUsersRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/oauth-apps': {
+      id: '/admin/oauth-apps'
+      path: '/oauth-apps'
+      fullPath: '/admin/oauth-apps'
+      preLoaderRoute: typeof AdminOauthAppsRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/admin/personalize': {
@@ -1427,6 +1459,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/settings/site'
       preLoaderRoute: typeof AdminSettingsSiteRouteImport
       parentRoute: typeof AdminSettingsRouteRoute
+    }
+    '/api/admin/oauth-apps': {
+      id: '/api/admin/oauth-apps'
+      path: '/api/admin/oauth-apps'
+      fullPath: '/api/admin/oauth-apps'
+      preLoaderRoute: typeof ApiAdminOauthAppsRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/ai/chat': {
       id: '/api/ai/chat'
@@ -1713,6 +1752,7 @@ interface AdminRouteRouteChildren {
   AdminCommentsRoute: typeof AdminCommentsRoute
   AdminHostingRoute: typeof AdminHostingRoute
   AdminMutedUsersRoute: typeof AdminMutedUsersRoute
+  AdminOauthAppsRoute: typeof AdminOauthAppsRoute
   AdminPersonalizeRoute: typeof AdminPersonalizeRoute
   AdminTaxonomyRoute: typeof AdminTaxonomyRoute
   AdminIndexRoute: typeof AdminIndexRoute
@@ -1729,6 +1769,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminCommentsRoute: AdminCommentsRoute,
   AdminHostingRoute: AdminHostingRoute,
   AdminMutedUsersRoute: AdminMutedUsersRoute,
+  AdminOauthAppsRoute: AdminOauthAppsRoute,
   AdminPersonalizeRoute: AdminPersonalizeRoute,
   AdminTaxonomyRoute: AdminTaxonomyRoute,
   AdminIndexRoute: AdminIndexRoute,
@@ -1793,6 +1834,7 @@ const rootRouteChildren: RootRouteChildren = {
   MomentsFeedDotjsonRoute: MomentsFeedDotjsonRoute,
   MomentsRssDotxmlRoute: MomentsRssDotxmlRoute,
   OauthAuthorizeRoute: OauthAuthorizeRoute,
+  ApiAdminOauthAppsRoute: ApiAdminOauthAppsRoute,
   ApiAiChatRoute: ApiAiChatRoute,
   ApiAiChatsRoute: ApiAiChatsRouteWithChildren,
   ApiAiFilesRoute: ApiAiFilesRouteWithChildren,

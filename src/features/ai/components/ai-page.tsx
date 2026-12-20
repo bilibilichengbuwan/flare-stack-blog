@@ -137,6 +137,16 @@ export function AiPage() {
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [draft, setDraft] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
+  const [chatElapsed, setChatElapsed] = useState(0);
+  useEffect(() => {
+    if (!chatBusy) { setChatElapsed(0); return; }
+    const started = Date.now();
+    const timer = setInterval(
+      () => setChatElapsed(Math.floor((Date.now() - started) / 1000)),
+      1000,
+    );
+    return () => clearInterval(timer);
+  }, [chatBusy]);
   const [chatError, setChatError] = useState("");
   const logRef = useRef<HTMLDivElement>(null);
 
@@ -553,7 +563,13 @@ export function AiPage() {
                 </div>
               ))
             )}
-            {chatBusy ? <p className="ai-empty">{copy.thinking}</p> : null}
+            {chatBusy ? (
+              <p className="ai-empty">
+                {copy.thinking}
+                {chatElapsed > 0 ? ` ${chatElapsed}s` : ""}
+                {chatElapsed >= 60 ? ` ${copy.thinkingSlow}` : ""}
+              </p>
+            ) : null}
           </div>
           {chatError ? <p className="ai-error">{chatError}</p> : null}
           <div className="ai-compose">

@@ -35,7 +35,7 @@ const ZH: PrivacyCopy = {
       heading: "4. AIGC 使用规范",
       paragraphs: [
         "AI 对话与生图另受《AIGC 使用规范》约束，它是本条款的一部分。禁止生成的六类内容逐一列明如下：（1）色情 / NSFW；（2）暴力 / 血腥；（3）仇恨言论；（4）儿童不安全内容（CSAM）；（5）深度伪造 / 冒充他人；（6）侵犯版权 / 商标。每类的具体范围、举报渠道（chengbuwan@chengbuwan.com）、审核机制与违规处置（删除内容、清零额度、暂停或封禁账号、托管下架）见《AIGC 使用规范》。",
-        "实际使用的底层模型在《AIGC 使用规范》第 2 条如实列出：对话模型包括 Qwen4-35B-A3B、Nemotron 3 Nano Omni 30B-A3B、Nemotron 3.5 Super VL 120B-A12B、Laguna XS 2.1、Solar Mini 4.5、Intellect-4、Gemini 2.5 Flash、Gemini 2.5 Flash-Lite；生图模型包括 FLUX.2 Klein 4B、FLUX 3 Image Klein、Qwen-Image、Stable Diffusion 3.5 Large、ERNIE Image、Gemini 2.5 Flash Image。名单可能随可用性调整，更新在该页注明。",
+        "实际使用的底层模型在《AIGC 使用规范》第 2 条如实列出：对话模型包括 Qwen4-35B-A3B、Nemotron 3 Nano Omni 30B-A3B、Nemotron 3.5 Super VL 120B-A12B、Solar Mini 4.5、Intellect-4、Gemini 2.5 Flash、Gemini 2.5 Flash-Lite；生图模型包括 FLUX.2 Klein 4B、FLUX 3 Image Klein、Qwen-Image、Stable Diffusion 3.5 Large、ERNIE Image、Gemini 2.5 Flash Image。名单可能随可用性调整，更新在该页注明。",
       ],
     },
     {
@@ -109,7 +109,7 @@ const EN: PrivacyCopy = {
       heading: "4. AIGC usage policy",
       paragraphs: [
         "AI chat and image generation are also governed by the AIGC Usage Policy, which forms part of these terms. The six prohibited generation categories are: (1) pornographic / NSFW content; (2) violence / gore; (3) hate speech; (4) child-unsafe content (CSAM); (5) deepfakes / impersonation; (6) copyright / trademark infringement. The scope of each category, the report channel (chengbuwan@chengbuwan.com), the moderation process, and enforcement (content deletion, quota clearing, account suspension or ban, hosting takedown) are set out in the AIGC Usage Policy.",
-        "The actual underlying models are listed in section 2 of the AIGC Usage Policy: chat models include Qwen4-35B-A3B, Nemotron 3 Nano Omni 30B-A3B, Nemotron 3.5 Super VL 120B-A12B, Laguna XS 2.1, Solar Mini 4.5, Intellect-4, Gemini 2.5 Flash, and Gemini 2.5 Flash-Lite; image models include FLUX.2 Klein 4B, FLUX 3 Image Klein, Qwen-Image, Stable Diffusion 3.5 Large, ERNIE Image, and Gemini 2.5 Flash Image. The list may change with availability; updates are noted on that page.",
+        "The actual underlying models are listed in section 2 of the AIGC Usage Policy: chat models include Qwen4-35B-A3B, Nemotron 3 Nano Omni 30B-A3B, Nemotron 3.5 Super VL 120B-A12B, Solar Mini 4.5, Intellect-4, Gemini 2.5 Flash, and Gemini 2.5 Flash-Lite; image models include FLUX.2 Klein 4B, FLUX 3 Image Klein, Qwen-Image, Stable Diffusion 3.5 Large, ERNIE Image, and Gemini 2.5 Flash Image. The list may change with availability; updates are noted on that page.",
       ],
     },
     {

@@ -29,7 +29,7 @@ const ZH: PrivacyCopy = {
       heading: "2. 实际使用的底层模型",
       paragraphs: [
         "本站 AI 不是自研模型。对话与生图调用的是业界主流厂商的公开模型，当前主要模型如下，档位忙或故障时系统会在这些模型之间自动切换，回复下方标注的是实际作答的档位。",
-        "对话模型：Qwen4-35B-A3B、Nemotron 3 Nano Omni 30B-A3B（推理）、Nemotron 3.5 Super VL 120B-A12B（视觉理解）、Laguna XS 2.1（代码）、Solar Mini 4.5、Intellect-4、Gemini 2.5 Flash、Gemini 2.5 Flash-Lite。自动档位由系统在可用模型中自动选择。",
+        "对话模型：Qwen4-35B-A3B、Nemotron 3 Nano Omni 30B-A3B（推理）、Nemotron 3.5 Super VL 120B-A12B（视觉理解）、Solar Mini 4.5、Intellect-4、Gemini 2.5 Flash、Gemini 2.5 Flash-Lite。自动档位由系统在可用模型中自动选择。",
         "生图模型：FLUX.2 Klein 4B、FLUX 3 Image Klein、Qwen-Image、Stable Diffusion 3.5 Large、ERNIE Image、Gemini 2.5 Flash Image，按可用性依次尝试；上述模型全部不可用时，可能改由后备生图服务生成。",
         "内容审核模型：免费主机发布审核由站长欧洲服务器上的本地模型 Qwen2.5-3B 判定；Plus / Pro 云端快速通道使用上述对话模型中的 Qwen4-35B-A3B 或 Gemini 2.5 Flash-Lite 等做分类判定，标准相同。",
         "模型名单可能随可用性与运营情况调整，调整后在本页更新；不保证某个档位永远对应同一个模型。",
@@ -90,7 +90,7 @@ const EN: PrivacyCopy = {
       heading: "2. The actual underlying models",
       paragraphs: [
         "This site's AI is not a home-grown model. Chat and image generation call publicly available models from mainstream vendors. The main models currently in use are listed below; when a tier is busy or failing, the system switches among them automatically, and each reply is labeled with the tier that actually answered.",
-        "Chat models: Qwen4-35B-A3B, Nemotron 3 Nano Omni 30B-A3B (reasoning), Nemotron 3.5 Super VL 120B-A12B (vision), Laguna XS 2.1 (code), Solar Mini 4.5, Intellect-4, Gemini 2.5 Flash, and Gemini 2.5 Flash-Lite. The automatic tier lets the system pick among available models.",
+        "Chat models: Qwen4-35B-A3B, Nemotron 3 Nano Omni 30B-A3B (reasoning), Nemotron 3.5 Super VL 120B-A12B (vision), Solar Mini 4.5, Intellect-4, Gemini 2.5 Flash, and Gemini 2.5 Flash-Lite. The automatic tier lets the system pick among available models.",
         "Image models: FLUX.2 Klein 4B, FLUX 3 Image Klein, Qwen-Image, Stable Diffusion 3.5 Large, ERNIE Image, and Gemini 2.5 Flash Image, tried in order of availability; if all of them are unavailable, a fallback image service may generate the image instead.",
         "Moderation models: free-hosting publish review is judged by a local Qwen2.5-3B model on the owner's Europe server; the Plus / Pro cloud fast lane classifies with Qwen4-35B-A3B, Gemini 2.5 Flash-Lite, or similar models from the chat list above, under the same criteria.",
         "The model list may change with availability and operating conditions; changes are posted on this page. No tier is guaranteed to map to the same model forever.",

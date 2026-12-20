@@ -18,7 +18,11 @@ export const AI_TIER_ROUTES: Record<string, AiTierRoute> = {
     provider: "nvidia",
     model: "nvidia/nemotron-3.5-super-vl-120b-a12b",
   },
-  "tier-code": { provider: "nvidia", model: "poolside/laguna-xs-2.1" },
+  // Code tier ran poolside/laguna-xs-2.1 until 2026-12-20: measured
+  // twice timing out at the 120s cap before failover answered (165s+
+  // total, user saw a stuck "thinking"). Qwen answered the same
+  // package-mode prompt in ~29s, so code rides it until Laguna recovers.
+  "tier-code": { provider: "nvidia", model: "qwen/qwen4-35b-a3b" },
   "tier-fast": { provider: "kilo", model: "kilo-auto/free" },
   "tier-long": { provider: "kilo", model: "upstage/solar-mini-4-5-free" },
   "tier-reasoning": {

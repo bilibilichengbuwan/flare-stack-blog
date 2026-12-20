@@ -11,6 +11,8 @@ export function aiCopy(locale: string) {
       send: "Send",
       clear: "Clear",
       thinking: "Thinking…",
+      thinkingSlow:
+        "Still generating — the network or model is slow right now. You can keep waiting, or retry in a bit.",
       chatEmpty: "Nothing yet. Ask the first question below.",
       imagePlaceholder:
         "Describe the image, e.g. a lighthouse at dusk, watercolor",
@@ -77,6 +79,7 @@ export function aiCopy(locale: string) {
     send: "发送",
     clear: "清空",
     thinking: "想一想…",
+    thinkingSlow: "还在生成，网络或模型现在比较慢。可以继续等，也可以稍后重试。",
     chatEmpty: "还没聊。先在下面问第一句。",
     imagePlaceholder: "描述想画的图，比如：黄昏的灯塔，水彩风格",
     generate: "生成",

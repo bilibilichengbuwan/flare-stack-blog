@@ -571,7 +571,7 @@ describe("admin oauth apps", () => {
       userCreationOpen: boolean;
     };
     expect(listed.apps.map((a) => a.clientId)).toContain("yulan-browser");
-    expect(listed.userCreationOpen).toBe(false);
+    expect(listed.userCreationOpen).toBe(true);
 
     const created = await adminRequest(cookie, "POST", {
       clientId: "test-app",

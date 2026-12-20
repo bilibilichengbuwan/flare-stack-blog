@@ -540,11 +540,17 @@ export async function handleOAuthUserinfo(
   if ("response" in auth) return auth.response;
   const account = await loadAccount(getDb(env), auth.userId);
   if (!account) return invalidToken();
+  // Plan in force right now from user_plan (expired paid plans read as
+  // free), so clients like 欲蓝浏览器 show the real subscription.
+  const { resolvePlanBenefits } =
+    await import("@/features/billing/billing.server");
+  const benefits = await resolvePlanBenefits(env, auth.userId);
   return json({
     id: account.id,
     name: account.name,
     image: account.image,
-    plan: "free",
+    plan: benefits.plan,
+    planExpiresAt: benefits.expiresAt,
   });
 }
 

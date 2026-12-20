@@ -53,7 +53,7 @@ export const HOSTING_DOMAIN = "chengbuwan.de5.net";
 export const HOSTING_FREE_DOMAIN = "host.chengbuwan.xyz";
 
 /** Primary free address per site; the other address stays reachable. */
-export type PrimaryDomain = "xyz" | "de5";
+export type PrimaryDomain = "xyz" | "de5" | "dpdns";
 
 export function xyzUrl(slug: string): string {
   return `https://${slug}.${HOSTING_FREE_DOMAIN}/`;
@@ -63,12 +63,20 @@ export function de5Url(slug: string): string {
   return `https://${HOSTING_DOMAIN}/${slug}/`;
 }
 
+export const HOSTING_DPDNS_DOMAIN = "chengbuwan.dpdns.org";
+
+export function dpdnsUrl(slug: string): string {
+  return `https://${slug}.${HOSTING_DPDNS_DOMAIN}/`;
+}
+
 export function primaryUrl(slug: string, primary: PrimaryDomain): string {
-  return primary === "de5" ? de5Url(slug) : xyzUrl(slug);
+  if (primary === "de5") return de5Url(slug);
+  if (primary === "dpdns") return dpdnsUrl(slug);
+  return xyzUrl(slug);
 }
 
 function parsePrimaryDomain(value: unknown): PrimaryDomain {
-  return value === "de5" ? "de5" : "xyz";
+  return value === "de5" || value === "dpdns" ? value : "xyz";
 }
 /** Free-plan defaults; live limits come from subscription settings. */
 export const MAX_SITES = 2;

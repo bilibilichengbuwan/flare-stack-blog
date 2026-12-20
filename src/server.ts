@@ -8,6 +8,7 @@ import {
 } from "@/features/cache/workers-cache-policy";
 import { postPopularityService } from "@/features/post-popularity/service/post-popularity.service";
 import { getDb } from "@/lib/db";
+import { stampRequestCountry } from "@/lib/http/request-country";
 import { isRoutedPath, probeNotFoundResponse } from "@/lib/probe-404";
 import { handleQueueBatch } from "@/lib/queue/queue.handler";
 import { extractLocaleFromRequest } from "@/paraglide/runtime";
@@ -60,11 +61,17 @@ export default {
     const locale = extractLocaleFromRequest(request);
     const app = ctx.exports.App({ props: { locale } });
     const route = workersCacheRoute(request, __BUILD_ID__);
+    // `request.cf` (incl. the visitor country) does not survive the
+    // hop into the App entrypoint; stamp the country into a header
+    // here, where the edge geography is still attached. Geo-dependent
+    // responses (/pricing, /api/billing/*) are private/no-store, so
+    // this never mixes mainland and overseas cache entries.
+    const forwarded = stampRequestCountry(route.request, request);
     if (route.cache === "bypass") {
       // A Theme preview: neither read from the cache nor stored in it.
-      return app.fetch(route.request, { cache: "no-store" });
+      return app.fetch(forwarded, { cache: "no-store" });
     }
-    return app.fetch(route.request, {
+    return app.fetch(forwarded, {
       cf: { cacheKey: route.cacheKey },
     });
   },

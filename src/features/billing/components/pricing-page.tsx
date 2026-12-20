@@ -154,7 +154,12 @@ function PaidPlanCard({
         copy={copy}
       />
       {data.regionBlocked ? (
-        <Button type="button" className="pricing-submit" disabled>
+        <Button
+          type="button"
+          className="pricing-submit pricing-submit--blocked"
+          disabled
+          aria-disabled="true"
+        >
           {copy.regionBlocked}
         </Button>
       ) : data.paymentOpen ? (
@@ -302,7 +307,7 @@ export function PricingPage() {
   const plansQuery = useQuery({
     queryKey: ["billing", "plans"],
     queryFn: async () => {
-      const res = await fetch("/api/billing/plans");
+      const res = await fetch("/api/billing/plans", { cache: "no-store" });
       if (!res.ok) throw new Error(copy.loadError);
       return (await res.json()) as PlansData;
     },

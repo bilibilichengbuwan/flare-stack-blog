@@ -62,6 +62,26 @@ describe("billing", () => {
     expect(body.plans.pro.oauthApps).toBeNull();
   });
 
+  it("marks mainland visitors region-blocked from the stamped country header", async () => {
+    // In production `request.cf` is lost on the hop into the App
+    // entrypoint; the entry handler stamps x-request-country instead.
+    for (const [country, blocked] of [
+      ["CN", true],
+      ["HK", false],
+      ["US", false],
+    ] as const) {
+      const response = await handleBilling(
+        new Request(`${ORIGIN}/api/billing/plans`, {
+          headers: { "x-request-country": country },
+        }),
+        env,
+      );
+      expect(response.headers.get("cache-control")).toContain("no-store");
+      const body = (await response.json()) as { regionBlocked: boolean };
+      expect(body.regionBlocked).toBe(blocked);
+    }
+  });
+
   it("refuses checkout for mainland-China IPs and waitlists idempotently", async () => {
     const cookie = await signIn("billing-buyer");
     const request = new Request(`${ORIGIN}/api/billing/checkout`, {

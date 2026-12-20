@@ -25,6 +25,9 @@ import {
   type UserPlanRow,
 } from "./billing-core";
 import type { AiPlan, AiQuotaWindow } from "@/features/ai/ai-models";
+import { requestCountry } from "@/lib/http/request-country";
+
+export { requestCountry };
 
 /**
  * Subscriptions (/pricing) via Waffo Pancake (Merchant of Record).
@@ -376,11 +379,12 @@ async function waffoClient(config: WaffoConfig) {
   });
 }
 
-/** Buyer country from Cloudflare request geography (server-side). */
-export function requestCountry(request: Request): string | null {
-  const cf = (request as Request & { cf?: { country?: string } }).cf;
-  return cf?.country ?? null;
-}
+/**
+ * Buyer country comes from `requestCountry`
+ * (`@/lib/http/request-country`): `request.cf` does not survive the
+ * hop into the App entrypoint, so the entry handler stamps the edge
+ * country into a header before forwarding.
+ */
 
 /**
  * Create a Waffo checkout for an annual one-time product. The amount

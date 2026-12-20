@@ -194,6 +194,14 @@
   cursor: default;
 }
 
+/* Mainland-China visitors: greyed out, not just faded accent. */
+.pricing-submit--blocked:disabled {
+  background: color-mix(in srgb, var(--fuwari-fg-50) 35%, transparent);
+  color: var(--fuwari-fg-75);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
 .pricing-login {
   margin-top: 18px;
 }

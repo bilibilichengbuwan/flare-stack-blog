@@ -50,10 +50,6 @@ export function primaryUrl(slug: string, primary: PrimaryDomain): string {
   return primary === "de5" ? de5Url(slug) : xyzUrl(slug);
 }
 
-export function altUrl(slug: string, primary: PrimaryDomain): string {
-  return primary === "de5" ? xyzUrl(slug) : de5Url(slug);
-}
-
 function parsePrimaryDomain(value: unknown): PrimaryDomain {
   return value === "de5" ? "de5" : "xyz";
 }
@@ -354,8 +350,6 @@ function sitePayload(
     slug: row.slug,
     primaryDomain: primary,
     url: primaryUrl(row.slug, primary),
-    altUrl: altUrl(row.slug, primary),
-    legacyUrl: de5Url(row.slug),
     status: row.status,
     reviewReason: row.reviewReason,
     sizeBytes: row.sizeBytes,
@@ -892,6 +886,7 @@ async function handlePublish(
     "publish",
     {
       slug,
+      primaryDomain: primary,
       ownerId: user.id,
       otherSitesBytes: otherBytes,
       maxFileBytes: benefits.hosting.fileBytes,
@@ -1011,8 +1006,6 @@ async function handlePublish(
     slug,
     primaryDomain: primary,
     url: primaryUrl(slug, primary),
-    altUrl: altUrl(slug, primary),
-    legacyUrl: de5Url(slug),
     status,
   });
 }

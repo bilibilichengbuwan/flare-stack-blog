@@ -11,8 +11,6 @@ interface Site {
   slug: string;
   primaryDomain?: "xyz" | "de5";
   url: string;
-  altUrl?: string;
-  legacyUrl?: string;
   status: "active" | "pending" | "rejected" | "disabled";
   reviewReason: string | null;
   sizeBytes: number;
@@ -114,12 +112,6 @@ function primaryAddress(site: Site): string {
   return site.primaryDomain === "de5"
     ? de5Address(site.slug)
     : xyzAddress(site.slug);
-}
-
-function altAddress(site: Site): string {
-  return site.primaryDomain === "de5"
-    ? xyzAddress(site.slug)
-    : de5Address(site.slug);
 }
 
 function statusLabel(copy: HostingCopy, status: Site["status"]): string {
@@ -621,7 +613,7 @@ export function HostingPage() {
           )}
           <a
             className={buttonClass({ variant: "regular" })}
-            href="https://chengbuwan.de5.net/hello/"
+            href="https://hello.host.chengbuwan.xyz/"
             target="_blank"
             rel="noreferrer"
           >
@@ -780,20 +772,6 @@ export function HostingPage() {
                                 >
                                   {primaryAddress(site)}
                                 </a>
-                                <span className="hosting-legacy">
-                                  {copy.altAddress}{" "}
-                                  <a
-                                    href={
-                                      site.altUrl ??
-                                      site.legacyUrl ??
-                                      `https://chengbuwan.de5.net/${site.slug}/`
-                                    }
-                                    target="_blank"
-                                    rel="noreferrer"
-                                  >
-                                    {altAddress(site)}
-                                  </a>
-                                </span>
                                 {site.reviewReason ? (
                                   <span className="hosting-card-reason">
                                     {site.reviewReason}
@@ -1139,12 +1117,6 @@ export function HostingPage() {
                             {domainChoice === "de5"
                               ? de5Address(slug.trim().toLowerCase())
                               : xyzAddress(slug.trim().toLowerCase())}
-                            <span className="hosting-legacy">
-                              {copy.altAddress}{" "}
-                              {domainChoice === "de5"
-                                ? xyzAddress(slug.trim().toLowerCase())
-                                : de5Address(slug.trim().toLowerCase())}
-                            </span>
                           </dd>
                         </div>
                         <div>

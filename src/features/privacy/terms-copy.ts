@@ -41,7 +41,7 @@ const ZH: PrivacyCopy = {
     {
       heading: "5. 免费主机",
       paragraphs: [
-        "免费主机向登录用户提供：每人最多 2 个站点，地址为自选前缀.host.chengbuwan.xyz（旧地址 chengbuwan.de5.net/前缀 同样可用）；网站文件合计 5MB、MySQL 数据库 5MB；支持 PHP 与绑定自己的域名（需按面板提示添加 CNAME 并验证解析）。站点文件与数据库保存在欧洲（阿姆斯特丹）服务器，经 Cloudflare CDN 对外访问。数据库只允许站点 PHP 本机连接，不开放远程连接；超限后数据库变为只读，文件超限的发布会被拒绝。",
+        "免费主机向登录用户提供：每人最多 2 个站点，地址二选一：自选前缀.host.chengbuwan.xyz 或 chengbuwan.de5.net/前缀，选哪个开通哪个；网站文件合计 5MB、MySQL 数据库 5MB；支持 PHP 与绑定自己的域名（需按面板提示添加 CNAME 并验证解析）。站点文件与数据库保存在欧洲（阿姆斯特丹）服务器，经 Cloudflare CDN 对外访问。数据库只允许站点 PHP 本机连接，不开放远程连接；超限后数据库变为只读，文件超限的发布会被拒绝。",
         "站点内容由发布者负责。严禁发布一切涉黄内容、赌博内容，以及诈骗、钓鱼、侵权、违禁品、黑产等任何违法内容；严禁利用 PHP 发送垃圾邮件、攻击或扫描他人系统、绕过隔离与限额。发布与更新会先经自动审核（关键词预筛 + 模型分类；免费版由欧洲服务器上的本地模型判定，Plus / Pro 走云端模型快速通道，判定标准相同），审核不通过的版本不会上线，不确定时进入人工审核。违规站点会被下线，账号会被封禁，站长无需事先通知。",
         "免费主机按「现状」提供，不承诺可用性与数据持久性；服务器故障或重置可能导致站点文件与数据库丢失，请自行备份。删除站点后文件从服务器移除；绑定域名时你应确保对该域名有合法使用权，域名争议或违规使用时站长可随时解绑。",
       ],
@@ -115,7 +115,7 @@ const EN: PrivacyCopy = {
     {
       heading: "5. Free hosting",
       paragraphs: [
-        "Free hosting for signed-in users: up to 2 sites per account at your-prefix.host.chengbuwan.xyz (legacy chengbuwan.de5.net/prefix also works); 5MB of site files in total and a 5MB MySQL database; PHP supported, custom domains supported (add the CNAME shown in the panel and verify DNS). Site files and databases live on a server in Europe (Amsterdam) and are served through the Cloudflare CDN. The database accepts local connections from your site's PHP only, never remote ones; over quota it becomes read-only, and over-quota publishes are refused.",
+        "Free hosting for signed-in users: up to 2 sites per account at your choice of your-prefix.host.chengbuwan.xyz or chengbuwan.de5.net/prefix (only the chosen address is enabled); 5MB of site files in total and a 5MB MySQL database; PHP supported, custom domains supported (add the CNAME shown in the panel and verify DNS). Site files and databases live on a server in Europe (Amsterdam) and are served through the Cloudflare CDN. The database accepts local connections from your site's PHP only, never remote ones; over quota it becomes read-only, and over-quota publishes are refused.",
         "Publishers are responsible for their site content. All pornographic content, gambling content, and any illegal content — fraud, phishing, infringement, contraband, black-market services and the like — is strictly prohibited, as is using PHP to send spam, attack or scan other systems, or bypass isolation and quotas. Publishes and updates pass automated review first (keyword prescreen plus model classification; Free is judged by a local model on the Europe server, Plus / Pro take a cloud-model fast lane under the same criteria); versions that fail never go live, and uncertain ones go to manual review. Violating sites are taken down and accounts banned, without prior notice.",
         "Free hosting is provided as is, with no promise of availability or data persistence; server failure or reset can lose site files and databases, so keep your own backups. Deleting a site removes its files from the server. When binding a domain you must have the right to use it; the owner may unbind it at any time over disputes or misuse.",
       ],

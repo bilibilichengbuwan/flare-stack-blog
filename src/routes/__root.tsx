@@ -20,6 +20,7 @@ import {
 import { documentThemeId } from "@/features/theme/utils/document-theme";
 import { previewViewerIsAdmin } from "@/features/theme/utils/preview-viewer";
 import { useThemePreviewLive } from "@/features/theme/utils/theme-preview-live";
+import { clientEnv } from "@/lib/env/client.env";
 import { getLocale } from "@/paraglide/runtime";
 import appCss from "@/styles.css?url";
 
@@ -79,6 +80,15 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
           name: "description",
           content: loaderData?.siteConfig?.description,
         },
+        // AdSense site-ownership verification, once the publisher ID is set.
+        ...(clientEnv().VITE_ADSENSE_CLIENT_ID
+          ? [
+              {
+                name: "google-adsense-account",
+                content: clientEnv().VITE_ADSENSE_CLIENT_ID,
+              },
+            ]
+          : []),
       ],
       links: [
         ...(loaderData?.siteConfig?.icons.faviconSvg

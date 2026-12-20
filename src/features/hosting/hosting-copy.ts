@@ -5,7 +5,7 @@
 const ZH = {
   title: "免费主机",
   intro:
-    "上传 HTML 或 PHP 站点，马上拿到 chengbuwan.de5.net/你的后缀 这样的地址。带 MySQL 数据库，能绑自己的域名，文件存在欧洲服务器，前面有 CDN 缓存。",
+    "上传 HTML 或 PHP 站点，马上拿到 你的前缀.host.chengbuwan.xyz 这样的免费域名地址。带 MySQL 数据库，能绑自己的域名，文件存在欧洲服务器，前面有 CDN 缓存。",
   facts: [
     ["2 个站点", "每人最多建 2 个"],
     ["文件 5MB", "所有站点合计"],
@@ -47,8 +47,8 @@ const ZH = {
   confirmRemove: "确认删除",
   cancel: "取消",
   publishTitle: "发布站点",
-  slugLabel: "站点后缀",
-  slugHint: "小写字母、数字、连字符、下划线，1-32 个字符，纯数字也可以，如 1。",
+  slugLabel: "站点前缀（免费域名）",
+  slugHint: "小写字母、数字、连字符，1-32 个字符，纯数字也可以，如 1。旧地址 chengbuwan.de5.net/前缀 同样能打开。",
   slugChecking: "检查中…",
   modeUpload: "上传文件",
   modePaste: "粘贴代码",
@@ -137,7 +137,7 @@ const ZH = {
 const EN: typeof ZH = {
   title: "Free Hosting",
   intro:
-    "Upload an HTML or PHP site and get an address like chengbuwan.de5.net/your-name. MySQL included, custom domains supported, files on a Europe server behind a CDN cache.",
+    "Upload an HTML or PHP site and get a free address like your-name.host.chengbuwan.xyz. MySQL included, custom domains supported, files on a Europe server behind a CDN cache.",
   facts: [
     ["2 sites", "per account"],
     ["5MB files", "across all sites"],
@@ -179,9 +179,9 @@ const EN: typeof ZH = {
   confirmRemove: "Delete",
   cancel: "Cancel",
   publishTitle: "Publish a site",
-  slugLabel: "Site suffix",
+  slugLabel: "Site prefix (free domain)",
   slugHint:
-    "Lowercase letters, digits, hyphens, underscores, 1-32 chars. Pure numbers work, e.g. 1.",
+    "Lowercase letters, digits and hyphens, 1-32 chars. Pure numbers work, e.g. 1. The legacy chengbuwan.de5.net/prefix address keeps working too.",
   slugChecking: "Checking…",
   modeUpload: "Upload file",
   modePaste: "Paste code",

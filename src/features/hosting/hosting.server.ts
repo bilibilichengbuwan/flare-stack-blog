@@ -32,6 +32,8 @@ import { serverEnv } from "@/lib/env/server.env";
  */
 
 export const HOSTING_DOMAIN = "chengbuwan.de5.net";
+/** Free subdomain per site: <slug>.host.chengbuwan.xyz (EdgeOne wildcard). */
+export const HOSTING_FREE_DOMAIN = "host.chengbuwan.xyz";
 /** Free-plan defaults; live limits come from subscription settings. */
 export const MAX_SITES = 2;
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -299,13 +301,18 @@ export async function originChallenge(
   return res.status === 200;
 }
 
-function slugError(slug: string): string | null {
+function slugError(slug: string, allowUnderscore = false): string | null {
   if (!SLUG_RE.test(slug)) {
-    return "后缀只能用小写字母、数字、连字符和下划线，1-32 个字符，且以字母或数字开头。";
+    return "前缀只能用小写字母、数字和连字符，1-32 个字符，且以字母或数字开头。";
   }
-  if (RESERVED.has(slug)) return "这个后缀是系统保留字，换一个吧。";
+  // The free address is a subdomain label, which cannot contain "_".
+  // Existing underscore sites keep working on the legacy de5 address.
+  if (!allowUnderscore && slug.includes("_")) {
+    return "前缀不能带下划线（免费域名是子域名），换成连字符吧。";
+  }
+  if (RESERVED.has(slug)) return "这个前缀是系统保留字，换一个吧。";
   if (SENSITIVE.some((w) => slug.includes(w))) {
-    return "这个后缀包含敏感词，换一个吧。";
+    return "这个前缀包含敏感词，换一个吧。";
   }
   return null;
 }
@@ -316,7 +323,8 @@ function sitePayload(
 ) {
   return {
     slug: row.slug,
-    url: `https://${HOSTING_DOMAIN}/${row.slug}/`,
+    url: `https://${row.slug}.${HOSTING_FREE_DOMAIN}/`,
+    legacyUrl: `https://${HOSTING_DOMAIN}/${row.slug}/`,
     status: row.status,
     reviewReason: row.reviewReason,
     sizeBytes: row.sizeBytes,
@@ -398,14 +406,14 @@ async function handleCheckSlug(
   url: URL,
 ): Promise<Response> {
   const slug = (url.searchParams.get("slug") ?? "").toLowerCase();
-  const err = slugError(slug);
-  if (err) return json({ available: false, reason: err });
   const db = getDb(env);
   const existing = await db.query.hostedSite.findFirst({
     where: eq(hostedSite.slug, slug),
   });
+  const err = slugError(slug, Boolean(existing && existing.ownerId === user.id));
+  if (err) return json({ available: false, reason: err });
   if (existing && existing.ownerId !== user.id) {
-    return json({ available: false, reason: "这个后缀已被占用。" });
+    return json({ available: false, reason: "这个前缀已被占用。" });
   }
   return json({
     available: true,
@@ -737,7 +745,14 @@ async function handlePublish(
   > | null;
   if (!body) return fail("请求格式不对。");
   const slug = str(body.slug).toLowerCase().trim();
-  const err = slugError(slug);
+  const preDb = getDb(env);
+  const preExisting = await preDb.query.hostedSite.findFirst({
+    where: eq(hostedSite.slug, slug),
+  });
+  const err = slugError(
+    slug,
+    Boolean(preExisting && preExisting.ownerId === user.id),
+  );
   if (err) return fail(err);
   const benefits = await planBenefits(env, user.id);
   const collected = collectFiles(body, benefits.hosting.fileBytes);
@@ -754,7 +769,7 @@ async function handlePublish(
     where: eq(hostedSite.slug, slug),
   });
   if (taken && taken.ownerId !== user.id) {
-    return fail("这个后缀已被占用，换一个吧。", 409);
+    return fail("这个前缀已被占用，换一个吧。", 409);
   }
   if (!existing && mine.length >= benefits.hosting.sites) {
     return fail(
@@ -879,7 +894,8 @@ async function handlePublish(
     category,
     reason,
     slug,
-    url: `https://${HOSTING_DOMAIN}/${slug}/`,
+    url: `https://${slug}.${HOSTING_FREE_DOMAIN}/`,
+    legacyUrl: `https://${HOSTING_DOMAIN}/${slug}/`,
     status,
   });
 }
@@ -947,6 +963,8 @@ async function handleDomain(
     if (
       !DOMAIN_RE.test(domain) ||
       domain.endsWith(`.${HOSTING_DOMAIN}`) ||
+      domain.endsWith(`.${HOSTING_FREE_DOMAIN}`) ||
+      domain === HOSTING_FREE_DOMAIN ||
       domain === HOSTING_DOMAIN ||
       domain === "chengbuwan.com" ||
       domain.endsWith(".chengbuwan.com") ||

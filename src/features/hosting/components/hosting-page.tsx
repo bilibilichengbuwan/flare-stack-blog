@@ -10,6 +10,7 @@ import "./hosting.css";
 interface Site {
   slug: string;
   url: string;
+  legacyUrl?: string;
   status: "active" | "pending" | "rejected" | "disabled";
   reviewReason: string | null;
   sizeBytes: number;
@@ -452,7 +453,7 @@ export function HostingPage() {
                             target="_blank"
                             rel="noreferrer"
                           >
-                            chengbuwan.de5.net/{site.slug}
+                            {site.slug}.host.chengbuwan.xyz
                           </a>
                           <span
                             className="hosting-badge"
@@ -717,7 +718,6 @@ export function HostingPage() {
             <label className="hosting-field">
               <span>{copy.slugLabel}</span>
               <span className="hosting-slug-row">
-                <span className="hosting-slug-prefix">chengbuwan.de5.net/</span>
                 <input
                   value={slug}
                   onChange={(e) =>
@@ -728,6 +728,7 @@ export function HostingPage() {
                   autoCapitalize="none"
                   autoCorrect="off"
                 />
+                <span className="hosting-slug-prefix">.host.chengbuwan.xyz</span>
               </span>
               <small data-kind={slugState.kind}>
                 {slugState.text || copy.slugHint}

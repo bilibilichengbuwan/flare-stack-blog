@@ -1,0 +1,917 @@
+import { and, desc, eq, gte, ne } from "drizzle-orm";
+import { unzipSync } from "fflate";
+import { getAuth } from "@/lib/auth/auth.server";
+import { getDb } from "@/lib/db";
+import { user as userTable } from "@/lib/db/schema/auth.table";
+import {
+  hostedSite,
+  hostingMeta,
+  moderationLog,
+} from "@/lib/db/schema/hosting.table";
+import { serverEnv } from "@/lib/env/server.env";
+
+/**
+ * Free PHP hosting (/hosting). Metadata in D1; files, PHP-FPM pools and
+ * MySQL live on the Europe server (Altare). The sandbox maps no inbound
+ * HTTP port, so the origin registers its Cloudflare tunnel URL here
+ * (hosting_meta) and this Worker calls its token-guarded admin API
+ * through the tunnel. Public site traffic goes through the thin
+ * distribution Worker on chengbuwan.de5.net to the same origin.
+ *
+ * Publishing requires a signed-in, non-banned account. Every publish /
+ * update is moderated on Altare (keyword prescreen + local model)
+ * before the new version goes live; rejects keep the old version up.
+ */
+
+export const HOSTING_DOMAIN = "chengbuwan.de5.net";
+export const MAX_SITES = 2;
+export const MAX_FILE_BYTES = 5 * 1024 * 1024;
+export const MAX_DB_BYTES = 5 * 1024 * 1024;
+const MAX_FILES = 200;
+const PUBLISH_PER_HOUR = 10;
+
+const SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+const RESERVED = new Set([
+  "admin",
+  "api",
+  "assets",
+  "favicon.ico",
+  "robots.txt",
+  "www",
+  "mail",
+  "hosting",
+  "login",
+  "register",
+  "terms",
+  "privacy",
+  "ai",
+  "posts",
+  "post",
+  "moments",
+  "search",
+  "friend-links",
+  "__admin",
+  "__purge",
+  "sitemap.xml",
+  "health",
+  "static",
+  "cdn",
+  "ftp",
+  "mysql",
+  "phpmyadmin",
+  "chengbuwan",
+  "support",
+  "help",
+  "official",
+]);
+const SENSITIVE = [
+  "porn",
+  "sex",
+  "casino",
+  "bet365",
+  "gambling",
+  "phishing",
+  "login-verify",
+  "bank-login",
+  "free-money",
+  "色情",
+  "赌博",
+  "博彩",
+];
+const ALLOWED_EXT = new Set([
+  "html",
+  "htm",
+  "php",
+  "css",
+  "js",
+  "mjs",
+  "json",
+  "txt",
+  "md",
+  "xml",
+  "svg",
+  "png",
+  "jpg",
+  "jpeg",
+  "gif",
+  "webp",
+  "avif",
+  "ico",
+  "bmp",
+  "woff",
+  "woff2",
+  "ttf",
+  "otf",
+  "eot",
+  "mp3",
+  "mp4",
+  "webm",
+  "ogg",
+  "wav",
+  "pdf",
+  "csv",
+  "map",
+  "webmanifest",
+  "htaccess",
+]);
+
+function json(body: unknown, status = 200): Response {
+  return Response.json(body, {
+    status,
+    headers: { "cache-control": "no-store" },
+  });
+}
+
+function str(value: unknown, fallback = ""): string {
+  return typeof value === "string" ? value : fallback;
+}
+
+function fail(message: string, status = 400): Response {
+  return json({ error: message }, status);
+}
+
+interface SessionUser {
+  id: string;
+  role: string | null;
+}
+
+/** Signed-in non-banned user, or the refusal Response. Ban read from DB. */
+async function requireUser(
+  request: Request,
+  env: Env,
+): Promise<SessionUser | Response> {
+  try {
+    const db = getDb(env);
+    const auth = getAuth({ db, env });
+    const session = await auth.api.getSession({ headers: request.headers });
+    const userId = session?.user?.id;
+    if (!userId) {
+      return json(
+        { error: "请先登录再使用免费主机。", code: "LOGIN_REQUIRED" },
+        401,
+      );
+    }
+    const row = await db.query.user.findFirst({
+      where: eq(userTable.id, userId),
+      columns: { role: true, banned: true, banReason: true, banExpires: true },
+    });
+    if (
+      row?.banned &&
+      !(row.banExpires && row.banExpires.getTime() < Date.now())
+    ) {
+      const reason = row.banReason?.trim() || "违反服务条款";
+      return json(
+        { error: `您的账号已被封禁。理由：${reason}`, code: "BANNED_USER" },
+        403,
+      );
+    }
+    return { id: userId, role: row?.role ?? null };
+  } catch {
+    return json(
+      { error: "请先登录再使用免费主机。", code: "LOGIN_REQUIRED" },
+      401,
+    );
+  }
+}
+
+async function originUrl(env: Env): Promise<string | null> {
+  const db = getDb(env);
+  const row = await db.query.hostingMeta.findFirst({
+    where: eq(hostingMeta.key, "tunnel_url"),
+  });
+  return row?.value ?? null;
+}
+
+/** Call the Altare origin admin API through its tunnel. */
+async function originCall(
+  env: Env,
+  action: string,
+  body: unknown = {},
+  timeoutMs = 30_000,
+): Promise<{ status: number; data: Record<string, unknown> }> {
+  const base = await originUrl(env);
+  const token = serverEnv(env).AI_STORE_TOKEN;
+  if (!base || !token) {
+    return { status: 503, data: { error: "欧洲服务器暂时连不上，稍后再试。" } };
+  }
+  try {
+    const res = await fetch(`${base}/__admin/${action}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const data = (await res.json().catch(() => ({}))) as Record<
+      string,
+      unknown
+    >;
+    return { status: res.status, data };
+  } catch (error) {
+    console.log(
+      `hosting origin ${action} failed err=${error instanceof Error ? error.message : "unknown"}`,
+    );
+    return { status: 503, data: { error: "欧洲服务器暂时连不上，稍后再试。" } };
+  }
+}
+
+function slugError(slug: string): string | null {
+  if (!SLUG_RE.test(slug)) {
+    return "后缀只能用小写字母、数字、连字符和下划线，1-32 个字符，且以字母或数字开头。";
+  }
+  if (RESERVED.has(slug)) return "这个后缀是系统保留字，换一个吧。";
+  if (SENSITIVE.some((w) => slug.includes(w))) {
+    return "这个后缀包含敏感词，换一个吧。";
+  }
+  return null;
+}
+
+function sitePayload(row: typeof hostedSite.$inferSelect) {
+  return {
+    slug: row.slug,
+    url: `https://${HOSTING_DOMAIN}/${row.slug}/`,
+    status: row.status,
+    reviewReason: row.reviewReason,
+    sizeBytes: row.sizeBytes,
+    fileCount: row.fileCount,
+    views: row.views,
+    customDomain: row.customDomain,
+    domainStatus: row.domainStatus,
+    createdAt: row.createdAt.getTime(),
+    updatedAt: row.updatedAt.getTime(),
+  };
+}
+
+async function handleMe(user: SessionUser, env: Env): Promise<Response> {
+  const db = getDb(env);
+  // Best-effort view-count sync from the origin.
+  const stats = await originCall(env, "stats", {}, 8_000);
+  const originSites = (stats.data.sites ?? {}) as Record<
+    string,
+    { views?: number }
+  >;
+  const rows = await db.query.hostedSite.findMany({
+    where: eq(hostedSite.ownerId, user.id),
+    orderBy: desc(hostedSite.createdAt),
+  });
+  for (const row of rows) {
+    const views = originSites[row.slug]?.views;
+    if (typeof views === "number" && views !== row.views) {
+      row.views = views;
+      await db
+        .update(hostedSite)
+        .set({ views })
+        .where(eq(hostedSite.id, row.id));
+    }
+  }
+  const dbInfo = await originCall(env, "db-info", { ownerId: user.id }, 8_000);
+  const health = await originCall(env, "health", {}, 8_000);
+  return json({
+    sites: rows.map(sitePayload),
+    usage: {
+      sites: rows.length,
+      maxSites: MAX_SITES,
+      fileBytes: rows.reduce((sum, r) => sum + r.sizeBytes, 0),
+      maxFileBytes: MAX_FILE_BYTES,
+      dbBytes: typeof dbInfo.data.size === "number" ? dbInfo.data.size : 0,
+      maxDbBytes: MAX_DB_BYTES,
+      dbReadonly: dbInfo.data.readonly === true,
+    },
+    database: dbInfo.data.exists
+      ? {
+          host: "127.0.0.1",
+          port: 3307,
+          name: dbInfo.data.db,
+          user: dbInfo.data.user,
+        }
+      : null,
+    phpVersion: typeof health.data.php === "string" ? health.data.php : null,
+    originOk: stats.status === 200,
+  });
+}
+
+async function handleCheckSlug(
+  user: SessionUser,
+  env: Env,
+  url: URL,
+): Promise<Response> {
+  const slug = (url.searchParams.get("slug") ?? "").toLowerCase();
+  const err = slugError(slug);
+  if (err) return json({ available: false, reason: err });
+  const db = getDb(env);
+  const existing = await db.query.hostedSite.findFirst({
+    where: eq(hostedSite.slug, slug),
+  });
+  if (existing && existing.ownerId !== user.id) {
+    return json({ available: false, reason: "这个后缀已被占用。" });
+  }
+  return json({
+    available: true,
+    mine: Boolean(existing),
+    reason: existing ? "这是你已有的站点，发布会更新它。" : "可用",
+  });
+}
+
+interface PublishFile {
+  path: string;
+  data: Uint8Array;
+}
+
+function base64ToBytes(b64: string): Uint8Array | null {
+  try {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  } catch {
+    return null;
+  }
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let bin = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+/** Normalize the three publish modes into a file list, or an error. */
+function collectFiles(body: Record<string, unknown>): PublishFile[] | string {
+  const mode = body.mode;
+  if (mode === "paste") {
+    const code = typeof body.code === "string" ? body.code : "";
+    if (!code.trim()) return "先粘贴你的 HTML / PHP 代码。";
+    const ext = body.codeType === "php" ? "php" : "html";
+    return [{ path: `index.${ext}`, data: new TextEncoder().encode(code) }];
+  }
+  const content = typeof body.contentB64 === "string" ? body.contentB64 : "";
+  const bytes = base64ToBytes(content);
+  if (!bytes || bytes.length === 0) return "文件内容为空或损坏。";
+  if (mode === "single") {
+    const name = str(body.fileName).toLowerCase();
+    const ext = name.split(".").pop() ?? "";
+    if (ext !== "html" && ext !== "htm" && ext !== "php") {
+      return "单个文件只支持 .html 或 .php，多文件请打包 zip 上传。";
+    }
+    return [{ path: `index.${ext === "htm" ? "html" : ext}`, data: bytes }];
+  }
+  if (mode === "zip") {
+    if (bytes.length > 8 * 1024 * 1024) return "zip 文件超过 8MB。";
+    let entries: Record<string, Uint8Array>;
+    try {
+      entries = unzipSync(bytes);
+    } catch {
+      return "zip 解压失败，确认文件没损坏。";
+    }
+    const files: PublishFile[] = [];
+    for (const [rawPath, data] of Object.entries(entries)) {
+      const path = rawPath.replace(/\\/g, "/").replace(/^\.\//, "");
+      if (!path || path.endsWith("/") || path.includes("__MACOSX/")) continue;
+      files.push({ path, data });
+    }
+    // A single top-level folder wrapping everything is unwrapped.
+    const tops = new Set(files.map((f) => f.path.split("/")[0]));
+    if (
+      tops.size === 1 &&
+      files.every((f) => f.path.includes("/")) &&
+      !files.some((f) => f.path === "index.html" || f.path === "index.php")
+    ) {
+      const prefix = `${[...tops][0]}/`;
+      for (const f of files) f.path = f.path.slice(prefix.length);
+    }
+    return files;
+  }
+  return "发布方式不对。";
+}
+
+function validateFiles(files: PublishFile[]): string | null {
+  if (files.length === 0) return "没有可发布的文件。";
+  if (files.length > MAX_FILES) return `文件数超过 ${MAX_FILES} 个。`;
+  let total = 0;
+  for (const f of files) {
+    const parts = f.path.split("/");
+    if (
+      f.path.startsWith("/") ||
+      parts.some(
+        (p) => p === "" || p === "." || p === ".." || p.startsWith("."),
+      )
+    ) {
+      return `非法路径：${f.path}`;
+    }
+    const ext = (parts[parts.length - 1].split(".").pop() ?? "").toLowerCase();
+    if (!ALLOWED_EXT.has(ext)) {
+      return `不支持的文件类型：${f.path}（只允许网页静态文件与 PHP）`;
+    }
+    total += f.data.length;
+  }
+  if (total > MAX_FILE_BYTES) return "站点文件总大小超过 5MB。";
+  if (
+    !files.some((f) =>
+      ["index.html", "index.htm", "index.php"].includes(f.path),
+    )
+  ) {
+    return "缺少入口文件 index.html 或 index.php（放在 zip 根目录）。";
+  }
+  return null;
+}
+
+async function handlePublish(
+  user: SessionUser,
+  env: Env,
+  request: Request,
+): Promise<Response> {
+  const body = (await request.json().catch(() => null)) as Record<
+    string,
+    unknown
+  > | null;
+  if (!body) return fail("请求格式不对。");
+  const slug = str(body.slug)
+    .toLowerCase()
+    .trim();
+  const err = slugError(slug);
+  if (err) return fail(err);
+  const collected = collectFiles(body);
+  if (typeof collected === "string") return fail(collected);
+  const invalid = validateFiles(collected);
+  if (invalid) return fail(invalid);
+
+  const db = getDb(env);
+  const mine = await db.query.hostedSite.findMany({
+    where: eq(hostedSite.ownerId, user.id),
+  });
+  const existing = mine.find((r) => r.slug === slug);
+  const taken = await db.query.hostedSite.findFirst({
+    where: eq(hostedSite.slug, slug),
+  });
+  if (taken && taken.ownerId !== user.id) {
+    return fail("这个后缀已被占用，换一个吧。", 409);
+  }
+  if (!existing && mine.length >= MAX_SITES) {
+    return fail(`免费版最多 ${MAX_SITES} 个站点，先删掉一个再发布。`, 409);
+  }
+  const otherBytes = mine
+    .filter((r) => r.slug !== slug)
+    .reduce((sum, r) => sum + r.sizeBytes, 0);
+  const total = collected.reduce((sum, f) => sum + f.data.length, 0);
+  if (total + otherBytes > MAX_FILE_BYTES) {
+    return fail("文件总空间超过 5MB（所有站点合计），精简后再发布。");
+  }
+  const hourAgo = new Date(Date.now() - 3600_000);
+  const recent = await db.query.moderationLog.findMany({
+    where: and(
+      eq(moderationLog.ownerId, user.id),
+      gte(moderationLog.createdAt, hourAgo),
+    ),
+  });
+  if (recent.length >= PUBLISH_PER_HOUR) {
+    return fail(
+      `发布太频繁了，每小时最多 ${PUBLISH_PER_HOUR} 次，稍后再试。`,
+      429,
+    );
+  }
+
+  // Moderation runs on Altare and can take a while on the local model.
+  const res = await originCall(
+    env,
+    "publish",
+    {
+      slug,
+      ownerId: user.id,
+      otherSitesBytes: otherBytes,
+      files: collected.map((f) => ({
+        path: f.path,
+        contentB64: bytesToBase64(f.data),
+      })),
+    },
+    180_000,
+  );
+  if (res.status !== 200) {
+    return fail(
+      typeof res.data.error === "string"
+        ? res.data.error
+        : "发布失败，稍后再试。",
+      res.status === 400 ? 400 : 503,
+    );
+  }
+  const verdict = str(res.data.verdict, "pending");
+  const category = str(res.data.category, "unsure");
+  const reason = str(res.data.reason);
+  await db.insert(moderationLog).values({
+    slug,
+    ownerId: user.id,
+    verdict,
+    category,
+    detail: str(res.data.detail),
+  });
+  const now = new Date();
+  const status =
+    verdict === "pass"
+      ? existing?.status === "disabled"
+        ? "disabled"
+        : "active"
+      : verdict === "pending"
+        ? existing && existing.status === "active"
+          ? "active"
+          : "pending"
+        : existing && existing.status === "active"
+          ? "active"
+          : "rejected";
+  const values = {
+    status: status as "active" | "pending" | "rejected" | "disabled",
+    reviewReason: verdict === "pass" ? null : reason || "内容审核未通过",
+    sizeBytes: verdict === "reject" && existing ? existing.sizeBytes : total,
+    fileCount:
+      verdict === "reject" && existing ? existing.fileCount : collected.length,
+    updatedAt: now,
+  };
+  if (existing) {
+    await db
+      .update(hostedSite)
+      .set(values)
+      .where(eq(hostedSite.id, existing.id));
+  } else {
+    await db.insert(hostedSite).values({
+      slug,
+      ownerId: user.id,
+      ...values,
+      createdAt: now,
+    });
+  }
+  if (verdict === "pass") {
+    // Drop the cached entry page so the new version shows at once;
+    // static assets keep their short TTL.
+    const token = serverEnv(env).AI_STORE_TOKEN;
+    if (token) {
+      await fetch(`https://${HOSTING_DOMAIN}/__purge/${slug}`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(5_000),
+      }).catch(() => undefined);
+    }
+  }
+  return json({
+    verdict,
+    category,
+    reason,
+    slug,
+    url: `https://${HOSTING_DOMAIN}/${slug}/`,
+    status,
+  });
+}
+
+async function ownSite(user: SessionUser, env: Env, slug: string) {
+  const db = getDb(env);
+  const row = await db.query.hostedSite.findFirst({
+    where: eq(hostedSite.slug, slug),
+  });
+  if (!row || row.ownerId !== user.id) return null;
+  return row;
+}
+
+async function handleDelete(
+  user: SessionUser,
+  env: Env,
+  request: Request,
+): Promise<Response> {
+  const body = (await request.json().catch(() => ({}))) as Record<
+    string,
+    unknown
+  >;
+  const slug = str(body.slug).toLowerCase();
+  const row = await ownSite(user, env, slug);
+  if (!row) return fail("站点不存在。", 404);
+  const res = await originCall(env, "delete", { slug });
+  if (res.status !== 200) return fail("删除失败，稍后再试。", 503);
+  const db = getDb(env);
+  await db.delete(hostedSite).where(eq(hostedSite.id, row.id));
+  return json({ ok: true });
+}
+
+const DOMAIN_RE =
+  /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
+
+async function handleDomain(
+  user: SessionUser,
+  env: Env,
+  request: Request,
+  action: string,
+): Promise<Response> {
+  const body = (await request.json().catch(() => ({}))) as Record<
+    string,
+    unknown
+  >;
+  const slug = str(body.slug).toLowerCase();
+  const row = await ownSite(user, env, slug);
+  if (!row) return fail("站点不存在。", 404);
+  const db = getDb(env);
+  if (action === "domain-remove") {
+    await originCall(env, "domain", { slug, domain: null });
+    await db
+      .update(hostedSite)
+      .set({ customDomain: null, domainStatus: null, updatedAt: new Date() })
+      .where(eq(hostedSite.id, row.id));
+    return json({ ok: true });
+  }
+  if (action === "domain") {
+    const domain = str(body.domain)
+      .toLowerCase()
+      .trim();
+    if (
+      !DOMAIN_RE.test(domain) ||
+      domain.endsWith(`.${HOSTING_DOMAIN}`) ||
+      domain === HOSTING_DOMAIN
+    ) {
+      return fail("域名格式不对，填你自己的域名，如 www.example.com。");
+    }
+    const taken = await db.query.hostedSite.findFirst({
+      where: and(
+        eq(hostedSite.customDomain, domain),
+        ne(hostedSite.id, row.id),
+      ),
+    });
+    if (taken) return fail("这个域名已被其他站点绑定。", 409);
+    await db
+      .update(hostedSite)
+      .set({
+        customDomain: domain,
+        domainStatus: "pending_dns",
+        updatedAt: new Date(),
+      })
+      .where(eq(hostedSite.id, row.id));
+    return json({
+      ok: true,
+      domain,
+      domainStatus: "pending_dns",
+      instruction: `在你的域名 DNS 里添加 CNAME 记录：${domain} → ${HOSTING_DOMAIN}，然后回来点「验证解析」。`,
+    });
+  }
+  // domain-verify: the CNAME must point at the hosting domain.
+  if (!row.customDomain) return fail("先填写要绑定的域名。");
+  let points = false;
+  try {
+    const res = await fetch(
+      `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(row.customDomain)}&type=CNAME`,
+      { headers: { accept: "application/dns-json" } },
+    );
+    const data = (await res.json()) as {
+      Answer?: Array<{ data?: string }>;
+    };
+    points = (data.Answer ?? []).some(
+      (a) => (a.data ?? "").replace(/\.$/, "").toLowerCase() === HOSTING_DOMAIN,
+    );
+  } catch {
+    points = false;
+  }
+  if (!points) {
+    return json({
+      ok: false,
+      domainStatus: "pending_dns",
+      message: `还没查到 ${row.customDomain} 的 CNAME 指向 ${HOSTING_DOMAIN}，DNS 生效可能要等几分钟。`,
+    });
+  }
+  // DNS proven: sync the Host map to the origin. The TLS hostname is
+  // provisioned on the CDN side; until then status stays activating.
+  await originCall(env, "domain", { slug, domain: row.customDomain });
+  const status =
+    row.domainStatus === "active" ? "active" : "pending_activation";
+  await db
+    .update(hostedSite)
+    .set({ domainStatus: status, updatedAt: new Date() })
+    .where(eq(hostedSite.id, row.id));
+  return json({
+    ok: true,
+    domainStatus: status,
+    message:
+      status === "active"
+        ? "域名已生效。"
+        : "解析验证通过，证书签发中，通常几分钟内生效。",
+  });
+}
+
+async function handleDb(
+  user: SessionUser,
+  env: Env,
+  action: string,
+): Promise<Response> {
+  const res = await originCall(
+    env,
+    action === "db-reset-password" ? "db-reset-password" : "db-ensure",
+    { ownerId: user.id },
+  );
+  if (res.status !== 200) {
+    return fail(
+      typeof res.data.error === "string" ? res.data.error : "数据库操作失败。",
+      503,
+    );
+  }
+  return json({
+    host: "127.0.0.1",
+    port: 3307,
+    name: res.data.db,
+    user: res.data.user,
+    password: res.data.password,
+    sizeBytes: res.data.size,
+    maxDbBytes: MAX_DB_BYTES,
+    readonly: res.data.readonly === true,
+    note: "数据库只允许站点 PHP 本机连接（127.0.0.1:3307），不开放远程连接。",
+  });
+}
+
+// ------------------------------------------------------------------ admin
+async function handleAdmin(
+  user: SessionUser,
+  env: Env,
+  request: Request,
+  action: string,
+  url: URL,
+): Promise<Response> {
+  if (user.role !== "admin") return fail("需要管理员权限。", 403);
+  const db = getDb(env);
+  if (action === "admin/sites") {
+    const search = (url.searchParams.get("search") ?? "").toLowerCase();
+    const status = url.searchParams.get("status") ?? "";
+    const rows = await db.query.hostedSite.findMany({
+      orderBy: desc(hostedSite.updatedAt),
+      limit: 200,
+    });
+    const owners = new Map<string, { name: string; email: string }>();
+    for (const row of rows) {
+      if (!owners.has(row.ownerId)) {
+        const owner = await db.query.user.findFirst({
+          where: eq(userTable.id, row.ownerId),
+          columns: { name: true, email: true },
+        });
+        owners.set(row.ownerId, {
+          name: owner?.name ?? "",
+          email: owner?.email ?? row.ownerId,
+        });
+      }
+    }
+    const items = rows
+      .filter(
+        (r) =>
+          (!status || r.status === status) &&
+          (!search ||
+            r.slug.includes(search) ||
+            (owners.get(r.ownerId)?.email ?? "").includes(search) ||
+            (r.customDomain ?? "").includes(search)),
+      )
+      .map((r) => ({
+        ...sitePayload(r),
+        ownerName: owners.get(r.ownerId)?.name ?? "",
+        ownerEmail: owners.get(r.ownerId)?.email ?? "",
+      }));
+    return json({ items });
+  }
+  if (action === "admin/moderation-log") {
+    const rows = await db.query.moderationLog.findMany({
+      orderBy: desc(moderationLog.createdAt),
+      limit: 100,
+    });
+    return json({
+      items: rows.map((r) => ({
+        id: r.id,
+        slug: r.slug,
+        verdict: r.verdict,
+        category: r.category,
+        detail: r.detail,
+        createdAt: r.createdAt.getTime(),
+      })),
+    });
+  }
+  const body = (await request.json().catch(() => ({}))) as Record<
+    string,
+    unknown
+  >;
+  const slug = str(body.slug).toLowerCase();
+  const row = await db.query.hostedSite.findFirst({
+    where: eq(hostedSite.slug, slug),
+  });
+  if (!row) return fail("站点不存在。", 404);
+  if (action === "admin/set-status") {
+    const status = body.status === "disabled" ? "disabled" : "active";
+    const res = await originCall(env, "set-status", { slug, status });
+    if (res.status !== 200) return fail("操作失败，稍后再试。", 503);
+    await db
+      .update(hostedSite)
+      .set({ status, updatedAt: new Date() })
+      .where(eq(hostedSite.id, row.id));
+    return json({ ok: true, status });
+  }
+  if (action === "admin/delete") {
+    const res = await originCall(env, "delete", { slug });
+    if (res.status !== 200) return fail("删除失败，稍后再试。", 503);
+    await db.delete(hostedSite).where(eq(hostedSite.id, row.id));
+    return json({ ok: true });
+  }
+  if (action === "admin/review") {
+    const approve = body.approve === true;
+    const res = await originCall(env, "review-decision", { slug, approve });
+    if (res.status !== 200) {
+      return fail(
+        typeof res.data.error === "string" ? res.data.error : "操作失败。",
+        503,
+      );
+    }
+    const status = approve
+      ? row.status === "disabled"
+        ? "disabled"
+        : "active"
+      : row.status === "active"
+        ? "active"
+        : "rejected";
+    await db
+      .update(hostedSite)
+      .set({
+        status,
+        reviewReason: approve ? null : "人工审核未通过",
+        updatedAt: new Date(),
+      })
+      .where(eq(hostedSite.id, row.id));
+    await db.insert(moderationLog).values({
+      slug,
+      ownerId: row.ownerId,
+      verdict: approve ? "manual-pass" : "manual-reject",
+      category: "manual",
+      detail: "管理员人工审核",
+    });
+    return json({ ok: true, status });
+  }
+  if (action === "admin/domain-activate") {
+    if (!row.customDomain) return fail("该站点没有绑定域名。");
+    await originCall(env, "domain", { slug, domain: row.customDomain });
+    await db
+      .update(hostedSite)
+      .set({ domainStatus: "active", updatedAt: new Date() })
+      .where(eq(hostedSite.id, row.id));
+    return json({ ok: true, domainStatus: "active" });
+  }
+  return fail("未知操作。", 404);
+}
+
+// ------------------------------------------------------------------ entry
+export async function handleHosting(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const url = new URL(request.url);
+  const action = url.pathname.replace(/^\/api\/hosting\/?/, "");
+
+  if (action === "tunnel-register") {
+    const token = serverEnv(env).AI_STORE_TOKEN;
+    if (!token || request.headers.get("authorization") !== `Bearer ${token}`) {
+      return fail("unauthorized", 401);
+    }
+    const body = (await request.json().catch(() => ({}))) as Record<
+      string,
+      unknown
+    >;
+    const tunnel = str(body.url);
+    if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(tunnel)) {
+      return fail("bad url");
+    }
+    const db = getDb(env);
+    await db
+      .insert(hostingMeta)
+      .values({ key: "tunnel_url", value: tunnel, updatedAt: new Date() })
+      .onConflictDoUpdate({
+        target: hostingMeta.key,
+        set: { value: tunnel, updatedAt: new Date() },
+      });
+    return json({ ok: true });
+  }
+
+  const user = await requireUser(request, env);
+  if (user instanceof Response) return user;
+
+  if (action === "me" && request.method === "GET") return handleMe(user, env);
+  if (action === "check-slug" && request.method === "GET") {
+    return handleCheckSlug(user, env, url);
+  }
+  if (action === "publish" && request.method === "POST") {
+    return handlePublish(user, env, request);
+  }
+  if (action === "delete" && request.method === "POST") {
+    return handleDelete(user, env, request);
+  }
+  if (
+    ["domain", "domain-verify", "domain-remove"].includes(action) &&
+    request.method === "POST"
+  ) {
+    return handleDomain(user, env, request, action);
+  }
+  if (
+    ["db-ensure", "db-reset-password"].includes(action) &&
+    request.method === "POST"
+  ) {
+    return handleDb(user, env, action);
+  }
+  if (action.startsWith("admin/")) {
+    return handleAdmin(user, env, request, action, url);
+  }
+  return fail("未知操作。", 404);
+}

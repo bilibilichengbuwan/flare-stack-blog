@@ -49,31 +49,39 @@ const ZH: PrivacyCopy = {
       ],
     },
     {
-      heading: "5. 服务器日志",
+      heading: "5. 免费主机",
+      paragraphs: [
+        "使用 /hosting 免费主机时，你发布的站点文件与 MySQL 数据库保存在站长位于欧洲（阿姆斯特丹）的服务器上，站点元数据（后缀、状态、访问量、绑定域名）保存在本站数据库。站点经 Cloudflare CDN 对外提供访问，访客访问站点时产生常规边缘日志。",
+        "发布与更新站点时，站点文本内容会经自动审核扫描：先做关键词预筛，再由同一台欧洲服务器上的本地模型分类判定；审核判定与理由会记录在后台供复核，内容不会因此发送给第三方 AI 服务商。审核不通过的版本不会上线。",
+        "你可以在托管面板随时删除站点，删除后站点文件从欧洲服务器一并移除；数据库连接信息只在你登录后于面板显示。服务器存在故障或重置导致数据丢失的可能，请自行保留站点与数据库的副本。",
+      ],
+    },
+    {
+      heading: "6. 服务器日志",
       paragraphs: [
         "本站经 Cloudflare 提供服务，Cloudflare 的边缘网络会产生常规访问日志（IP 地址、User-Agent、请求时间等），用于安全防护与故障排查，保留期限遵循 Cloudflare 的政策。",
       ],
     },
     {
-      heading: "6. 本地存储",
+      heading: "7. 本地存储",
       paragraphs: [
         "本站会在你的浏览器本地保存少量偏好设置（如深浅色模式、主题色相），仅用于让页面按你的习惯显示，不会上传到服务器做画像。",
       ],
     },
     {
-      heading: "7. 信息的使用与共享",
+      heading: "8. 信息的使用与共享",
       paragraphs: [
         "收集的信息仅用于：网站运行与安全、访问统计、账号登录、评论展示、免费 AI 服务与额度管理。本站不出售个人信息。涉及的服务商包括：Cloudflare（托管与网络）、邮件发送服务（登录验证码与账号通知）、GitHub（仅当你选择 GitHub 登录时）、第三方 AI 服务商（仅处理你提交给 AI 的内容）。",
       ],
     },
     {
-      heading: "8. 你的权利",
+      heading: "9. 你的权利",
       paragraphs: [
         "你可以在 AI 页面自行删除对话记录；也可以随时联系站长，要求查询、更正或删除你的账号及相关数据（如评论、对话与用量记录）。联系邮箱：chengbuwan@chengbuwan.com。",
       ],
     },
     {
-      heading: "9. 政策更新",
+      heading: "10. 政策更新",
       paragraphs: [
         "本政策如有变更，会在本页更新并注明日期。继续使用本站即表示你接受更新后的政策。",
       ],
@@ -114,31 +122,39 @@ const EN: PrivacyCopy = {
       ],
     },
     {
-      heading: "5. Server logs",
+      heading: "5. Free hosting",
+      paragraphs: [
+        "When you use the /hosting free hosting, your site files and MySQL database are stored on the owner's server in Europe (Amsterdam); site metadata (suffix, status, view counts, bound domain) is kept in this site's database. Sites are served through the Cloudflare CDN, and visits generate standard edge logs.",
+        "When you publish or update a site, its text content is scanned by automated review: a keyword prescreen, then classification by a local model on the same Europe server. Verdicts and reasons are logged in the admin panel for review; content is not sent to third-party AI providers for this. Versions that fail review never go live.",
+        "You can delete a site in the hosting panel at any time, which removes its files from the Europe server. Database credentials are shown only to you, signed in, in the panel. Server failure or reset can lose data, so keep your own copy of your site and database.",
+      ],
+    },
+    {
+      heading: "6. Server logs",
       paragraphs: [
         "This site is served through Cloudflare. Cloudflare's edge network generates standard access logs (IP address, User-Agent, request time) for security and troubleshooting, retained according to Cloudflare's policies.",
       ],
     },
     {
-      heading: "6. Local storage",
+      heading: "7. Local storage",
       paragraphs: [
         "This site stores a few preferences in your browser (such as color scheme and theme hue) purely so pages render the way you like. They are not uploaded or used for profiling.",
       ],
     },
     {
-      heading: "7. Use and sharing",
+      heading: "8. Use and sharing",
       paragraphs: [
         "Collected information is used only for: running and securing the site, analytics, sign-in, displaying comments, and running the free AI service and its quotas. This site does not sell personal information. Service providers involved are Cloudflare (hosting and network), an email delivery service (sign-in codes and account notices), GitHub (only if you choose GitHub sign-in), and third-party AI providers (only processing what you submit to the AI).",
       ],
     },
     {
-      heading: "8. Your rights",
+      heading: "9. Your rights",
       paragraphs: [
         "You can delete your chat history yourself on the AI page, and you may contact the site owner at any time to access, correct, or delete your account and related data (such as comments, chats, and usage records). Contact: chengbuwan@chengbuwan.com.",
       ],
     },
     {
-      heading: "9. Changes to this policy",
+      heading: "10. Changes to this policy",
       paragraphs: [
         "If this policy changes, the updated version will be posted on this page with its date. Continued use of this site means you accept the updated policy.",
       ],

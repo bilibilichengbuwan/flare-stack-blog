@@ -24,6 +24,7 @@ import { Route as PublicAuthRouteRouteImport } from './routes/_public/_auth/rout
 import { Route as PublicUserRouteRouteImport } from './routes/_public/_user/route'
 import { Route as PublicAiRouteImport } from './routes/_public/ai'
 import { Route as PublicFriendLinksRouteImport } from './routes/_public/friend-links'
+import { Route as PublicHostingRouteImport } from './routes/_public/hosting'
 import { Route as PublicPostsRouteImport } from './routes/_public/posts'
 import { Route as PublicPrivacyRouteImport } from './routes/_public/privacy'
 import { Route as PublicSearchRouteImport } from './routes/_public/search'
@@ -34,6 +35,7 @@ import { Route as AdminSplatRouteImport } from './routes/admin/$'
 import { Route as AdminAccessRouteRouteImport } from './routes/admin/access/route'
 import { Route as AdminAiUsersRouteImport } from './routes/admin/ai-users'
 import { Route as AdminCommentsRouteImport } from './routes/admin/comments'
+import { Route as AdminHostingRouteImport } from './routes/admin/hosting'
 import { Route as AdminMutedUsersRouteImport } from './routes/admin/muted-users'
 import { Route as AdminPersonalizeRouteImport } from './routes/admin/personalize'
 import { Route as AdminPostsRouteRouteImport } from './routes/admin/posts/route'
@@ -73,6 +75,7 @@ import { Route as ApiAiImageRouteImport } from './routes/api.ai.image'
 import { Route as ApiAiQuotaRouteImport } from './routes/api.ai.quota'
 import { Route as ApiAiRelayRouteImport } from './routes/api.ai.relay'
 import { Route as ApiAuthSplatRouteImport } from './routes/api.auth.$'
+import { Route as ApiHostingSplatRouteImport } from './routes/api.hosting.$'
 import { Route as AdminPostsEditIdRouteRouteImport } from './routes/admin/posts/edit.$id/route'
 import { Route as ApiAiChatsIdRouteImport } from './routes/api.ai.chats.$id'
 import { Route as ApiAiFilesIdRouteImport } from './routes/api.ai.files.$id'
@@ -152,6 +155,11 @@ const PublicFriendLinksRoute = PublicFriendLinksRouteImport.update({
   path: '/friend-links',
   getParentRoute: () => PublicRouteRoute,
 } as any)
+const PublicHostingRoute = PublicHostingRouteImport.update({
+  id: '/hosting',
+  path: '/hosting',
+  getParentRoute: () => PublicRouteRoute,
+} as any)
 const PublicPostsRoute = PublicPostsRouteImport.update({
   id: '/posts',
   path: '/posts',
@@ -200,6 +208,11 @@ const AdminAiUsersRoute = AdminAiUsersRouteImport.update({
 const AdminCommentsRoute = AdminCommentsRouteImport.update({
   id: '/comments',
   path: '/comments',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminHostingRoute = AdminHostingRouteImport.update({
+  id: '/hosting',
+  path: '/hosting',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminMutedUsersRoute = AdminMutedUsersRouteImport.update({
@@ -401,6 +414,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/$',
   getParentRoute: () => ApiAuthRoute,
 } as any)
+const ApiHostingSplatRoute = ApiHostingSplatRouteImport.update({
+  id: '/api/hosting/$',
+  path: '/api/hosting/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminPostsEditIdRouteRoute = AdminPostsEditIdRouteRouteImport.update({
   id: '/edit/$id',
   path: '/edit/$id',
@@ -449,6 +467,7 @@ export interface FileRoutesByFullPath {
   '/$': typeof PublicSplatRoute
   '/ai': typeof PublicAiRoute
   '/friend-links': typeof PublicFriendLinksRoute
+  '/hosting': typeof PublicHostingRoute
   '/posts': typeof PublicPostsRoute
   '/privacy': typeof PublicPrivacyRoute
   '/search': typeof PublicSearchRoute
@@ -457,6 +476,7 @@ export interface FileRoutesByFullPath {
   '/admin/$': typeof AdminSplatRoute
   '/admin/ai-users': typeof AdminAiUsersRoute
   '/admin/comments': typeof AdminCommentsRoute
+  '/admin/hosting': typeof AdminHostingRoute
   '/admin/muted-users': typeof AdminMutedUsersRoute
   '/admin/personalize': typeof AdminPersonalizeRoute
   '/admin/taxonomy': typeof AdminTaxonomyRoute
@@ -489,6 +509,7 @@ export interface FileRoutesByFullPath {
   '/api/ai/quota': typeof ApiAiQuotaRoute
   '/api/ai/relay': typeof ApiAiRelayRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/hosting/$': typeof ApiHostingSplatRoute
   '/moments/': typeof PublicMomentsIndexRoute
   '/admin/access/': typeof AdminAccessIndexRoute
   '/admin/friend-links/': typeof AdminFriendLinksIndexRoute
@@ -514,6 +535,7 @@ export interface FileRoutesByTo {
   '/$': typeof PublicSplatRoute
   '/ai': typeof PublicAiRoute
   '/friend-links': typeof PublicFriendLinksRoute
+  '/hosting': typeof PublicHostingRoute
   '/posts': typeof PublicPostsRoute
   '/privacy': typeof PublicPrivacyRoute
   '/search': typeof PublicSearchRoute
@@ -522,6 +544,7 @@ export interface FileRoutesByTo {
   '/admin/$': typeof AdminSplatRoute
   '/admin/ai-users': typeof AdminAiUsersRoute
   '/admin/comments': typeof AdminCommentsRoute
+  '/admin/hosting': typeof AdminHostingRoute
   '/admin/muted-users': typeof AdminMutedUsersRoute
   '/admin/personalize': typeof AdminPersonalizeRoute
   '/admin/taxonomy': typeof AdminTaxonomyRoute
@@ -554,6 +577,7 @@ export interface FileRoutesByTo {
   '/api/ai/quota': typeof ApiAiQuotaRoute
   '/api/ai/relay': typeof ApiAiRelayRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/hosting/$': typeof ApiHostingSplatRoute
   '/moments': typeof PublicMomentsIndexRoute
   '/admin/access': typeof AdminAccessIndexRoute
   '/admin/friend-links': typeof AdminFriendLinksIndexRoute
@@ -585,6 +609,7 @@ export interface FileRoutesById {
   '/_public/$': typeof PublicSplatRoute
   '/_public/ai': typeof PublicAiRoute
   '/_public/friend-links': typeof PublicFriendLinksRoute
+  '/_public/hosting': typeof PublicHostingRoute
   '/_public/posts': typeof PublicPostsRoute
   '/_public/privacy': typeof PublicPrivacyRoute
   '/_public/search': typeof PublicSearchRoute
@@ -593,6 +618,7 @@ export interface FileRoutesById {
   '/admin/$': typeof AdminSplatRoute
   '/admin/ai-users': typeof AdminAiUsersRoute
   '/admin/comments': typeof AdminCommentsRoute
+  '/admin/hosting': typeof AdminHostingRoute
   '/admin/muted-users': typeof AdminMutedUsersRoute
   '/admin/personalize': typeof AdminPersonalizeRoute
   '/admin/taxonomy': typeof AdminTaxonomyRoute
@@ -626,6 +652,7 @@ export interface FileRoutesById {
   '/api/ai/quota': typeof ApiAiQuotaRoute
   '/api/ai/relay': typeof ApiAiRelayRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/hosting/$': typeof ApiHostingSplatRoute
   '/_public/moments/': typeof PublicMomentsIndexRoute
   '/admin/access/': typeof AdminAccessIndexRoute
   '/admin/friend-links/': typeof AdminFriendLinksIndexRoute
@@ -657,6 +684,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/ai'
     | '/friend-links'
+    | '/hosting'
     | '/posts'
     | '/privacy'
     | '/search'
@@ -665,6 +693,7 @@ export interface FileRouteTypes {
     | '/admin/$'
     | '/admin/ai-users'
     | '/admin/comments'
+    | '/admin/hosting'
     | '/admin/muted-users'
     | '/admin/personalize'
     | '/admin/taxonomy'
@@ -697,6 +726,7 @@ export interface FileRouteTypes {
     | '/api/ai/quota'
     | '/api/ai/relay'
     | '/api/auth/$'
+    | '/api/hosting/$'
     | '/moments/'
     | '/admin/access/'
     | '/admin/friend-links/'
@@ -722,6 +752,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/ai'
     | '/friend-links'
+    | '/hosting'
     | '/posts'
     | '/privacy'
     | '/search'
@@ -730,6 +761,7 @@ export interface FileRouteTypes {
     | '/admin/$'
     | '/admin/ai-users'
     | '/admin/comments'
+    | '/admin/hosting'
     | '/admin/muted-users'
     | '/admin/personalize'
     | '/admin/taxonomy'
@@ -762,6 +794,7 @@ export interface FileRouteTypes {
     | '/api/ai/quota'
     | '/api/ai/relay'
     | '/api/auth/$'
+    | '/api/hosting/$'
     | '/moments'
     | '/admin/access'
     | '/admin/friend-links'
@@ -792,6 +825,7 @@ export interface FileRouteTypes {
     | '/_public/$'
     | '/_public/ai'
     | '/_public/friend-links'
+    | '/_public/hosting'
     | '/_public/posts'
     | '/_public/privacy'
     | '/_public/search'
@@ -800,6 +834,7 @@ export interface FileRouteTypes {
     | '/admin/$'
     | '/admin/ai-users'
     | '/admin/comments'
+    | '/admin/hosting'
     | '/admin/muted-users'
     | '/admin/personalize'
     | '/admin/taxonomy'
@@ -833,6 +868,7 @@ export interface FileRouteTypes {
     | '/api/ai/quota'
     | '/api/ai/relay'
     | '/api/auth/$'
+    | '/api/hosting/$'
     | '/_public/moments/'
     | '/admin/access/'
     | '/admin/friend-links/'
@@ -870,6 +906,7 @@ export interface RootRouteChildren {
   ApiAiImageRoute: typeof ApiAiImageRoute
   ApiAiQuotaRoute: typeof ApiAiQuotaRoute
   ApiAiRelayRoute: typeof ApiAiRelayRoute
+  ApiHostingSplatRoute: typeof ApiHostingSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -979,6 +1016,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PublicFriendLinksRouteImport
       parentRoute: typeof PublicRouteRoute
     }
+    '/_public/hosting': {
+      id: '/_public/hosting'
+      path: '/hosting'
+      fullPath: '/hosting'
+      preLoaderRoute: typeof PublicHostingRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
     '/_public/posts': {
       id: '/_public/posts'
       path: '/posts'
@@ -1047,6 +1091,13 @@ declare module '@tanstack/react-router' {
       path: '/comments'
       fullPath: '/admin/comments'
       preLoaderRoute: typeof AdminCommentsRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/hosting': {
+      id: '/admin/hosting'
+      path: '/hosting'
+      fullPath: '/admin/hosting'
+      preLoaderRoute: typeof AdminHostingRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/admin/muted-users': {
@@ -1322,6 +1373,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof ApiAuthRoute
     }
+    '/api/hosting/$': {
+      id: '/api/hosting/$'
+      path: '/api/hosting/$'
+      fullPath: '/api/hosting/$'
+      preLoaderRoute: typeof ApiHostingSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/posts/edit/$id': {
       id: '/admin/posts/edit/$id'
       path: '/edit/$id'
@@ -1407,6 +1465,7 @@ interface PublicRouteRouteChildren {
   PublicSplatRoute: typeof PublicSplatRoute
   PublicAiRoute: typeof PublicAiRoute
   PublicFriendLinksRoute: typeof PublicFriendLinksRoute
+  PublicHostingRoute: typeof PublicHostingRoute
   PublicPostsRoute: typeof PublicPostsRoute
   PublicPrivacyRoute: typeof PublicPrivacyRoute
   PublicSearchRoute: typeof PublicSearchRoute
@@ -1424,6 +1483,7 @@ const PublicRouteRouteChildren: PublicRouteRouteChildren = {
   PublicSplatRoute: PublicSplatRoute,
   PublicAiRoute: PublicAiRoute,
   PublicFriendLinksRoute: PublicFriendLinksRoute,
+  PublicHostingRoute: PublicHostingRoute,
   PublicPostsRoute: PublicPostsRoute,
   PublicPrivacyRoute: PublicPrivacyRoute,
   PublicSearchRoute: PublicSearchRoute,
@@ -1510,6 +1570,7 @@ interface AdminRouteRouteChildren {
   AdminSplatRoute: typeof AdminSplatRoute
   AdminAiUsersRoute: typeof AdminAiUsersRoute
   AdminCommentsRoute: typeof AdminCommentsRoute
+  AdminHostingRoute: typeof AdminHostingRoute
   AdminMutedUsersRoute: typeof AdminMutedUsersRoute
   AdminPersonalizeRoute: typeof AdminPersonalizeRoute
   AdminTaxonomyRoute: typeof AdminTaxonomyRoute
@@ -1525,6 +1586,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminSplatRoute: AdminSplatRoute,
   AdminAiUsersRoute: AdminAiUsersRoute,
   AdminCommentsRoute: AdminCommentsRoute,
+  AdminHostingRoute: AdminHostingRoute,
   AdminMutedUsersRoute: AdminMutedUsersRoute,
   AdminPersonalizeRoute: AdminPersonalizeRoute,
   AdminTaxonomyRoute: AdminTaxonomyRoute,
@@ -1595,6 +1657,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiImageRoute: ApiAiImageRoute,
   ApiAiQuotaRoute: ApiAiQuotaRoute,
   ApiAiRelayRoute: ApiAiRelayRoute,
+  ApiHostingSplatRoute: ApiHostingSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

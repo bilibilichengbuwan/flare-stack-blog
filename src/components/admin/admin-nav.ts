@@ -1,5 +1,6 @@
 import {
   FileText,
+  Globe,
   Image as ImageIcon,
   KeyRound,
   LayoutDashboard,
@@ -102,6 +103,13 @@ export const ADMIN_NAV: ReadonlyArray<AdminNavGroup> = [
         prefix: "/admin/ai-users",
         label: () => m.admin_sidebar_ai_users(),
         icon: Users,
+      },
+      {
+        id: "hosting",
+        to: "/admin/hosting",
+        prefix: "/admin/hosting",
+        label: () => m.admin_sidebar_hosting(),
+        icon: Globe,
       },
       {
         id: "muted-users",

@@ -1,0 +1,733 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { Button, buttonClass } from "@/components/ui/button";
+import { sessionQuery } from "@/features/auth/queries";
+import { getLocale } from "@/paraglide/runtime";
+import { hostingCopy, type HostingCopy } from "../hosting-copy";
+import { QrCode } from "./qr-code";
+import "./hosting.css";
+
+interface Site {
+  slug: string;
+  url: string;
+  status: "active" | "pending" | "rejected" | "disabled";
+  reviewReason: string | null;
+  sizeBytes: number;
+  fileCount: number;
+  views: number;
+  customDomain: string | null;
+  domainStatus: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+interface Me {
+  sites: Site[];
+  usage: {
+    sites: number;
+    maxSites: number;
+    fileBytes: number;
+    maxFileBytes: number;
+    dbBytes: number;
+    maxDbBytes: number;
+    dbReadonly: boolean;
+  };
+  database: { host: string; port: number; name: string; user: string } | null;
+  phpVersion: string | null;
+  originOk: boolean;
+}
+
+async function api<T>(
+  path: string,
+  init?: RequestInit,
+): Promise<{ ok: boolean; status: number; data: T & { error?: string } }> {
+  const res = await fetch(`/api/hosting/${path}`, {
+    headers: { "content-type": "application/json" },
+    ...init,
+  });
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+  return { ok: res.ok, status: res.status, data };
+}
+
+function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1024 / 1024).toFixed(2)} MB`;
+}
+
+function UsageBar({
+  label,
+  used,
+  max,
+  text,
+}: {
+  label: string;
+  used: number;
+  max: number;
+  text: string;
+}) {
+  const pct = Math.min(100, Math.round((used / Math.max(1, max)) * 100));
+  return (
+    <div className="hosting-usage-row">
+      <span className="hosting-usage-label">{label}</span>
+      <span
+        className="hosting-bar"
+        role="progressbar"
+        aria-valuenow={pct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={`${label} ${pct}%`}
+      >
+        <span
+          className="hosting-bar-fill"
+          data-full={pct >= 90 || undefined}
+          style={{ width: `${pct}%` }}
+        />
+      </span>
+      <span className="hosting-usage-num">{text}</span>
+    </div>
+  );
+}
+
+function statusLabel(copy: HostingCopy, status: Site["status"]): string {
+  return {
+    active: copy.statusActive,
+    pending: copy.statusPending,
+    rejected: copy.statusRejected,
+    disabled: copy.statusDisabled,
+  }[status];
+}
+
+export function HostingPage() {
+  const locale = getLocale();
+  const copy = hostingCopy(locale);
+  const queryClient = useQueryClient();
+  const { data: session, isPending: sessionPending } = useQuery(sessionQuery);
+  const signedIn = Boolean(session?.user);
+
+  const meQuery = useQuery({
+    queryKey: ["hosting", "me"],
+    queryFn: async () => {
+      const res = await api<Me>("me");
+      if (!res.ok) throw new Error(res.data.error ?? copy.loadError);
+      return res.data;
+    },
+    enabled: signedIn,
+    refetchOnMount: "always",
+  });
+  const me = meQuery.data;
+
+  const [slug, setSlug] = useState("");
+  const [slugState, setSlugState] = useState<{
+    kind: "idle" | "checking" | "ok" | "bad";
+    text: string;
+  }>({ kind: "idle", text: "" });
+  const [mode, setMode] = useState<"upload" | "paste">("upload");
+  const [file, setFile] = useState<File | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [code, setCode] = useState("");
+  const [codeType, setCodeType] = useState<"html" | "php">("html");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{
+    kind: "ok" | "warn" | "error";
+    text: string;
+    url?: string;
+  } | null>(null);
+  const [copied, setCopied] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState("");
+  const [domainDraft, setDomainDraft] = useState<Record<string, string>>({});
+  const [domainMsg, setDomainMsg] = useState<Record<string, string>>({});
+  const [dbInfo, setDbInfo] = useState<Record<string, string> | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const publishRef = useRef<HTMLDivElement>(null);
+
+  // Debounced suffix availability check.
+  useEffect(() => {
+    const value = slug.trim().toLowerCase();
+    if (!value || !signedIn) {
+      setSlugState({ kind: "idle", text: "" });
+      return;
+    }
+    setSlugState({ kind: "checking", text: copy.slugChecking });
+    const timer = setTimeout(() => {
+      void api<{ available: boolean; reason: string }>(
+        `check-slug?slug=${encodeURIComponent(value)}`,
+      ).then((res) => {
+        setSlugState({
+          kind: res.data.available ? "ok" : "bad",
+          text: res.data.reason ?? "",
+        });
+      });
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [slug, signedIn, copy.slugChecking]);
+
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: ["hosting", "me"] });
+
+  async function copyText(text: string, key: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(key);
+      setTimeout(() => setCopied(""), 1600);
+    } catch {
+      setCopied("");
+    }
+  }
+
+  async function publish() {
+    const value = slug.trim().toLowerCase();
+    if (!value) {
+      setNotice({ kind: "error", text: copy.slugHint });
+      return;
+    }
+    setBusy(true);
+    setNotice(null);
+    try {
+      let payload: Record<string, unknown> = { slug: value };
+      if (mode === "paste") {
+        payload = { ...payload, mode: "paste", code, codeType };
+      } else {
+        if (!file) {
+          setNotice({ kind: "error", text: copy.dropHint });
+          return;
+        }
+        const buf = new Uint8Array(await file.arrayBuffer());
+        let bin = "";
+        for (let i = 0; i < buf.length; i += 0x8000) {
+          bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+        }
+        const isZip = file.name.toLowerCase().endsWith(".zip");
+        payload = {
+          ...payload,
+          mode: isZip ? "zip" : "single",
+          fileName: file.name,
+          contentB64: btoa(bin),
+        };
+      }
+      const res = await api<{
+        verdict: string;
+        reason: string;
+        url: string;
+      }>("publish", { method: "POST", body: JSON.stringify(payload) });
+      if (!res.ok) {
+        setNotice({
+          kind: "error",
+          text: res.data.error ?? copy.loadError,
+        });
+        return;
+      }
+      if (res.data.verdict === "pass") {
+        setNotice({ kind: "ok", text: copy.publishOk, url: res.data.url });
+      } else if (res.data.verdict === "pending") {
+        setNotice({ kind: "warn", text: copy.publishPending });
+      } else {
+        setNotice({
+          kind: "error",
+          text: `${copy.publishRejected}：${res.data.reason}`,
+        });
+      }
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeSite(site: Site) {
+    const res = await api("delete", {
+      method: "POST",
+      body: JSON.stringify({ slug: site.slug }),
+    });
+    setConfirmDelete("");
+    if (!res.ok) {
+      setNotice({ kind: "error", text: res.data.error ?? copy.loadError });
+      return;
+    }
+    await refresh();
+  }
+
+  async function domainAction(site: Site, action: string) {
+    const res = await api<{
+      instruction?: string;
+      message?: string;
+      domainStatus?: string;
+    }>(action, {
+      method: "POST",
+      body: JSON.stringify({
+        slug: site.slug,
+        domain: domainDraft[site.slug] ?? site.customDomain ?? "",
+      }),
+    });
+    setDomainMsg((prev) => ({
+      ...prev,
+      [site.slug]:
+        res.data.instruction ??
+        res.data.message ??
+        res.data.error ??
+        (res.ok ? "OK" : copy.loadError),
+    }));
+    await refresh();
+  }
+
+  async function dbAction(action: string) {
+    const res = await api<Record<string, string>>(action, {
+      method: "POST",
+      body: "{}",
+    });
+    if (res.ok) setDbInfo(res.data);
+    else setNotice({ kind: "error", text: res.data.error ?? copy.loadError });
+    await refresh();
+  }
+
+  return (
+    <div className="hosting-page">
+      <header className="hosting-heading">
+        <h1>{copy.title}</h1>
+        <p>{copy.intro}</p>
+        <div className="hosting-facts">
+          {copy.facts.map(([big, small]) => (
+            <div key={big} className="hosting-fact">
+              <strong>{big}</strong>
+              <span>{small}</span>
+            </div>
+          ))}
+        </div>
+        <div className="hosting-hero-actions">
+          {signedIn ? (
+            <Button
+              onClick={() =>
+                publishRef.current?.scrollIntoView({ behavior: "smooth" })
+              }
+            >
+              {copy.start}
+            </Button>
+          ) : (
+            <a
+              className={buttonClass({ variant: "primary" })}
+              href="/login?redirectTo=/hosting"
+            >
+              {copy.loginFirst}
+            </a>
+          )}
+          <a
+            className={buttonClass({ variant: "regular" })}
+            href="https://chengbuwan.de5.net/hello/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            {copy.demo}
+          </a>
+        </div>
+        {!signedIn && !sessionPending ? (
+          <p className="hosting-hint">{copy.loginHint}</p>
+        ) : null}
+      </header>
+
+      {notice ? (
+        <div className="hosting-notice" data-kind={notice.kind} role="status">
+          <span>{notice.text}</span>
+          {notice.url ? (
+            <span className="hosting-notice-url">
+              <a href={notice.url} target="_blank" rel="noreferrer">
+                {notice.url}
+              </a>
+              <button
+                type="button"
+                onClick={() => void copyText(notice.url ?? "", "notice")}
+              >
+                {copied === "notice" ? copy.copied : copy.copyLink}
+              </button>
+              <QrCode value={notice.url} size={104} />
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
+      {signedIn ? (
+        <>
+          {meQuery.isPending ? (
+            <p className="hosting-hint">…</p>
+          ) : meQuery.isError || !me ? (
+            <p className="hosting-hint">{copy.loadError}</p>
+          ) : (
+            <>
+              {!me.originOk ? (
+                <p className="hosting-notice" data-kind="warn">
+                  {copy.originDown}
+                </p>
+              ) : null}
+              <section className="hosting-section">
+                <h2>
+                  {copy.usageTitle}
+                  {me.phpVersion ? (
+                    <span className="hosting-php">
+                      {copy.phpVersion} {me.phpVersion}
+                    </span>
+                  ) : null}
+                </h2>
+                <UsageBar
+                  label={copy.usageSites}
+                  used={me.usage.sites}
+                  max={me.usage.maxSites}
+                  text={`${me.usage.sites} / ${me.usage.maxSites}`}
+                />
+                <UsageBar
+                  label={copy.usageFiles}
+                  used={me.usage.fileBytes}
+                  max={me.usage.maxFileBytes}
+                  text={`${formatBytes(me.usage.fileBytes)} / 5 MB`}
+                />
+                <UsageBar
+                  label={copy.usageDb}
+                  used={me.usage.dbBytes}
+                  max={me.usage.maxDbBytes}
+                  text={`${formatBytes(me.usage.dbBytes)} / 5 MB`}
+                />
+                {me.usage.dbReadonly ? (
+                  <p className="hosting-hint">{copy.dbReadonly}</p>
+                ) : null}
+              </section>
+
+              <section className="hosting-section">
+                <h2>{copy.mySites}</h2>
+                {me.sites.length === 0 ? (
+                  <div className="hosting-empty">
+                    <strong>{copy.emptyTitle}</strong>
+                    <p>{copy.emptyHint}</p>
+                  </div>
+                ) : (
+                  <div className="hosting-cards">
+                    {me.sites.map((site) => (
+                      <article key={site.slug} className="hosting-card">
+                        <div className="hosting-card-top">
+                          <a
+                            className="hosting-card-url"
+                            href={site.url}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            chengbuwan.de5.net/{site.slug}
+                          </a>
+                          <span
+                            className="hosting-badge"
+                            data-status={site.status}
+                          >
+                            {statusLabel(copy, site.status)}
+                          </span>
+                        </div>
+                        {site.reviewReason ? (
+                          <p className="hosting-card-reason">
+                            {site.reviewReason}
+                          </p>
+                        ) : null}
+                        <p className="hosting-card-meta">
+                          {formatBytes(site.sizeBytes)} · {site.fileCount}{" "}
+                          {copy.files} · {site.views} {copy.views} ·{" "}
+                          {copy.updated}{" "}
+                          {new Date(site.updatedAt).toLocaleDateString(
+                            locale === "en" ? "en-US" : "zh-CN",
+                          )}
+                        </p>
+                        <div className="hosting-card-actions">
+                          <a href={site.url} target="_blank" rel="noreferrer">
+                            {copy.open}
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => void copyText(site.url, site.slug)}
+                          >
+                            {copied === site.slug ? copy.copied : copy.copyLink}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSlug(site.slug);
+                              publishRef.current?.scrollIntoView({
+                                behavior: "smooth",
+                              });
+                            }}
+                          >
+                            {copy.update}
+                          </button>
+                          {confirmDelete === site.slug ? (
+                            <>
+                              <span className="hosting-confirm-text">
+                                {copy.removeConfirm}
+                              </span>
+                              <button
+                                type="button"
+                                className="hosting-danger"
+                                onClick={() => void removeSite(site)}
+                              >
+                                {copy.confirmRemove}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDelete("")}
+                              >
+                                {copy.cancel}
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              className="hosting-danger"
+                              onClick={() => setConfirmDelete(site.slug)}
+                            >
+                              {copy.remove}
+                            </button>
+                          )}
+                        </div>
+                        <div className="hosting-domain">
+                          <strong>{copy.domainTitle}</strong>
+                          {site.customDomain ? (
+                            <p className="hosting-card-meta">
+                              {site.customDomain} ·{" "}
+                              {site.domainStatus === "active"
+                                ? copy.domainActive
+                                : site.domainStatus === "pending_activation"
+                                  ? copy.domainPendingActivation
+                                  : copy.domainPendingDns}
+                            </p>
+                          ) : (
+                            <p className="hosting-card-meta">
+                              {copy.domainHint}
+                            </p>
+                          )}
+                          <div className="hosting-domain-row">
+                            <input
+                              value={
+                                domainDraft[site.slug] ??
+                                site.customDomain ??
+                                ""
+                              }
+                              onChange={(e) =>
+                                setDomainDraft((prev) => ({
+                                  ...prev,
+                                  [site.slug]: e.target.value,
+                                }))
+                              }
+                              placeholder={copy.domainPlaceholder}
+                              aria-label={copy.domainTitle}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => void domainAction(site, "domain")}
+                            >
+                              {copy.domainBind}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void domainAction(site, "domain-verify")
+                              }
+                            >
+                              {copy.domainVerify}
+                            </button>
+                            {site.customDomain ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void domainAction(site, "domain-remove")
+                                }
+                              >
+                                {copy.domainRemove}
+                              </button>
+                            ) : null}
+                          </div>
+                          {domainMsg[site.slug] ? (
+                            <p className="hosting-hint">
+                              {domainMsg[site.slug]}
+                            </p>
+                          ) : null}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              <section className="hosting-section">
+                <h2>{copy.dbTitle}</h2>
+                <p className="hosting-hint">{copy.dbHint}</p>
+                {dbInfo ? (
+                  <dl className="hosting-db-grid">
+                    <div>
+                      <dt>{copy.dbHost}</dt>
+                      <dd>{dbInfo.host}</dd>
+                    </div>
+                    <div>
+                      <dt>{copy.dbPort}</dt>
+                      <dd>{dbInfo.port}</dd>
+                    </div>
+                    <div>
+                      <dt>{copy.dbName}</dt>
+                      <dd>{dbInfo.name}</dd>
+                    </div>
+                    <div>
+                      <dt>{copy.dbUser}</dt>
+                      <dd>{dbInfo.user}</dd>
+                    </div>
+                    <div>
+                      <dt>{copy.dbPassword}</dt>
+                      <dd>
+                        <code>{dbInfo.password}</code>{" "}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void copyText(dbInfo.password ?? "", "dbpw")
+                          }
+                        >
+                          {copied === "dbpw" ? copy.copied : copy.copyLink}
+                        </button>
+                      </dd>
+                    </div>
+                  </dl>
+                ) : null}
+                <div className="hosting-card-actions">
+                  <button
+                    type="button"
+                    onClick={() => void dbAction("db-ensure")}
+                  >
+                    {me.database ? copy.dbShow : copy.dbCreate}
+                  </button>
+                  {me.database ? (
+                    <button
+                      type="button"
+                      onClick={() => void dbAction("db-reset-password")}
+                    >
+                      {copy.dbReset}
+                    </button>
+                  ) : null}
+                </div>
+              </section>
+            </>
+          )}
+
+          <section className="hosting-section" ref={publishRef}>
+            <h2>{copy.publishTitle}</h2>
+            <label className="hosting-field">
+              <span>{copy.slugLabel}</span>
+              <span className="hosting-slug-row">
+                <span className="hosting-slug-prefix">chengbuwan.de5.net/</span>
+                <input
+                  value={slug}
+                  onChange={(e) =>
+                    setSlug(e.target.value.toLowerCase().replace(/\s/g, ""))
+                  }
+                  placeholder="1"
+                  maxLength={32}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                />
+              </span>
+              <small data-kind={slugState.kind}>
+                {slugState.text || copy.slugHint}
+              </small>
+            </label>
+
+            <div className="hosting-tabs" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "upload"}
+                data-active={mode === "upload" || undefined}
+                onClick={() => setMode("upload")}
+              >
+                {copy.modeUpload}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "paste"}
+                data-active={mode === "paste" || undefined}
+                onClick={() => setMode("paste")}
+              >
+                {copy.modePaste}
+              </button>
+            </div>
+
+            {mode === "upload" ? (
+              <div
+                className="hosting-drop"
+                data-dragging={dragging || undefined}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragging(true);
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragging(false);
+                  const dropped = e.dataTransfer.files[0];
+                  if (dropped) setFile(dropped);
+                }}
+                onClick={() => fileInput.current?.click()}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") fileInput.current?.click();
+                }}
+              >
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept=".html,.htm,.php,.zip"
+                  hidden
+                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                />
+                {file ? (
+                  <span>
+                    <strong>{file.name}</strong> · {formatBytes(file.size)}
+                  </span>
+                ) : (
+                  <span>{copy.dropHint}</span>
+                )}
+                <small>{copy.dropZipHint}</small>
+              </div>
+            ) : (
+              <div className="hosting-paste">
+                <div className="hosting-tabs">
+                  {(["html", "php"] as const).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      data-active={codeType === t || undefined}
+                      onClick={() => setCodeType(t)}
+                    >
+                      {t === "html" ? copy.codeHtml : copy.codePhp}
+                    </button>
+                  ))}
+                  <span className="hosting-code-meta">
+                    {code ? code.split("\n").length : 0} {copy.lines} ·{" "}
+                    {formatBytes(new Blob([code]).size)}
+                  </span>
+                </div>
+                <textarea
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  placeholder={
+                    codeType === "php"
+                      ? "<?php echo 'hello'; ?>"
+                      : "<!doctype html>\n<h1>hello</h1>"
+                  }
+                  rows={12}
+                  spellCheck={false}
+                  aria-label={copy.modePaste}
+                />
+                <small>{copy.pasteHint}</small>
+              </div>
+            )}
+
+            <div className="hosting-hero-actions">
+              <Button onClick={() => void publish()} disabled={busy}>
+                {busy ? copy.publishing : copy.publish}
+              </Button>
+            </div>
+            <p className="hosting-hint">{copy.rules}</p>
+          </section>
+        </>
+      ) : null}
+    </div>
+  );
+}

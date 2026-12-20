@@ -10,7 +10,7 @@ import type { PrivacyCopy } from "./privacy-copy";
 const ZH: PrivacyCopy = {
   title: "服务条款",
   intro:
-    "本条款适用于 www.chengbuwan.com（以下简称「本站」）的账号与免费 AI 服务（/ai 页面）。注册、登录或使用本站服务，即表示你同意本条款与《隐私政策》。",
+    "本条款适用于 www.chengbuwan.com（以下简称「本站」）的账号、免费 AI 服务（/ai 页面）与免费主机服务（/hosting 页面，站点地址在 chengbuwan.de5.net 下）。注册、登录或使用本站服务，即表示你同意本条款与《隐私政策》。",
   sections: [
     {
       heading: "1. 服务内容",
@@ -32,25 +32,33 @@ const ZH: PrivacyCopy = {
       ],
     },
     {
-      heading: "4. 账号封禁",
+      heading: "4. 免费主机",
+      paragraphs: [
+        "免费主机向登录用户提供：每人最多 2 个站点，地址为 chengbuwan.de5.net/自选后缀；网站文件合计 5MB、MySQL 数据库 5MB；支持 PHP 与绑定自己的域名（需按面板提示添加 CNAME 并验证解析）。站点文件与数据库保存在欧洲（阿姆斯特丹）服务器，经 Cloudflare CDN 对外访问。数据库只允许站点 PHP 本机连接，不开放远程连接；超限后数据库变为只读，文件超限的发布会被拒绝。",
+        "站点内容由发布者负责。严禁发布一切涉黄内容、赌博内容，以及诈骗、钓鱼、侵权、违禁品、黑产等任何违法内容；严禁利用 PHP 发送垃圾邮件、攻击或扫描他人系统、绕过隔离与限额。发布与更新会先经自动审核（关键词预筛 + 本地模型分类），审核不通过的版本不会上线，不确定时进入人工审核。违规站点会被下线，账号会被封禁，站长无需事先通知。",
+        "免费主机按「现状」提供，不承诺可用性与数据持久性；服务器故障或重置可能导致站点文件与数据库丢失，请自行备份。删除站点后文件从服务器移除；绑定域名时你应确保对该域名有合法使用权，域名争议或违规使用时站长可随时解绑。",
+      ],
+    },
+    {
+      heading: "5. 账号封禁",
       paragraphs: [
         "违反本条款的账号，站长可以封禁。封禁后该账号无法登录本站，登录时会提示「您的账号已被封禁」并显示封禁理由；如账号有可用邮箱，封禁通知与理由也会通过邮件发送。被封禁期间 AI 服务与额度不可用，额度不予补偿。对封禁有异议的，可通过下方联系邮箱申诉，是否解封由站长决定。",
       ],
     },
     {
-      heading: "5. 可用性与责任",
+      heading: "6. 可用性与责任",
       paragraphs: [
         "本站服务按「现状」提供，不承诺可用性、响应速度或持续运营。第三方 AI 服务商故障、额度耗尽、维护或不可抗力都可能导致服务中断或功能调整，本站不对由此造成的损失负责。你对自己输入的内容与使用生成结果的行为负责。",
       ],
     },
     {
-      heading: "6. 内容与权利",
+      heading: "7. 内容与权利",
       paragraphs: [
         "你输入的内容权利归你所有；为提供服务，你授权本站将输入转发给第三方 AI 服务商处理，并按《隐私政策》所述保存对话记录。生成内容的权利归属遵循所涉第三方服务商的规则，本站不另行主张权利。",
       ],
     },
     {
-      heading: "7. 条款更新与联系",
+      heading: "8. 条款更新与联系",
       paragraphs: [
         "本条款如有变更，会在本页更新并注明日期；变更后继续使用本站服务，即表示接受新条款。联系邮箱：chengbuwan@chengbuwan.com。",
       ],
@@ -62,7 +70,7 @@ const ZH: PrivacyCopy = {
 const EN: PrivacyCopy = {
   title: "Terms of Service",
   intro:
-    'These terms cover accounts and the free AI service (the /ai page) on www.chengbuwan.com ("this site"). By registering, signing in, or using the service, you agree to these terms and the Privacy Policy.',
+    'These terms cover accounts, the free AI service (the /ai page) and the free hosting service (the /hosting page, sites under chengbuwan.de5.net) on www.chengbuwan.com ("this site"). By registering, signing in, or using the service, you agree to these terms and the Privacy Policy.',
   sections: [
     {
       heading: "1. The service",
@@ -84,25 +92,33 @@ const EN: PrivacyCopy = {
       ],
     },
     {
-      heading: "4. Account bans",
+      heading: "4. Free hosting",
+      paragraphs: [
+        "Free hosting for signed-in users: up to 2 sites per account at chengbuwan.de5.net/your-suffix; 5MB of site files in total and a 5MB MySQL database; PHP supported, custom domains supported (add the CNAME shown in the panel and verify DNS). Site files and databases live on a server in Europe (Amsterdam) and are served through the Cloudflare CDN. The database accepts local connections from your site's PHP only, never remote ones; over quota it becomes read-only, and over-quota publishes are refused.",
+        "Publishers are responsible for their site content. All pornographic content, gambling content, and any illegal content — fraud, phishing, infringement, contraband, black-market services and the like — is strictly prohibited, as is using PHP to send spam, attack or scan other systems, or bypass isolation and quotas. Publishes and updates pass automated review first (keyword prescreen plus local-model classification); versions that fail never go live, and uncertain ones go to manual review. Violating sites are taken down and accounts banned, without prior notice.",
+        "Free hosting is provided as is, with no promise of availability or data persistence; server failure or reset can lose site files and databases, so keep your own backups. Deleting a site removes its files from the server. When binding a domain you must have the right to use it; the owner may unbind it at any time over disputes or misuse.",
+      ],
+    },
+    {
+      heading: "5. Account bans",
       paragraphs: [
         'Accounts that violate these terms may be banned by the site owner. A banned account cannot sign in; the sign-in page will say "Your account has been banned" and show the reason. If the account has a usable email address, the ban notice and reason are also sent by email. AI service and quota are unavailable while banned, with no compensation. To appeal, contact the email below; unbanning is at the owner\'s discretion.',
       ],
     },
     {
-      heading: "5. Availability and liability",
+      heading: "6. Availability and liability",
       paragraphs: [
         'The service is provided "as is", with no promise of availability, speed, or continued operation. Third-party provider outages, exhausted quotas, maintenance, or force majeure may interrupt the service or change features, and this site is not liable for resulting losses. You are responsible for what you input and for how you use generated output.',
       ],
     },
     {
-      heading: "6. Content and rights",
+      heading: "7. Content and rights",
       paragraphs: [
         "You keep the rights to what you input. To provide the service, you authorize this site to forward your input to third-party AI providers for processing and to store chat history as described in the Privacy Policy. Rights in generated content follow the rules of the providers involved; this site claims no additional rights.",
       ],
     },
     {
-      heading: "7. Changes and contact",
+      heading: "8. Changes and contact",
       paragraphs: [
         "If these terms change, the updated version will be posted here with its date; continued use after a change means you accept the new terms. Contact: chengbuwan@chengbuwan.com.",
       ],

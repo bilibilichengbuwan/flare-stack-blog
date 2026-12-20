@@ -106,6 +106,7 @@ const ZH = {
   sslEnable: "启用 SSL",
   sslDisable: "关闭 SSL",
   sslIssuing: "证书签发中…",
+  sslPendingDns: "待解析生效",
   sslIssued: "证书已签发",
   sslIssuedNote: "到期自动续期。",
   sslFreeDomain: "免费域名已由通配证书覆盖，HTTPS 已启用，无需申请。",
@@ -300,6 +301,7 @@ const EN: typeof ZH = {
   sslEnable: "Enable SSL",
   sslDisable: "Disable SSL",
   sslIssuing: "Issuing certificate…",
+  sslPendingDns: "Waiting for DNS",
   sslIssued: "Certificate issued",
   sslIssuedNote: "Renewal is automatic.",
   sslFreeDomain:

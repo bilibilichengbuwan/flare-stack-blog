@@ -1143,7 +1143,7 @@ async function handleSsl(
   }
   if (action === "ssl-status") {
     let cert = await getCert(env, row.id);
-    if (cert && (cert.status === "challenge" || cert.status === "issuing")) {
+    if (cert && (cert.status === "challenge" || cert.status === "issuing" || cert.status === "pending_dns")) {
       await pollSslIssuance(env, cert);
       cert = await getCert(env, row.id);
     }

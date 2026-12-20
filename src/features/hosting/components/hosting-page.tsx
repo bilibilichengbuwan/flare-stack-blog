@@ -425,6 +425,34 @@ export function HostingPage() {
     await refresh();
   }
 
+  const sslPolling = (me?.sites ?? [])
+    .filter(
+      (s) =>
+        s.sslEnabled &&
+        (s.sslStatus === "issuing" ||
+          s.sslStatus === "challenge" ||
+          s.sslStatus === "pending_dns"),
+    )
+    .map((s) => s.slug)
+    .join(",");
+  useEffect(() => {
+    if (!sslPolling) return;
+    const slugs = sslPolling.split(",");
+    const timer = setInterval(() => {
+      void (async () => {
+        for (const slug of slugs) {
+          await api("ssl-status", {
+            method: "POST",
+            body: JSON.stringify({ slug }),
+          });
+        }
+        await refresh();
+      })();
+    }, 10_000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sslPolling]);
+
   async function saveSettings(site: Site) {
     const res = await api<{ message?: string }>("site-settings", {
       method: "POST",
@@ -533,7 +561,9 @@ export function HostingPage() {
                   ? `${copy.sslIssued}${site.sslExpiresAt ? ` · ${copy.sslExpires} ${new Date(site.sslExpiresAt).toLocaleDateString()}` : ""}。${copy.sslIssuedNote}`
                   : site.sslStatus === "failed"
                     ? `${copy.sslFailed}：${site.sslError ?? ""}`
-                    : copy.sslIssuing}
+                    : site.sslStatus === "pending_dns"
+                      ? `${copy.sslPendingDns}：${site.sslError ?? ""}`
+                      : copy.sslIssuing}
             </p>
             <div className="hosting-domain-row">
               {!site.sslEnabled || site.sslStatus === "failed" ? (

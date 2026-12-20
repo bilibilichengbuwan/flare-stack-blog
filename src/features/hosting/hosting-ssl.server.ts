@@ -252,6 +252,29 @@ export async function getCert(env: Env, siteId: number) {
   });
 }
 
+
+/** Is the ACME challenge file reachable via the custom domain itself?
+ *  If DNS still points at the user's old server the CA can never
+ *  validate; surface pending_dns instead of a stuck "issuing". */
+async function challengeReachable(
+  domain: string,
+  token: string,
+  content: string,
+): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `http://${domain}/.well-known/acme-challenge/${token}`,
+      { signal: AbortSignal.timeout(10_000), redirect: "follow" },
+    );
+    if (!res.ok) return false;
+    return (await res.text()).trim() === content.trim();
+  } catch {
+    return false;
+  }
+}
+const PENDING_DNS_MSG =
+  "域名还没解析到本站，证书无法验证。请把域名 CNAME 解析到 chengbuwan.de5.net，生效后点刷新状态，系统会自动继续签发。";
+
 /**
  * Start (or restart) issuance for a site's custom domain.
  * originChallenge registers/clears the verification file on Altare.
@@ -331,6 +354,13 @@ export async function startSslIssuance(
   if (!placed) {
     return { ok: false, status: "failed", message: "验证文件创建失败。" };
   }
+  if (!(await challengeReachable(site.customDomain, token, challenges[0].content))) {
+    await upsertCert(env, site.id, {
+      status: "pending_dns",
+      error: PENDING_DNS_MSG,
+    });
+    return { ok: true, status: "pending_dns", message: PENDING_DNS_MSG };
+  }
   // Trigger CA validation now; issuance completes via polling.
   await freessl(env, "POST", `/api/orders/${orderObj.id}/check`);
   await upsertCert(env, site.id, { status: "issuing" });
@@ -371,6 +401,25 @@ export async function pollSslIssuance(
     return "issuing";
   }
   if (!cert.freesslOrderId) return cert.status as SslStatus;
+  if (cert.challengeToken && cert.challengeContent) {
+    const reachable = await challengeReachable(
+      cert.domain,
+      cert.challengeToken,
+      cert.challengeContent,
+    );
+    if (!reachable) {
+      if (cert.status !== "pending_dns") {
+        await upsertCert(env, cert.siteId, {
+          status: "pending_dns",
+          error: PENDING_DNS_MSG,
+        });
+      }
+      return "pending_dns";
+    }
+    if (cert.status === "pending_dns") {
+      await upsertCert(env, cert.siteId, { status: "issuing", error: null });
+    }
+  }
   const check = await freessl(
     env,
     "POST",

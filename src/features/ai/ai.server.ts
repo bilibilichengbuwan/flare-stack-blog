@@ -600,10 +600,37 @@ export async function handleAiChat(
         (route.provider === "nvidia" && envVars.NVIDIA_API_KEY))
     );
   };
+  // Failover order by measured reliability (2026-12-20 evening: the old
+  // code model burned the full 120s cap twice before failover answered,
+  // and the Google tiers hung >130s). Dedupe identical provider+model
+  // routes (standard and code share one) and cap attempts so a bad
+  // night cannot stack nine 120s timeouts in sequence.
+  const failoverOrder = [
+    "tier-standard",
+    "tier-fast",
+    "tier-lite",
+    "tier-balanced",
+    "tier-long",
+    "tier-omni",
+    "tier-reasoning",
+    "tier-vision",
+    "tier-code",
+  ];
+  const seenRoutes = new Set<string>();
   const candidates: AiModel[] = [
     ...(usable(picked) ? [picked] : []),
-    ...AI_MODELS.filter((m) => m.id !== picked.id && usable(m)),
-  ];
+    ...failoverOrder
+      .map((id) => AI_MODELS.find((m) => m.id === id))
+      .filter((m): m is AiModel => !!m && m.id !== picked.id && !!usable(m)),
+  ]
+    .filter((m) => {
+      const route = AI_TIER_ROUTES[m.id];
+      const key = route ? `${route.provider}:${route.model}` : m.id;
+      if (seenRoutes.has(key)) return false;
+      seenRoutes.add(key);
+      return true;
+    })
+    .slice(0, 5);
   // Code tier defaults to package mode (owner request 2026-12-20): files
   // are written and zipped on the Europe store, chat shows only a
   // summary + download card. Explicit "把代码发出来/不要打包" opts out.
@@ -624,22 +651,31 @@ export async function handleAiChat(
     attempts++;
     try {
       const route = AI_TIER_ROUTES[candidate.id];
+      // Per-attempt timeout: the picked tier gets room to generate
+      // (package mode needs it), failover candidates get 40s so a hung
+      // channel hands over fast instead of freezing "thinking" for
+      // two minutes per tier.
+      const timeoutMs =
+        candidate.id === picked.id ? (packageMode ? 120_000 : 90_000) : 40_000;
       const callTier = (msgs: ChatMessage[]) =>
         !route
           ? Promise.resolve(null)
           : route.provider === "kilo"
-            ? openAiChat(KILO_CHAT_URL, route.model, msgs)
+            ? openAiChat(KILO_CHAT_URL, route.model, msgs, undefined, {
+                timeoutMs,
+              })
             : route.provider === "google" && envVars.GOOGLE_AI_API_KEY
               ? openAiChat(
                   GOOGLE_CHAT_URL,
                   route.model,
                   msgs,
                   envVars.GOOGLE_AI_API_KEY,
+                  { timeoutMs },
                 )
               : route.provider === "nvidia" && envVars.NVIDIA_API_KEY
-                ? nvidiaChat(envVars.NVIDIA_API_KEY, msgs, route.model).then(
-                    (r) => ({ ...r, model: route.model }),
-                  )
+                ? nvidiaChat(envVars.NVIDIA_API_KEY, msgs, route.model, {
+                    timeoutMs,
+                  }).then((r) => ({ ...r, model: route.model }))
                 : Promise.resolve(null);
       const result = await callTier(upstreamMessages);
       if (!result) continue;

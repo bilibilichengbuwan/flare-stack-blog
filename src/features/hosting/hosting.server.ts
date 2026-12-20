@@ -136,76 +136,12 @@ const SENSITIVE = [
   "赌博",
   "博彩",
 ];
-const ALLOWED_EXT = new Set([
-  "html",
-  "htm",
-  "php",
-  "css",
-  "js",
-  "mjs",
-  "json",
-  "txt",
-  "md",
-  "xml",
-  "svg",
-  "png",
-  "jpg",
-  "jpeg",
-  "gif",
-  "webp",
-  "avif",
-  "ico",
-  "bmp",
-  "woff",
-  "woff2",
-  "ttf",
-  "otf",
-  "eot",
-  "mp3",
-  "mp4",
-  "webm",
-  "ogg",
-  "wav",
-  "pdf",
-  "csv",
-  "map",
-  "webmanifest",
-]);
-// Server config files never land, whatever the extension trick.
-const CONFIG_NAMES = new Set([
-  ".htaccess",
-  ".user.ini",
-  "web.config",
-  "php.ini",
-  ".htpasswd",
-  "nginx.conf",
-  ".env",
-]);
-// Dangerous middle extension (shell.php.jpg): rejected outright even
-// though only a final .php executes on the origin.
-const DANGEROUS_MID_EXT = new Set([
-  "php",
-  "phtml",
-  "phar",
-  "cgi",
-  "pl",
-  "py",
-  "asp",
-  "aspx",
-  "jsp",
-  "jspx",
-  "sh",
-  "bash",
-  "exe",
-  "dll",
-  "so",
-  "com",
-  "bat",
-  "cmd",
-  "ini",
-  "conf",
-  "config",
-]);
+// No extension restrictions (user decision 2026-12-20): any suffix may
+// publish. Content moderation judges every text file; the origin only
+// executes a final .php from the publish manifest, serves the rest
+// static with nosniff, and never serves dotfiles. Only the origin's
+// own runtime dirs are refused as paths.
+const INTERNAL_NAMES = new Set([".tmp", ".sessions", ".php-errors.log"]);
 
 function json(body: unknown, status = 200): Response {
   return Response.json(body, {
@@ -637,19 +573,17 @@ export function validateFiles(
   const seen = new Set<string>();
   for (const f of files) {
     const parts = f.path.split("/");
-    const name = parts[parts.length - 1];
     if (
       f.path.startsWith("/") ||
       f.path.includes(":") ||
       f.path.length > 240 ||
       parts.length > 10 ||
+      INTERNAL_NAMES.has(parts[0].toLowerCase()) ||
       parts.some(
         (p) =>
           p === "" ||
           p === "." ||
           p === ".." ||
-          p.startsWith(".") ||
-          p.endsWith(".") ||
           p.endsWith(" ") ||
           p.length > 100 ||
           // eslint-disable-next-line no-control-regex
@@ -658,16 +592,16 @@ export function validateFiles(
     ) {
       return `非法路径：${f.path}`;
     }
-    if (CONFIG_NAMES.has(name.toLowerCase())) {
-      return `不允许上传服务器配置文件：${f.path}`;
-    }
-    const ext = (name.split(".").pop() ?? "").toLowerCase();
-    if (!ALLOWED_EXT.has(ext)) {
-      return `不支持的文件类型：${f.path}（只允许网页静态文件与 PHP）`;
-    }
-    const midExts = name.toLowerCase().split(".").slice(1, -1);
-    if (midExts.some((p) => DANGEROUS_MID_EXT.has(p))) {
-      return `不允许双扩展名文件：${f.path}`;
+    // Compiled executables are a content problem (binary code cannot
+    // be moderated as text), refused whatever the suffix.
+    if (
+      (f.data[0] === 0x4d && f.data[1] === 0x5a) ||
+      (f.data[0] === 0x7f &&
+        f.data[1] === 0x45 &&
+        f.data[2] === 0x4c &&
+        f.data[3] === 0x46)
+    ) {
+      return `不允许上传可执行文件：${f.path}`;
     }
     if (seen.has(f.path.toLowerCase())) return `文件名重复：${f.path}`;
     seen.add(f.path.toLowerCase());
@@ -684,29 +618,23 @@ export function validateFiles(
   return null;
 }
 
-const MODERATION_TEXT_EXT = new Set([
-  "html",
-  "htm",
-  "php",
-  "txt",
-  "md",
-  "js",
-  "mjs",
-  "json",
-  "xml",
-  "css",
-  "svg",
-  "csv",
-  "webmanifest",
-  "map",
-]);
+/** Text by content, not suffix: no NULs, few control bytes. */
+function isTextBytes(data: Uint8Array): boolean {
+  if (data.length === 0) return false;
+  const sample = data.subarray(0, 65536);
+  let ctrl = 0;
+  for (const b of sample) {
+    if (b === 0) return false;
+    if ((b < 32 && b !== 9 && b !== 10 && b !== 13) || b === 127) ctrl += 1;
+  }
+  return ctrl <= Math.max(4, sample.length / 50);
+}
 
 /** Page text roughly as a browser shows it, mirroring the origin. */
 function extractModerationText(files: PublishFile[]): string {
   const chunks: string[] = [];
   for (const file of files) {
-    const ext = file.path.split(".").pop()?.toLowerCase() ?? "";
-    if (!MODERATION_TEXT_EXT.has(ext)) continue;
+    if (!isTextBytes(file.data)) continue;
     const text = new TextDecoder("utf-8", { fatal: false })
       .decode(file.data)
       .replace(/<\?(?:php|=)?|\?>/g, " ")

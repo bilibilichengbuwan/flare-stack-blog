@@ -60,7 +60,7 @@ const ZH = {
   modePaste: "粘贴代码",
   dropHint: "把 .html / .php 单文件或 .zip 拖到这里，或点击选择",
   dropZipHint:
-    "zip 里放 index.html 或 index.php 和静态资源，解压后总大小不超过 5MB。",
+    "zip 里放 index.html 或 index.php，其余文件不限后缀（只审查内容），解压后总大小不超过 5MB。",
   fileChecking: "正在检查文件…",
   fileZipOk: (count: number, size: string) =>
     `已检查：${count} 个文件，解压后 ${size}，入口文件齐全，可以发布。`,
@@ -251,7 +251,7 @@ const EN: typeof ZH = {
   modePaste: "Paste code",
   dropHint: "Drop a .html / .php file or .zip here, or click to choose",
   dropZipHint:
-    "Zip with index.html or index.php plus assets; 5MB total after unzip.",
+    "Zip with index.html or index.php; other files have no extension limits (content is reviewed). 5MB total after unzip.",
   fileChecking: "Checking the file…",
   fileZipOk: (count: number, size: string) =>
     `Checked: ${count} files, ${size} unzipped, entry file present. Ready to publish.`,

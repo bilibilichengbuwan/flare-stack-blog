@@ -429,9 +429,7 @@ async function handlePublish(
     unknown
   > | null;
   if (!body) return fail("请求格式不对。");
-  const slug = str(body.slug)
-    .toLowerCase()
-    .trim();
+  const slug = str(body.slug).toLowerCase().trim();
   const err = slugError(slug);
   if (err) return fail(err);
   const collected = collectFiles(body);
@@ -617,9 +615,7 @@ async function handleDomain(
     return json({ ok: true });
   }
   if (action === "domain") {
-    const domain = str(body.domain)
-      .toLowerCase()
-      .trim();
+    const domain = str(body.domain).toLowerCase().trim();
     if (
       !DOMAIN_RE.test(domain) ||
       domain.endsWith(`.${HOSTING_DOMAIN}`) ||

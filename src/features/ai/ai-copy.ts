@@ -47,6 +47,8 @@ export function aiCopy(locale: string) {
       croppedNote: "Returned square; cropped to the chosen ratio.",
       quotaToday: "Free quota left",
       downloadFiles: "Download files",
+      incompleteNote:
+        "This reply may be incomplete (cut off). Ask it to continue, or regenerate.",
       switchedNote: "Switched to an available tier automatically",
       filesNote: "Package expires in 5 hours",
       quotaLeft: "left",
@@ -105,6 +107,7 @@ export function aiCopy(locale: string) {
     croppedNote: "返回的是方图，已按所选比例裁切。",
     quotaToday: "免费额度剩余",
     downloadFiles: "下载文件",
+    incompleteNote: "这条回复可能没生成完整（被截断了），让它继续或重新生成。",
     switchedNote: "已自动切换到可用档位",
     filesNote: "文件包 5 小时后过期",
     quotaLeft: "剩余",

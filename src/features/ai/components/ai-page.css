@@ -94,6 +94,11 @@
   font-size: 14.5px;
   margin: 12px 0 0;
 }
+.ai-turn .ai-error {
+  display: block;
+  margin-top: 6px;
+  font-size: 12.5px;
+}
 .ai-canvas {
   display: flex;
   align-items: center;

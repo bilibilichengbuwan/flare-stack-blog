@@ -453,6 +453,10 @@ export function AiPage() {
                       <span className="ai-model">{copy.filesNote}</span>
                     </span>
                   ) : null}
+                  {turn.role === "assistant" &&
+                  replyIncomplete(turn.content) ? (
+                    <span className="ai-error">{copy.incompleteNote}</span>
+                  ) : null}
                 </div>
               ))
             )}
@@ -854,6 +858,15 @@ const CODE_EXT: Record<string, string> = {
   vue: "vue",
 };
 
+/** Client-side mirror of the server check, so old history replies that
+ * were cut off are flagged too: unclosed fence or unclosed HTML. */
+export function replyIncomplete(content: string): boolean {
+  if ((content.match(/^```/gm)?.length ?? 0) % 2 === 1) return true;
+  return (
+    /<!doctype html|<html[\s>]/i.test(content) && !/<\/html\s*>/i.test(content)
+  );
+}
+
 /** Pull fenced code blocks out of a reply as downloadable files. A fence
  * like ```php index.php names the file; otherwise index.<ext> by language.
  * Files are only downloaded — nothing runs them on the server. */
@@ -885,6 +898,30 @@ export function extractCodeFiles(
     seen.add(name);
     files.push({ name, content: match[3] });
     if (files.length >= 50) break;
+  }
+  if (files.length === 0) {
+    // Truncated reply: the last fence never closed. Still offer the
+    // partial file for salvage; replyIncomplete flags it in the UI.
+    const open = content.match(
+      /```([A-Za-z0-9#+.-]*)(?:[ \t]+([^\n`]+))?\n([\s\S]*)$/,
+    );
+    if (open && (content.match(/^```/gm)?.length ?? 0) % 2 === 1) {
+      const lang = (open[1] || "").toLowerCase();
+      const named = (open[2] || "").trim();
+      let name = /^[A-Za-z0-9._/-]+\.[A-Za-z0-9]+$/.test(named)
+        ? named.replace(/^\/+/, "")
+        : "";
+      if (!name) {
+        let ext = CODE_EXT[lang];
+        if (!ext) {
+          const body = open[3].trimStart();
+          if (/^<!doctype html|^<html[\s>]/i.test(body)) ext = "html";
+          else if (body.startsWith("<?php")) ext = "php";
+        }
+        if (ext) name = `index.${ext}`;
+      }
+      if (name) files.push({ name, content: open[3] });
+    }
   }
   if (files.length === 0) {
     // Model dumped raw HTML/PHP with no code fence at all.

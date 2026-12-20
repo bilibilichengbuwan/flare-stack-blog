@@ -47,8 +47,34 @@ const CHAT_LIMITS = {
   messages: 20,
   eachChars: 4000,
   totalChars: 12000,
-  maxTokens: 1024,
+  // 1024 truncated every real HTML page mid-file (owner report
+  // 2026-12-20). 8192 fits a full single-file page on the non-reasoning
+  // tiers; reasoning tiers can still burn most of it thinking, so
+  // handleAiChat auto-continues truncated replies (see looksIncomplete).
+  maxTokens: 8192,
+  maxContinuations: 3,
 };
+
+/** Prepended upstream only; conditional so normal chat is unaffected. */
+const COMPLETENESS_SYSTEM =
+  "When asked to produce code or a web page, output the complete file in one go: no ellipsis, no omitted sections, no placeholder comments like 'rest of the code here'. Close every tag and code fence; an HTML file ends with </html>.";
+
+const CONTINUE_INSTRUCTION =
+  "上面的回复被截断了。请从断点处直接继续输出剩余内容：不要重复已经输出的部分，不要解释，不要道歉；如果断在代码块中间，直接续写代码并在结尾闭合代码块；HTML 必须以 </html> 结尾。";
+
+/**
+ * A reply is incomplete when the channel says it hit the token cap, a
+ * code fence never closed, or an HTML document opened but never closed.
+ */
+function looksIncomplete(text: string, finishReason?: string): boolean {
+  if (finishReason === "length") return true;
+  const fences = text.match(/^```/gm)?.length ?? 0;
+  if (fences % 2 === 1) return true;
+  if (/<!doctype html|<html[\s>]/i.test(text) && !/<\/html\s*>/i.test(text)) {
+    return true;
+  }
+  return false;
+}
 const IMAGE_PROMPT_CHARS = 1000;
 
 interface ChatMessage {
@@ -135,10 +161,11 @@ async function nvidiaChat(
   apiKey: string,
   messages: ChatMessage[],
   model: string = NVIDIA_CHAT_MODEL,
-): Promise<{ reply: string; usage?: number }> {
+): Promise<{ reply: string; usage?: number; finishReason?: string }> {
   const response = await fetch(NVIDIA_CHAT_URL, {
     method: "POST",
-    signal: AbortSignal.timeout(20_000),
+    // A full HTML page at 8192 tokens takes well over 20s to generate.
+    signal: AbortSignal.timeout(120_000),
     headers: {
       "content-type": "application/json",
       authorization: `Bearer ${apiKey}`,
@@ -153,7 +180,10 @@ async function nvidiaChat(
   });
   if (!response.ok) throw new Error(`nvidia http ${response.status}`);
   const data = (await response.json()) as {
-    choices?: Array<{ message?: { content?: unknown } }>;
+    choices?: Array<{
+      message?: { content?: unknown };
+      finish_reason?: unknown;
+    }>;
     usage?: { total_tokens?: unknown };
   };
   const text = data.choices?.[0]?.message?.content;
@@ -165,6 +195,10 @@ async function nvidiaChat(
     usage:
       typeof data.usage?.total_tokens === "number"
         ? data.usage.total_tokens
+        : undefined,
+    finishReason:
+      typeof data.choices?.[0]?.finish_reason === "string"
+        ? data.choices[0].finish_reason
         : undefined,
   };
 }
@@ -183,10 +217,15 @@ async function openAiChat(
   model: string,
   messages: ChatMessage[],
   apiKey?: string,
-): Promise<{ reply: string; model: string; usage?: number }> {
+): Promise<{
+  reply: string;
+  model: string;
+  usage?: number;
+  finishReason?: string;
+}> {
   const response = await fetch(url, {
     method: "POST",
-    signal: AbortSignal.timeout(20_000),
+    signal: AbortSignal.timeout(120_000),
     headers: {
       "content-type": "application/json",
       ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
@@ -202,7 +241,10 @@ async function openAiChat(
   if (!response.ok) throw new Error(`chat http ${response.status}`);
   const data = (await response.json()) as {
     model?: unknown;
-    choices?: Array<{ message?: { content?: unknown } }>;
+    choices?: Array<{
+      message?: { content?: unknown };
+      finish_reason?: unknown;
+    }>;
     usage?: { total_tokens?: unknown };
   };
   const text = data.choices?.[0]?.message?.content;
@@ -215,6 +257,10 @@ async function openAiChat(
     usage:
       typeof data.usage?.total_tokens === "number"
         ? data.usage.total_tokens
+        : undefined,
+    finishReason:
+      typeof data.choices?.[0]?.finish_reason === "string"
+        ? data.choices[0].finish_reason
         : undefined,
   };
 }
@@ -416,43 +462,87 @@ export async function handleAiChat(
     ...(usable(picked) ? [picked] : []),
     ...AI_MODELS.filter((m) => m.id !== picked.id && usable(m)),
   ];
+  const upstreamMessages: ChatMessage[] = [
+    { role: "system", content: COMPLETENESS_SYSTEM },
+    ...messages,
+  ];
   let attempts = 0;
   for (const candidate of candidates) {
     attempts++;
     try {
       const route = AI_TIER_ROUTES[candidate.id];
-      const result = !route
-        ? null
-        : route.provider === "kilo"
-          ? await openAiChat(KILO_CHAT_URL, route.model, messages)
-          : route.provider === "google" && envVars.GOOGLE_AI_API_KEY
-            ? await openAiChat(
-                GOOGLE_CHAT_URL,
-                route.model,
-                messages,
-                envVars.GOOGLE_AI_API_KEY,
-              )
-            : route.provider === "nvidia" && envVars.NVIDIA_API_KEY
-              ? await nvidiaChat(
-                  envVars.NVIDIA_API_KEY,
-                  messages,
+      const callTier = (msgs: ChatMessage[]) =>
+        !route
+          ? Promise.resolve(null)
+          : route.provider === "kilo"
+            ? openAiChat(KILO_CHAT_URL, route.model, msgs)
+            : route.provider === "google" && envVars.GOOGLE_AI_API_KEY
+              ? openAiChat(
+                  GOOGLE_CHAT_URL,
                   route.model,
-                ).then((r) => ({ ...r, model: route.model }))
-              : null;
+                  msgs,
+                  envVars.GOOGLE_AI_API_KEY,
+                )
+              : route.provider === "nvidia" && envVars.NVIDIA_API_KEY
+                ? nvidiaChat(envVars.NVIDIA_API_KEY, msgs, route.model).then(
+                    (r) => ({ ...r, model: route.model }),
+                  )
+                : Promise.resolve(null);
+      const result = await callTier(upstreamMessages);
       if (!result) continue;
-      const text = stripThink(result.reply);
+      let text = stripThink(result.reply);
       if (!text) continue;
+      let charged = result.usage ?? estimateTokens(upstreamMessages, text);
+      // Truncated (token cap / unclosed fence / unclosed HTML): ask the
+      // same tier to continue from the break point and stitch, up to
+      // maxContinuations times. Continuation tokens charge normally; a
+      // failed or empty continuation stops the loop and the reply is
+      // flagged incomplete instead of silently shipping half a file.
+      let incomplete = looksIncomplete(text, result.finishReason);
+      for (
+        let round = 0;
+        incomplete && round < CHAT_LIMITS.maxContinuations;
+        round++
+      ) {
+        try {
+          const more = await callTier([
+            ...upstreamMessages,
+            { role: "assistant", content: text },
+            { role: "user", content: CONTINUE_INSTRUCTION },
+          ]);
+          const added = more ? stripThink(more.reply) : "";
+          if (!more || !added) break;
+          text += added;
+          charged +=
+            more.usage ??
+            estimateTokens(
+              [{ role: "user", content: CONTINUE_INSTRUCTION }],
+              added,
+            );
+          incomplete = looksIncomplete(text, more.finishReason);
+          console.log(
+            `ai chat continuation tier=${candidate.tier} round=${round + 1} incomplete=${incomplete}`,
+          );
+        } catch (error) {
+          console.log(
+            `ai chat continuation failed tier=${candidate.tier} err=${
+              error instanceof Error ? error.message : "unknown"
+            }`,
+          );
+          break;
+        }
+      }
       // Real model/channel stay in server logs only; the page sees a tier.
       console.log(
-        `ai chat tier=${candidate.tier} model=${result.model} provider=${route?.provider}`,
+        `ai chat tier=${candidate.tier} model=${result.model} provider=${route?.provider} incomplete=${incomplete}`,
       );
-      const charged = result.usage ?? estimateTokens(messages, text);
       const windows = await chargeQuota(userId, charged);
       return json({
         reply: text,
         tier: candidate.tier,
         // Light hint for the page; no model/channel names leak.
         switched: candidate.id !== picked.id,
+        ...(incomplete ? { incomplete: true } : {}),
         quota: quotaPayload(windows, charged, userPlan(userId)),
       });
     } catch (error) {

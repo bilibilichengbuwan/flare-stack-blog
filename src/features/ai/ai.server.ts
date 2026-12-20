@@ -582,7 +582,7 @@ async function fallbackImage(
       response.status === 402 &&
       attempt === 0 &&
       Number.isFinite(retryAfter) &&
-      retryAfter <= 25
+      retryAfter <= 45
     ) {
       console.log(`ai image fallback rate limited, retry in ${retryAfter}s`);
       await new Promise((resolve) =>

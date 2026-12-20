@@ -56,9 +56,9 @@ describe("billing", () => {
       };
     };
     expect(body.paymentOpen).toBe(false);
-    expect(body.plans.plus.priceCents).toBe(140);
+    expect(body.plans.plus.priceCents).toBe(149);
     expect(body.plans.plus.hosting.sites).toBe(5);
-    expect(body.plans.pro.priceCents).toBe(210);
+    expect(body.plans.pro.priceCents).toBe(224);
     expect(body.plans.pro.oauthApps).toBeNull();
   });
 

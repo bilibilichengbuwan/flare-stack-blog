@@ -28,7 +28,7 @@ import type { AiPlan, AiQuotaWindow } from "@/features/ai/ai-models";
 
 /**
  * Subscriptions (/pricing) via Waffo Pancake (Merchant of Record).
- * Annual plans are one-time products priced in USD ($1.40/$2.10;
+ * Annual plans are one-time products priced in USD ($1.49/$2.24;
  * WeChat Pay first, card fixed fees are heavy at this price),
  * renewed manually with stacking. Until the WAFFO_* secrets are
  * configured, purchase stays "coming soon" and plans are granted

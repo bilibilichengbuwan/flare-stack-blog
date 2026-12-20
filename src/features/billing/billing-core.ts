@@ -42,7 +42,7 @@ export interface BillingSettings {
 const FREE_QUOTAS: PlanQuotas = { h5: 30_000, day: 100_000, week: 300_000 };
 
 /**
- * Owner-set defaults (2026-12-20): Plus $1.40/year, Pro $2.10/year (converted from ¥10/¥15 at the owner's direction; USD only), both
+ * Owner-set defaults (2026-12-20): Plus $1.49/year, Pro $2.24/year (converted from ¥10/¥15 at 1 USD ≈ 6.70 CNY at the owner's direction; USD only), both
  * on sale. Hosting: 5 sites, 20MB files total, 10MB database total
  * (free: 2 / 5MB / 5MB). OAuth apps: Plus 2, Pro unlimited, free 0.
  * Paid plans carry no AI token quota at all: AI is a free service
@@ -58,13 +58,13 @@ export const DEFAULT_BILLING_SETTINGS: BillingSettings = {
   },
   plus: {
     enabled: true,
-    priceCents: 140,
+    priceCents: 149,
     hosting: { sites: 5, fileMB: 20, dbMB: 10 },
     oauthApps: 2,
   },
   pro: {
     enabled: true,
-    priceCents: 210,
+    priceCents: 224,
     hosting: { sites: 5, fileMB: 20, dbMB: 10 },
     oauthApps: null,
   },

@@ -772,6 +772,70 @@ function stripThink(text: string): string {
   return text.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
 }
 
+/**
+ * Image models in the chain (FLUX / SD / the anonymous fallback's
+ * default) barely understand Chinese: a Chinese prompt comes back as
+ * an unrelated person or landscape (owner report 2026-12-20, "说猫
+ * 生成人，说生成人生成风景没人"). Translate CJK prompts to an
+ * English image prompt first, preserving every subject, colour,
+ * count, clothing and setting detail; English prompts pass through.
+ * Translation failure falls back to the original prompt.
+ */
+async function englishImagePrompt(env: Env, prompt: string): Promise<string> {
+  if (!/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(prompt)) {
+    return prompt;
+  }
+  const messages: ChatMessage[] = [
+    {
+      role: "system",
+      content:
+        "Translate the user's image description into one English image-generation prompt. Preserve every subject, colour, count, clothing, action and setting detail exactly; do not add people, animals or objects that are not mentioned, and do not drop any that are. Reply with the English prompt only, no explanation.",
+    },
+    { role: "user", content: prompt },
+  ];
+  const envVars = serverEnv(env);
+  const attempts: Array<() => Promise<{ reply: string }>> = [];
+  if (envVars.GOOGLE_AI_API_KEY) {
+    attempts.push(() =>
+      openAiChat(
+        GOOGLE_CHAT_URL,
+        AI_TIER_ROUTES["tier-lite"].model,
+        messages,
+        envVars.GOOGLE_AI_API_KEY,
+        { maxTokens: 300, temperature: 0.2, timeoutMs: 25_000 },
+      ),
+    );
+  }
+  if (envVars.NVIDIA_API_KEY) {
+    attempts.push(() =>
+      nvidiaChat(envVars.NVIDIA_API_KEY!, messages, NVIDIA_CHAT_MODEL, {
+        maxTokens: 300,
+        temperature: 0.2,
+        timeoutMs: 25_000,
+      }),
+    );
+  }
+  for (const attempt of attempts) {
+    try {
+      const { reply } = await attempt();
+      const translated = stripThink(reply)
+        .replace(/^["'“”]+|["'“”]+$/g, "")
+        .trim();
+      if (translated && !/[\u3400-\u9fff]/.test(translated)) {
+        console.log("ai image prompt translated to english");
+        return translated.slice(0, 1000);
+      }
+    } catch (error) {
+      console.log(
+        `ai image prompt translate failed err=${
+          error instanceof Error ? error.message : "unknown"
+        }`,
+      );
+    }
+  }
+  return prompt;
+}
+
 async function nvidiaImage(
   apiKey: string,
   prompt: string,
@@ -927,6 +991,7 @@ export async function handleAiImage(
       ? requested
       : aiModelById(DEFAULT_IMAGE_MODEL_ID)!;
   const size = aiImageSize((body as { size?: unknown }).size);
+  const imagePrompt = await englishImagePrompt(env, prompt.trim());
 
   const apiKey = serverEnv(env).NVIDIA_API_KEY;
   try {
@@ -949,7 +1014,7 @@ export async function handleAiImage(
       try {
         const base64 = await nvidiaImage(
           apiKey,
-          prompt.trim(),
+          imagePrompt,
           size.width,
           size.height,
           model,
@@ -967,7 +1032,7 @@ export async function handleAiImage(
         try {
           image = await googleImage(
             googleKey,
-            prompt.trim(),
+            imagePrompt,
             size.width,
             size.height,
           );
@@ -981,7 +1046,7 @@ export async function handleAiImage(
       try {
         image = await fallbackImage(
           userId,
-          prompt.trim(),
+          imagePrompt,
           size.width,
           size.height,
         );

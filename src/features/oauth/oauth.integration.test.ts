@@ -5,7 +5,12 @@ import { describe, expect, it, vi } from "vitest";
 import { handleAiQuota } from "@/features/ai/ai.server";
 import { getAuth } from "@/lib/auth/auth.server";
 import { getDb } from "@/lib/db";
-import { oauthCode, user as userTable } from "@/lib/db/schema";
+import {
+  oauthApp,
+  oauthCode,
+  user as userTable,
+  userPlan,
+} from "@/lib/db/schema";
 import { OAUTH_REDIRECT_URI, sha256Hex } from "./oauth-core";
 import {
   handleAdminOAuthApps,
@@ -14,6 +19,8 @@ import {
   handleOAuthRevoke,
   handleOAuthToken,
   handleOAuthUserinfo,
+  handleUserOAuthApps,
+  runOAuthPlanMaintenance,
 } from "./oauth.server";
 
 // The 欲蓝浏览器 signs in through /oauth/authorize (code + PKCE) and then
@@ -620,5 +627,230 @@ describe("admin oauth apps", () => {
     expect(
       (await adminRequest(cookie, "DELETE", { clientId: "test-app" })).status,
     ).toBe(200);
+  });
+});
+
+describe("subscription reclaim of OAuth apps", () => {
+  const DAY = 24 * 3600_000;
+
+  async function seedOwnedApp(
+    ownerId: string,
+    clientId: string,
+    createdDaysAgo: number,
+  ): Promise<void> {
+    const at = new Date(Date.now() - createdDaysAgo * DAY);
+    await db.insert(oauthApp).values({
+      clientId,
+      name: clientId,
+      redirectUris: JSON.stringify(["https://example.com/callback"]),
+      scopes: "profile",
+      isPublic: true,
+      ownerUserId: ownerId,
+      status: "approved",
+      disabled: false,
+      createdAt: at,
+      updatedAt: at,
+    });
+  }
+
+  async function setPlan(
+    userId: string,
+    plan: "plus" | "pro",
+    expiresAt: number,
+  ): Promise<void> {
+    const values = {
+      userId,
+      plan,
+      expiresAt: new Date(expiresAt),
+      updatedAt: new Date(),
+    };
+    await db
+      .insert(userPlan)
+      .values(values)
+      .onConflictDoUpdate({ target: userPlan.userId, set: values });
+  }
+
+  async function authorizeGet(
+    cookie: string,
+    clientId: string,
+  ): Promise<Response> {
+    const { challenge } = await pkcePair();
+    const params = new URLSearchParams({
+      response_type: "code",
+      client_id: clientId,
+      redirect_uri: "https://example.com/callback",
+      scope: "profile",
+      state: "s",
+      code_challenge: challenge,
+      code_challenge_method: "S256",
+    });
+    return handleOAuthAuthorize(
+      new Request(`${ORIGIN}/oauth/authorize?${params}`, {
+        headers: { cookie },
+      }),
+      env,
+    );
+  }
+
+  async function grantFor(
+    cookie: string,
+    clientId: string,
+  ): Promise<TokenPair> {
+    const { verifier, challenge } = await pkcePair();
+    const params = new URLSearchParams({
+      response_type: "code",
+      client_id: clientId,
+      redirect_uri: "https://example.com/callback",
+      scope: "profile",
+      state: "s",
+      code_challenge: challenge,
+      code_challenge_method: "S256",
+    });
+    const approved = await handleOAuthAuthorize(
+      new Request(`${ORIGIN}/oauth/authorize?${params}`, {
+        method: "POST",
+        headers: {
+          cookie,
+          origin: ORIGIN,
+          "content-type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ decision: "approve" }),
+      }),
+      env,
+    );
+    expect(approved.status).toBe(302);
+    const code = new URL(approved.headers.get("location")!).searchParams.get(
+      "code",
+    )!;
+    const exchanged = await handleOAuthToken(
+      new Request(`${ORIGIN}/api/oauth/token`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          client_id: clientId,
+          grant_type: "authorization_code",
+          code,
+          redirect_uri: "https://example.com/callback",
+          code_verifier: verifier,
+        }),
+      }),
+      env,
+    );
+    expect(exchanged.status).toBe(200);
+    return (await exchanged.json()) as TokenPair;
+  }
+
+  function refresh(clientId: string, refreshToken: string): Promise<Response> {
+    return handleOAuthToken(
+      new Request(`${ORIGIN}/api/oauth/token`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          client_id: clientId,
+          grant_type: "refresh_token",
+          refresh_token: refreshToken,
+        }),
+      }),
+      env,
+    );
+  }
+
+  it("lapse past grace suspends authorize/token/Bearer; renewal restores", async () => {
+    const owner = "oauth-reclaim-owner";
+    const cookie = await signIn(owner);
+    await setPlan(owner, "plus", Date.now() + 30 * DAY);
+    await seedOwnedApp(owner, "reclaim-app", 1);
+    const tokens = await grantFor(cookie, "reclaim-app");
+    expect((await userinfo(tokens.access_token)).status).toBe(200);
+
+    // Inside the 7-day grace the app still works.
+    await setPlan(owner, "plus", Date.now() - 3 * DAY);
+    expect((await authorizeGet(cookie, "reclaim-app")).status).toBe(200);
+
+    // Past the grace: authorize refused, Bearer dead, refresh refused.
+    await setPlan(owner, "plus", Date.now() - 8 * DAY);
+    expect((await authorizeGet(cookie, "reclaim-app")).status).toBe(403);
+    expect((await userinfo(tokens.access_token)).status).toBe(401);
+    const refused = await refresh("reclaim-app", tokens.refresh_token);
+    expect(refused.status).toBe(403);
+    expect(((await refused.json()) as { code: string }).code).toBe(
+      "OAUTH_APP_PLAN_EXPIRED",
+    );
+    const row = await db.query.oauthApp.findFirst({
+      where: eq(oauthApp.clientId, "reclaim-app"),
+    });
+    expect(row?.planSuspended).toBe(true);
+    expect(row?.disabled).toBe(false);
+
+    // The account page shows the suspension.
+    const mine = await handleUserOAuthApps(
+      new Request(`${ORIGIN}/api/oauth/apps`, { headers: { cookie } }),
+      env,
+    );
+    const mineBody = (await mine.json()) as {
+      apps: Array<{ clientId: string; planSuspended: boolean }>;
+    };
+    expect(
+      mineBody.apps.find((a) => a.clientId === "reclaim-app")?.planSuspended,
+    ).toBe(true);
+
+    // Renewal restores everything, including the paused refresh token.
+    await setPlan(owner, "plus", Date.now() + 365 * DAY);
+    expect((await authorizeGet(cookie, "reclaim-app")).status).toBe(200);
+    const revived = await refresh("reclaim-app", tokens.refresh_token);
+    expect(revived.status).toBe(200);
+    const revivedTokens = (await revived.json()) as TokenPair;
+    expect((await userinfo(revivedTokens.access_token)).status).toBe(200);
+    const after = await db.query.oauthApp.findFirst({
+      where: eq(oauthApp.clientId, "reclaim-app"),
+    });
+    expect(after?.planSuspended).toBe(false);
+  });
+
+  it("downgrade Pro -> Plus suspends only the newest apps beyond 2", async () => {
+    const owner = "oauth-downgrade-owner";
+    const cookie = await signIn(owner);
+    await setPlan(owner, "pro", Date.now() + 30 * DAY);
+    await seedOwnedApp(owner, "down-app-1", 3);
+    await seedOwnedApp(owner, "down-app-2", 2);
+    await seedOwnedApp(owner, "down-app-3", 1);
+    for (const id of ["down-app-1", "down-app-2", "down-app-3"]) {
+      expect((await authorizeGet(cookie, id)).status).toBe(200);
+    }
+
+    await setPlan(owner, "plus", Date.now() + 30 * DAY);
+    await runOAuthPlanMaintenance(env);
+    expect((await authorizeGet(cookie, "down-app-1")).status).toBe(200);
+    expect((await authorizeGet(cookie, "down-app-2")).status).toBe(200);
+    expect((await authorizeGet(cookie, "down-app-3")).status).toBe(403);
+    const third = await db.query.oauthApp.findFirst({
+      where: eq(oauthApp.clientId, "down-app-3"),
+    });
+    expect(third?.planSuspended).toBe(true);
+
+    // Upgrading back revives the suspended app.
+    await setPlan(owner, "pro", Date.now() + 30 * DAY);
+    expect((await authorizeGet(cookie, "down-app-3")).status).toBe(200);
+  });
+
+  it("admin-owned and ownerless apps are exempt", async () => {
+    const admin = "oauth-reclaim-admin";
+    const cookie = await signIn(admin);
+    await db
+      .update(userTable)
+      .set({ role: "admin" })
+      .where(eq(userTable.id, admin));
+    // No plan row at all: an ordinary account would be free (0 apps).
+    await seedOwnedApp(admin, "admin-owned-app", 1);
+    expect((await authorizeGet(cookie, "admin-owned-app")).status).toBe(200);
+    // The built-in ownerless browser app keeps working.
+    const { challenge } = await pkcePair();
+    const builtin = await handleOAuthAuthorize(
+      new Request(authorizeUrl(challenge, "profile"), {
+        headers: { cookie },
+      }),
+      env,
+    );
+    expect(builtin.status).toBe(200);
   });
 });

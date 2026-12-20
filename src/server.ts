@@ -93,5 +93,10 @@ export default {
     await runSslMaintenance(env, (slug, token, content) =>
       originChallenge(env, slug, token, content),
     );
+    // OAuth reclaim: sync plan_suspended for apps whose owner's
+    // Plus/Pro lapsed (past the 7-day grace) or downgraded.
+    const { runOAuthPlanMaintenance } =
+      await import("@/features/oauth/oauth.server");
+    await runOAuthPlanMaintenance(env);
   },
 } satisfies ExportedHandler<Env>;

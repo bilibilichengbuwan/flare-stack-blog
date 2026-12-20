@@ -162,6 +162,127 @@ async function loadApp(
   return row ?? null;
 }
 
+/**
+ * Subscription reclaim (owner decision 2026-12-20: "pro/plus 到期
+ * oauth 要收回"). A user-created app only works while its owner's
+ * plan covers it: free covers 0, Plus the earliest 2, Pro unlimited
+ * (allowances admin-editable in billing settings). The plan in force
+ * already includes the 7-day grace after expiry, so reclaim lands
+ * when the grace ends; a downgrade suspends the newest apps beyond
+ * the allowance and keeps the earliest ones. Renewal/upgrade covers
+ * the app again and it revives on its own — grants and unexpired
+ * tokens are suspended, not revoked, so nothing needs re-authorizing
+ * unless the refresh token itself expired meanwhile.
+ *
+ * Exempt: ownerless apps (the built-in 欲蓝浏览器 and admin-created
+ * ones) and apps owned by an admin account.
+ *
+ * Judged live on every authorize/token/Bearer request so a lapse
+ * takes effect at once, and synced into `plan_suspended` here and by
+ * the daily maintenance run so the account/admin pages show it.
+ */
+async function ownerAllowance(
+  env: Env,
+  ownerUserId: string,
+): Promise<number | null> {
+  const { resolvePlanBenefits } =
+    await import("@/features/billing/billing.server");
+  const benefits = await resolvePlanBenefits(env, ownerUserId);
+  return benefits.oauthApps;
+}
+
+/** Which of one owner's apps the allowance leaves uncovered. */
+function suspendedClientIds(
+  apps: Array<OAuthAppRow>,
+  allowance: number | null,
+): Set<string> {
+  if (allowance === null) return new Set();
+  const counted = apps
+    .filter((app) => app.status !== "rejected")
+    .sort(
+      (a, b) =>
+        a.createdAt.getTime() - b.createdAt.getTime() ||
+        a.clientId.localeCompare(b.clientId),
+    );
+  return new Set(counted.slice(allowance).map((app) => app.clientId));
+}
+
+async function syncPlanSuspended(
+  db: DB,
+  app: OAuthAppRow,
+  suspended: boolean,
+): Promise<void> {
+  if (app.planSuspended === suspended) return;
+  await db
+    .update(oauthApp)
+    .set({ planSuspended: suspended })
+    .where(eq(oauthApp.clientId, app.clientId));
+  app.planSuspended = suspended;
+}
+
+/** Live reclaim check for one app; also persists the flag. */
+async function appPlanSuspended(
+  env: Env,
+  db: DB,
+  app: OAuthAppRow,
+): Promise<boolean> {
+  if (!app.ownerUserId) return false;
+  const owner = await loadAccount(db, app.ownerUserId);
+  if (!owner || owner.role === "admin") {
+    await syncPlanSuspended(db, app, false);
+    return false;
+  }
+  const allowance = await ownerAllowance(env, app.ownerUserId);
+  const siblings = await db.query.oauthApp.findMany({
+    where: eq(oauthApp.ownerUserId, app.ownerUserId),
+  });
+  const suspended = suspendedClientIds(siblings, allowance).has(app.clientId);
+  await syncPlanSuspended(db, app, suspended);
+  return suspended;
+}
+
+/**
+ * Daily reclaim sweep (scheduled handler): syncs `plan_suspended`
+ * for every user-owned app so lapses/downgrades/renewals show up in
+ * the account and admin pages even if nobody touches the app.
+ * Enforcement itself is live in appPlanSuspended, so this is about
+ * visibility, not about catching what requests would miss.
+ */
+export async function runOAuthPlanMaintenance(env: Env): Promise<void> {
+  const db = getDb(env);
+  const apps = await db.query.oauthApp.findMany();
+  const byOwner = new Map<string, Array<OAuthAppRow>>();
+  for (const app of apps) {
+    if (!app.ownerUserId) continue;
+    const list = byOwner.get(app.ownerUserId) ?? [];
+    list.push(app);
+    byOwner.set(app.ownerUserId, list);
+  }
+  for (const [ownerUserId, owned] of byOwner) {
+    const owner = await loadAccount(db, ownerUserId);
+    const allowance =
+      !owner || owner.role === "admin"
+        ? null
+        : await ownerAllowance(env, ownerUserId);
+    const suspended = suspendedClientIds(owned, allowance);
+    for (const app of owned) {
+      await syncPlanSuspended(db, app, suspended.has(app.clientId));
+    }
+  }
+}
+
+function planSuspendedResponse(): Response {
+  return json(
+    {
+      error: "invalid_grant",
+      error_description:
+        "应用所属账号的订阅已到期，应用已被停用；续费后自动恢复。",
+      code: "OAUTH_APP_PLAN_EXPIRED",
+    },
+    403,
+  );
+}
+
 async function revokeGrantFamily(db: DB, grantId: string): Promise<void> {
   const now = new Date();
   await db
@@ -258,6 +379,9 @@ export async function handleOAuthToken(
   const app = await loadApp(db, stringField(body, "client_id"));
   if (!app || !appUsable(appConfig(app))) {
     return oauthError("invalid_client", 401);
+  }
+  if (await appPlanSuspended(env, db, app)) {
+    return planSuspendedResponse();
   }
   if (!app.isPublic && !(await clientSecretOk(request, body, app))) {
     return oauthError("invalid_client", 401);
@@ -495,6 +619,9 @@ export async function authenticateBearer(
   if (!grant || grant.revokedAt) return { response: invalidToken() };
   const app = await loadApp(db, row.clientId);
   if (!app || !appUsable(appConfig(app))) {
+    return { response: invalidToken() };
+  }
+  if (await appPlanSuspended(env, db, app)) {
     return { response: invalidToken() };
   }
   if (!hasScope(row.scope, requiredScope)) {
@@ -777,6 +904,12 @@ export async function handleOAuthAuthorize(
   if (!appRow || !appUsable(appConfig(appRow))) {
     return errorPage("应用不存在或已停用，无法授权。", 403);
   }
+  if (await appPlanSuspended(env, db, appRow)) {
+    return errorPage(
+      "这个应用所属账号的订阅已到期，应用已被停用。应用所有者续费后会自动恢复，请稍后再试。",
+      403,
+    );
+  }
   const app = appConfig(appRow);
   const params = parseAuthorizeParams(url.searchParams, app);
   if (!params) {
@@ -862,7 +995,11 @@ export async function handleOAuthAuthorize(
  */
 export const USER_APP_CREATION_OPEN = true;
 
-function adminAppView(row: OAuthAppRow, grantUsers: number) {
+function adminAppView(
+  row: OAuthAppRow,
+  grantUsers: number,
+  planSuspended = row.planSuspended,
+) {
   const config = appConfig(row);
   return {
     clientId: row.clientId,
@@ -876,6 +1013,7 @@ function adminAppView(row: OAuthAppRow, grantUsers: number) {
     ownerUserId: row.ownerUserId,
     status: row.status,
     disabled: row.disabled,
+    planSuspended,
     grantUsers,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -986,6 +1124,7 @@ export async function handleAdminOAuthApps(
   const url = new URL(request.url);
 
   if (request.method === "GET") {
+    await runOAuthPlanMaintenance(env);
     const apps = await db.query.oauthApp.findMany({
       orderBy: [oauthApp.createdAt],
     });
@@ -1177,8 +1316,17 @@ export async function handleUserOAuthApps(
 
   if (request.method === "GET") {
     const apps = await mine();
+    const suspended =
+      account.role === "admin"
+        ? new Set<string>()
+        : suspendedClientIds(apps, allowance);
+    for (const row of apps) {
+      await syncPlanSuspended(db, row, suspended.has(row.clientId));
+    }
     return json({
-      apps: apps.map((row) => adminAppView(row, 0)),
+      apps: apps.map((row) =>
+        adminAppView(row, 0, suspended.has(row.clientId)),
+      ),
       plan: benefits.plan,
       allowance,
       used: usedCount(apps),

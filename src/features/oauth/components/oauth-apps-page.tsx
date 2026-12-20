@@ -15,6 +15,7 @@ interface OAuthApp {
   ownerUserId: string | null;
   status: "pending" | "approved" | "rejected";
   disabled: boolean;
+  planSuspended: boolean;
   grantUsers: number;
 }
 
@@ -41,6 +42,7 @@ const COPY = {
     publicClient: "公开客户端（PKCE）",
     confidential: "机密客户端（PKCE + Secret）",
     disabled: "已禁用",
+    planSuspended: "订阅到期已停用（续费自动恢复）",
     pending: "待审核",
     rejected: "已拒绝",
     approved: "已通过",
@@ -76,6 +78,7 @@ const COPY = {
     publicClient: "Public client (PKCE)",
     confidential: "Confidential client (PKCE + secret)",
     disabled: "Disabled",
+    planSuspended: "Suspended: owner plan expired (auto-restores on renewal)",
     pending: "Pending review",
     rejected: "Rejected",
     approved: "Approved",
@@ -401,6 +404,7 @@ export function OAuthAppsPage() {
               <div>
                 <b>{app.name}</b> <code>{app.clientId}</code>
                 {app.disabled && <> · {copy.disabled}</>}
+                {app.planSuspended && <> · {copy.planSuspended}</>}
                 {app.status !== "approved" && (
                   <>
                     {" "}

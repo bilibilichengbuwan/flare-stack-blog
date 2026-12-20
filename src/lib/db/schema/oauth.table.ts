@@ -31,6 +31,16 @@ export const oauthApp = sqliteTable(
       .default("approved")
       .notNull(),
     disabled: integer("disabled", { mode: "boolean" }).default(false).notNull(),
+    /**
+     * Set when the owner's subscription no longer covers this app
+     * (plan lapsed past the 7-day grace, or downgraded below the app
+     * count). Synced daily and on every authorize/token/Bearer check;
+     * renewal clears it and the app works again. Distinct from the
+     * admin/owner `disabled` switch, which renewal never touches.
+     */
+    planSuspended: integer("plan_suspended", { mode: "boolean" })
+      .default(false)
+      .notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   },

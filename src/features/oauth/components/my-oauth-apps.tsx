@@ -14,6 +14,7 @@ interface MyApp {
   hasSecret: boolean;
   status: "pending" | "approved" | "rejected";
   disabled: boolean;
+  planSuspended: boolean;
 }
 
 interface AppsData {
@@ -45,6 +46,9 @@ const ZH = {
   statusApproved: "已通过",
   statusRejected: "未通过",
   disabled: "已禁用",
+  planSuspended: "订阅到期已停用",
+  planSuspendedHint:
+    "订阅到期（宽限期已过）或降级超额，应用已停用，授权和令牌暂时失效。续费或升级后自动恢复，不用重新创建。",
   disable: "禁用",
   enable: "启用",
   remove: "删除",
@@ -76,6 +80,9 @@ const EN: typeof ZH = {
   statusApproved: "Approved",
   statusRejected: "Rejected",
   disabled: "Disabled",
+  planSuspended: "Suspended (plan expired)",
+  planSuspendedHint:
+    "Your subscription lapsed (grace period over) or a downgrade left this app over the limit, so it is suspended and its tokens are paused. Renewing or upgrading restores it automatically.",
   disable: "Disable",
   enable: "Enable",
   remove: "Delete",
@@ -172,13 +179,15 @@ export function MyOAuthApps() {
   const canCreate =
     data !== null && (data.allowance === null || data.used < data.allowance);
   const statusLabel = (app: MyApp) =>
-    app.disabled
-      ? copy.disabled
-      : app.status === "approved"
-        ? copy.statusApproved
-        : app.status === "pending"
-          ? copy.statusPending
-          : copy.statusRejected;
+    app.planSuspended
+      ? copy.planSuspended
+      : app.disabled
+        ? copy.disabled
+        : app.status === "approved"
+          ? copy.statusApproved
+          : app.status === "pending"
+            ? copy.statusPending
+            : copy.statusRejected;
 
   return (
     <section className="account-setting">
@@ -187,7 +196,8 @@ export function MyOAuthApps() {
           <h2>{copy.title}</h2>
           <p>{data ? copy.desc(data.used, data.allowance) : "…"}</p>
         </div>
-        {data && data.allowance === 0 ? (
+        {data &&
+        (data.allowance === 0 || data.apps.some((a) => a.planSuspended)) ? (
           <a href="/pricing">{copy.upgrade}</a>
         ) : canCreate && !showForm ? (
           <Button variant="text" onClick={() => setShowForm(true)}>
@@ -291,6 +301,7 @@ export function MyOAuthApps() {
               <p>
                 {app.clientId} · {app.scopes} · {app.redirectUris.join("、")}
               </p>
+              {app.planSuspended ? <p>{copy.planSuspendedHint}</p> : null}
             </div>
             <span className="my-oauth-actions">
               <Button

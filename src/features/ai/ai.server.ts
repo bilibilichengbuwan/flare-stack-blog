@@ -396,6 +396,11 @@ export async function classifyModerationText(
       options,
     ),
   );
+  // Vote across channels: an unsure / low-confidence answer does not
+  // end the judging — the next channel gets its say, and only a
+  // decisive verdict (normal ≥0.4, violation ≥0.7) returns early.
+  // Manual review is for when every channel truly cannot tell.
+  let best: { cat: string; conf: number } | null = null;
   for (const attempt of attempts) {
     try {
       const { reply } = await attempt();
@@ -413,14 +418,22 @@ export async function classifyModerationText(
         typeof parsed.conf === "number" && Number.isFinite(parsed.conf)
           ? Math.min(1, Math.max(0, parsed.conf))
           : 0;
-      return { cat, conf };
+      if (cat === "normal" && conf >= 0.4) return { cat, conf };
+      if (cat !== "normal" && cat !== "unsure" && conf >= 0.7)
+        return { cat, conf };
+      // Keep the most informative non-decisive answer: a violation
+      // suspicion outranks unsure, higher confidence outranks lower.
+      const rank = (v: { cat: string; conf: number }) =>
+        (v.cat !== "unsure" && v.cat !== "normal" ? 2 : v.cat === "normal" ? 1 : 0) +
+        v.conf;
+      if (!best || rank({ cat, conf }) > rank(best)) best = { cat, conf };
     } catch (error) {
       console.log(
         `moderation classify failed err=${error instanceof Error ? error.message : "unknown"}`,
       );
     }
   }
-  return null;
+  return best;
 }
 
 async function quotaLimiter(userId: string) {

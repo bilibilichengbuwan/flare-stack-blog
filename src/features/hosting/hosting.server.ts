@@ -630,13 +630,21 @@ function isTextBytes(data: Uint8Array): boolean {
   return ctrl <= Math.max(4, sample.length / 50);
 }
 
-/** Page text roughly as a browser shows it, mirroring the origin. */
+/**
+ * Visible page text for the MODEL, mirroring the origin: style/script
+ * bodies are dropped — a CSS-heavy page otherwise reads as gibberish
+ * and the classifier answers unsure (every manual-queue case so far).
+ * Hidden pitches in script/style strings are still caught: the
+ * origin keyword-prescreens the FULL text before any verdict applies.
+ */
 function extractModerationText(files: PublishFile[]): string {
   const chunks: string[] = [];
   for (const file of files) {
     if (!isTextBytes(file.data)) continue;
     const text = new TextDecoder("utf-8", { fatal: false })
       .decode(file.data)
+      .replace(/<!--[\s\S]*?-->/g, " ")
+      .replace(/<(style|script|noscript|svg)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
       .replace(/<\?(?:php|=)?|\?>/g, " ")
       .replace(/<[^>]+>/g, " ")
       .replace(/\s+/g, " ")
@@ -681,7 +689,10 @@ async function cloudPreModerate(
     const result = await classifyModerationText(env, piece);
     if (!result) return null;
     const { cat, conf } = result;
-    if (cat === "normal" && conf >= 0.6) continue;
+    // Cloud models judge visible text reliably; a normal verdict at
+    // modest confidence passes (keyword prescreen already ran over
+    // the full text on the origin). Violations still need 0.7.
+    if (cat === "normal" && conf >= 0.4) continue;
     if (["porn", "gambling", "fraud", "illegal"].includes(cat) && conf >= 0.7) {
       return {
         verdict: "reject",
@@ -868,6 +879,8 @@ async function handlePublish(
       }
     } else if (cloud) {
       detail = `本地模型未判定（${detail}）；${cloud.detail}`;
+    } else {
+      detail = `本地模型未判定（${detail}）；云端复判不可用`;
     }
   }
   await db.insert(moderationLog).values({

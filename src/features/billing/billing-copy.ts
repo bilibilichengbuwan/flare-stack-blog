@@ -5,7 +5,7 @@
 const ZH = {
   title: "订阅",
   intro:
-    "免费版一直可用。Go 只要 $0.10/年，权益只有一个：可创建 1 个 OAuth 应用，托管额度与免费版相同。Plus / Pro 按年订阅，主要放大免费主机的空间与站点数，发布审核走快速通道，还能创建自己的 OAuth 应用。AI 额度目前与免费版相同。",
+    "免费版一直可用。Go 只要 $0.01/年，权益只有一个：可创建 1 个 OAuth 应用，托管额度与免费版相同。Plus / Pro 按年订阅，主要放大免费主机的空间与站点数，发布审核走快速通道，还能创建自己的 OAuth 应用。AI 额度目前与免费版相同。",
   freeName: "免费版",
   current: "当前套餐",
   expiresAt: (date: string) => `到期 ${date}`,
@@ -116,7 +116,7 @@ const ZH = {
 const EN: typeof ZH = {
   title: "Pricing",
   intro:
-    "Free stays available. Go is $0.10/year with exactly one benefit: create 1 OAuth app, with hosting limits the same as Free. Plus and Pro are annual plans that mainly expand hosting space and site count, add a fast lane for publish review, and let you create your own OAuth apps. The AI quota is currently the same as Free.",
+    "Free stays available. Go is $0.01/year with exactly one benefit: create 1 OAuth app, with hosting limits the same as Free. Plus and Pro are annual plans that mainly expand hosting space and site count, add a fast lane for publish review, and let you create your own OAuth apps. The AI quota is currently the same as Free.",
   freeName: "Free",
   current: "Current plan",
   expiresAt: (date) => `Expires ${date}`,

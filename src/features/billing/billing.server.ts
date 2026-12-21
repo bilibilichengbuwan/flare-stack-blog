@@ -39,7 +39,7 @@ export { requestCountry };
 
 /**
  * Subscriptions (/pricing) via Waffo Pancake (Merchant of Record).
- * Annual plans are one-time products priced in USD (Go $0.10 for
+ * Annual plans are one-time products priced in USD (Go $0.01 for
  * 1 OAuth app only, Plus $1.49, Pro $2.24;
  * WeChat Pay first, card fixed fees are heavy at this price),
  * renewed manually with stacking. Until the WAFFO_* secrets are
@@ -1042,7 +1042,8 @@ async function handleAdmin(
     // Create the Waffo one-time product for a plan from inside the
     // Worker (the private key exists only as a Worker secret) and
     // remember its ID in billing_config. Idempotent: an existing
-    // product ID (env or stored) is returned, never duplicated.
+    // product is price-synced to the current setting, never
+    // duplicated.
     if (!originOk(request)) return fail("请求来源不正确。", 403);
     const body = (await request.json().catch(() => null)) as {
       plan?: unknown;
@@ -1052,11 +1053,30 @@ async function handleAdmin(
       return fail("套餐不对。");
     const config = await waffoConfigWithProducts(env);
     if (!config) return fail("Waffo 还没有配置。", 503);
-    if (config.products[plan])
-      return json({ plan, productId: config.products[plan], created: false });
     const settings = await readBillingSettings(env);
     const setting = settings[plan];
     if (setting.priceCents === null) return fail("这个套餐还没定价。", 503);
+    if (config.products[plan]) {
+      // Reprice in place (new product version) so a settings price
+      // change reaches Waffo without minting a new product.
+      const client = await waffoClient(config);
+      const { TaxCategory } = await import("@waffo/pancake-ts");
+      await client.onetimeProducts.update({
+        id: config.products[plan],
+        prices: {
+          USD: {
+            amount: (setting.priceCents / 100).toFixed(2),
+            taxCategory: TaxCategory.SaaS,
+          },
+        },
+      });
+      return json({
+        plan,
+        productId: config.products[plan],
+        created: false,
+        priceSynced: true,
+      });
+    }
     const names: Record<PaidPlanId, string> = {
       go: "Go",
       plus: "Plus",

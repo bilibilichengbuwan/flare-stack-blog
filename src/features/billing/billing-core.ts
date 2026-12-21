@@ -54,8 +54,8 @@ const FREE_QUOTAS: PlanQuotas = { h5: 30_000, day: 100_000, week: 300_000 };
  * Owner-set defaults (2026-12-20): Plus $1.49/year, Pro $2.24/year (converted from ¥10/¥15 at 1 USD ≈ 6.70 CNY at the owner's direction; USD only), both
  * on sale. Hosting: 5 sites, 20MB files total, 10MB database total
  * (free: 2 / 5MB / 5MB). OAuth apps: Plus 2, Pro unlimited, free 0.
- * Go (2026-12-21, owner's words: "就一个oauth权利，0.10美元"):
- * $0.10/year, exactly one benefit — 1 OAuth app. Hosting stays at
+ * Go (2026-12-21, owner's words: "就一个oauth权利"; repriced
+ * same day to about ¥0.08): $0.01/year, exactly one benefit — 1 OAuth app. Hosting stays at
  * the free limits and there is no fast review lane.
  * Paid plans carry no AI token quota at all: AI is a free service
  * with the same quota on every plan (owner decision 2026-12-20), so
@@ -70,7 +70,7 @@ export const DEFAULT_BILLING_SETTINGS: BillingSettings = {
   },
   go: {
     enabled: true,
-    priceCents: 10,
+    priceCents: 1,
     hosting: { sites: 2, fileMB: 5, dbMB: 5 },
     oauthApps: 1,
   },

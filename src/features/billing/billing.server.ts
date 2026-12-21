@@ -892,7 +892,7 @@ const WAFFO_GENERIC_PRODUCT_KEY = "waffo_generic_product";
 const WAFFO_SHOP_WEBHOOKS_KEY = "waffo_shop_webhooks";
 const WAFFO_SHOP_WEBHOOK_URLS = [
   "https://fk.chengbuwan.com/api/payments/waffo/notify",
-  "https://shop.chengbuwan.com/plugin/waffo/notify",
+  "https://shop.chengbuwan.com/waffo-notify.php",
 ];
 
 async function handleWaffoInternalCheckout(

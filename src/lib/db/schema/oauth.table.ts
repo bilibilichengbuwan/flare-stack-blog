@@ -1,4 +1,11 @@
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+import {
+  index,
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 import { user } from "./auth.table";
 
 /**
@@ -59,7 +66,15 @@ export const oauthGrant = sqliteTable(
     lastUsedAt: integer("last_used_at", { mode: "timestamp_ms" }),
     revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
   },
-  (table) => [index("oauth_grant_userId_idx").on(table.userId)],
+  (table) => [
+    index("oauth_grant_userId_idx").on(table.userId),
+    // One active grant per user+app (migration 0045): re-authorizing
+    // refreshes the row instead of stacking duplicates in the list.
+    // Revoked rows stay as history, so the index is partial.
+    uniqueIndex("oauth_grant_user_client_active_idx")
+      .on(table.userId, table.clientId)
+      .where(sql`${table.revokedAt} IS NULL`),
+  ],
 );
 
 export const oauthCode = sqliteTable(

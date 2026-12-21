@@ -23,16 +23,40 @@ import {
   chargeRate,
   contentManifest,
   cooldownBlocks,
+  DEFAULT_MYSQL_VERSION,
+  DEFAULT_PHP_VERSION,
   isOwnerDomain,
   metaDelete,
   metaGet,
   metaSet,
+  MYSQL_VERSION_LABEL,
+  parseMysqlVersion,
+  parsePhpVersion,
+  parsePreviewPath,
+  PHP_VERSION_PATCHES,
+  PHP_VERSIONS,
   publishBodyCap,
   readJsonCapped,
   recordSlugCooldown,
   releaseLock,
   slugCooldown,
   SMALL_BODY_CAP,
+  type MysqlVersion,
+  type PhpVersion,
+} from "./hosting-guard.server";
+
+export {
+  DEFAULT_MYSQL_VERSION,
+  DEFAULT_PHP_VERSION,
+  MYSQL_VERSION_LABEL,
+  MYSQL_VERSIONS,
+  parseMysqlVersion,
+  parsePhpVersion,
+  parsePreviewPath,
+  PHP_VERSION_PATCHES,
+  PHP_VERSIONS,
+  type MysqlVersion,
+  type PhpVersion,
 } from "./hosting-guard.server";
 
 /**
@@ -383,6 +407,8 @@ function sitePayload(
   return {
     slug: row.slug,
     primaryDomain: primary,
+    phpVersion: parsePhpVersion(row.phpVersion) ?? DEFAULT_PHP_VERSION,
+    mysqlVersion: parseMysqlVersion(row.mysqlVersion) ?? DEFAULT_MYSQL_VERSION,
     url: primaryUrl(row.slug, primary),
     status: row.status,
     reviewReason: row.reviewReason,
@@ -403,8 +429,24 @@ async function handleMe(user: SessionUser, env: Env): Promise<Response> {
   const stats = await originCall(env, "stats", {}, 8_000);
   const originSites = (stats.data.sites ?? {}) as Record<
     string,
-    { views?: number; rootDir?: string; extensions?: string[] }
+    {
+      views?: number;
+      rootDir?: string;
+      extensions?: string[];
+      phpVersion?: string;
+    }
   >;
+  // Patch versions per PHP line from the origin; static fallback when
+  // it is unreachable or reports nothing usable.
+  const originPatches = (stats.data.phpVersions ?? {}) as Record<
+    string,
+    unknown
+  >;
+  const phpVersions: Record<PhpVersion, string> = { ...PHP_VERSION_PATCHES };
+  for (const version of PHP_VERSIONS) {
+    const patch = originPatches[version];
+    if (typeof patch === "string" && patch) phpVersions[version] = patch;
+  }
   const rows = await db.query.hostedSite.findMany({
     where: eq(hostedSite.ownerId, user.id),
     orderBy: desc(hostedSite.createdAt),
@@ -436,12 +478,29 @@ async function handleMe(user: SessionUser, env: Env): Promise<Response> {
   return json({
     sites: rows.map((r) => ({
       ...sitePayload(r, certBySite.get(r.id)),
+      // DB is the record; when the origin reports a version for the
+      // site, display calibrates to what actually runs there.
+      phpVersion:
+        parsePhpVersion(originSites[r.slug]?.phpVersion) ??
+        parsePhpVersion(r.phpVersion) ??
+        DEFAULT_PHP_VERSION,
       rootDir: originSites[r.slug]?.rootDir ?? "",
       extensions: originSites[r.slug]?.extensions ?? [],
     })),
+    phpVersions,
+    mysqlVersionLabel:
+      typeof stats.data.mysqlVersion === "string" && stats.data.mysqlVersion
+        ? stats.data.mysqlVersion
+        : MYSQL_VERSION_LABEL,
     extCatalog: Array.isArray(stats.data.extCatalog)
       ? stats.data.extCatalog
       : [],
+    extCatalogByVersion:
+      stats.data.extCatalogByVersion &&
+      typeof stats.data.extCatalogByVersion === "object" &&
+      !Array.isArray(stats.data.extCatalogByVersion)
+        ? stats.data.extCatalogByVersion
+        : {},
     plan: benefits.plan,
     planExpiresAt: benefits.expiresAt,
     usage: {
@@ -924,6 +983,28 @@ async function handlePublish(
   ) {
     return fail("这个前缀刚被删除，冷却期内不能重新注册，换一个吧。", 409);
   }
+  // Runtime choice: validated against the whitelist; omitted means
+  // keep the existing site's version (or the default for a new one).
+  const phpVersion =
+    "phpVersion" in body ? parsePhpVersion(body.phpVersion) : undefined;
+  if (phpVersion === null) {
+    return fail(`PHP 版本不合法，可选 ${PHP_VERSIONS.join(" / ")}。`);
+  }
+  const mysqlVersion =
+    "mysqlVersion" in body ? parseMysqlVersion(body.mysqlVersion) : undefined;
+  if (mysqlVersion === null) {
+    return fail("数据库版本不合法，目前只有 MariaDB 11.8（兼容 MySQL）。");
+  }
+  const runtime = {
+    phpVersion:
+      phpVersion ??
+      parsePhpVersion(preExisting?.phpVersion) ??
+      DEFAULT_PHP_VERSION,
+    mysqlVersion:
+      mysqlVersion ??
+      parseMysqlVersion(preExisting?.mysqlVersion) ??
+      DEFAULT_MYSQL_VERSION,
+  };
   // 3) Decode / unzip (internally capped) and validate content.
   const collected = collectFiles(body, benefits.hosting.fileBytes);
   if (typeof collected === "string") return fail(collected);
@@ -951,6 +1032,8 @@ async function handlePublish(
         env,
         slug,
         primary,
+        phpVersion: runtime.phpVersion,
+        mysqlVersion: runtime.mysqlVersion,
         benefits,
         collected,
         total,
@@ -971,6 +1054,8 @@ interface PublishLockedArgs {
   env: Env;
   slug: string;
   primary: PrimaryDomain;
+  phpVersion: PhpVersion;
+  mysqlVersion: MysqlVersion;
   benefits: HostingBenefits;
   collected: PublishFile[];
   total: number;
@@ -991,7 +1076,8 @@ interface PublishLockedArgs {
  * origin; enforcement of the binding needs the origin update.
  */
 async function publishLocked(args: PublishLockedArgs): Promise<Response> {
-  const { user, env, slug, primary, benefits, collected, total } = args;
+  const { user, env, slug, primary, phpVersion, mysqlVersion } = args;
+  const { benefits, collected, total } = args;
   const { publishId, contentHash, hashByPath } = args;
   const db = getDb(env);
   const mine = await db.query.hostedSite.findMany({
@@ -1017,8 +1103,9 @@ async function publishLocked(args: PublishLockedArgs): Promise<Response> {
     const row = await env.DB.prepare(
       `INSERT INTO hosted_site
          (slug, owner_id, status, review_reason, size_bytes, file_count,
-          views, primary_domain, created_at, updated_at)
-       SELECT ?1, ?2, 'pending', NULL, ?3, ?4, 0, ?5, ?6, ?6
+          views, primary_domain, created_at, updated_at,
+          php_version, mysql_version)
+       SELECT ?1, ?2, 'pending', NULL, ?3, ?4, 0, ?5, ?6, ?6, ?10, ?11
        WHERE (SELECT COUNT(*) FROM hosted_site WHERE owner_id = ?2) < ?7
          AND (SELECT COALESCE(SUM(size_bytes), 0) FROM hosted_site
               WHERE owner_id = ?2) + ?3 <= ?8
@@ -1039,6 +1126,8 @@ async function publishLocked(args: PublishLockedArgs): Promise<Response> {
         benefits.hosting.sites,
         benefits.hosting.fileBytes,
         `slug_cooldown:${slug}`,
+        phpVersion,
+        mysqlVersion,
       )
       .first<{ id: number }>()
       .catch(() => null);
@@ -1072,7 +1161,7 @@ async function publishLocked(args: PublishLockedArgs): Promise<Response> {
     const row = await env.DB.prepare(
       `UPDATE hosted_site
        SET size_bytes = ?1, file_count = ?2, primary_domain = ?3,
-           updated_at = ?4
+           updated_at = ?4, php_version = ?8, mysql_version = ?9
        WHERE id = ?5 AND owner_id = ?6
          AND (SELECT COALESCE(SUM(size_bytes), 0) FROM hosted_site
               WHERE owner_id = ?6 AND id <> ?5) + ?1 <= ?7
@@ -1086,6 +1175,8 @@ async function publishLocked(args: PublishLockedArgs): Promise<Response> {
         existing.id,
         user.id,
         benefits.hosting.fileBytes,
+        phpVersion,
+        mysqlVersion,
       )
       .first<{ id: number }>()
       .catch(() => null);
@@ -1112,6 +1203,8 @@ async function publishLocked(args: PublishLockedArgs): Promise<Response> {
           sizeBytes: existing.sizeBytes,
           fileCount: existing.fileCount,
           primaryDomain: existing.primaryDomain,
+          phpVersion: existing.phpVersion,
+          mysqlVersion: existing.mysqlVersion,
           updatedAt: existing.updatedAt,
         })
         .where(eq(hostedSite.id, siteId))
@@ -1132,6 +1225,8 @@ async function publishLocked(args: PublishLockedArgs): Promise<Response> {
       publishId,
       contentHash,
       primaryDomain: primary,
+      phpVersion,
+      mysqlVersion,
       ownerId: user.id,
       otherSitesBytes: otherBytes,
       maxFileBytes: benefits.hosting.fileBytes,
@@ -1239,6 +1334,11 @@ async function publishLocked(args: PublishLockedArgs): Promise<Response> {
     .update(hostedSite)
     .set({
       primaryDomain: primary,
+      // A rejected update keeps the old version live, runtime included.
+      phpVersion:
+        verdict === "reject" && existing ? existing.phpVersion : phpVersion,
+      mysqlVersion:
+        verdict === "reject" && existing ? existing.mysqlVersion : mysqlVersion,
       status: status as "active" | "pending" | "rejected" | "disabled",
       reviewReason: verdict === "pass" ? null : reason || "内容审核未通过",
       sizeBytes: verdict === "reject" && existing ? existing.sizeBytes : total,
@@ -1272,6 +1372,9 @@ async function publishLocked(args: PublishLockedArgs): Promise<Response> {
     publishId,
     contentHash,
     primaryDomain: primary,
+    phpVersion:
+      verdict === "reject" && existing ? existing.phpVersion : phpVersion,
+    mysqlVersion,
     url: primaryUrl(slug, primary),
     status,
   });
@@ -1630,6 +1733,14 @@ async function handleSiteSettings(
       (e): e is string => typeof e === "string",
     );
   }
+  const phpVersion =
+    "phpVersion" in body ? parsePhpVersion(body.phpVersion) : undefined;
+  if (phpVersion === null) {
+    return fail(`PHP 版本不合法，可选 ${PHP_VERSIONS.join(" / ")}。`);
+  }
+  if (phpVersion) payload.phpVersion = phpVersion;
+  // Origin first: the DB only records a switch the origin accepted,
+  // so a failed switch never leaves panel and runtime disagreeing.
   const res = await originCall(env, "site-settings", payload, 20_000);
   if (res.status !== 200) {
     return fail(
@@ -1637,10 +1748,98 @@ async function handleSiteSettings(
       res.status || 502,
     );
   }
+  const appliedPhp =
+    parsePhpVersion(res.data.phpVersion) ??
+    phpVersion ??
+    parsePhpVersion(row.phpVersion) ??
+    DEFAULT_PHP_VERSION;
+  if (phpVersion) {
+    const db = getDb(env);
+    await db
+      .update(hostedSite)
+      .set({ phpVersion: appliedPhp, updatedAt: new Date() })
+      .where(eq(hostedSite.id, row.id));
+  }
   return json({
     ok: true,
     rootDir: res.data.rootDir ?? "",
     extensions: res.data.extensions ?? [],
+    phpVersion: appliedPhp,
+    mysqlVersion: parseMysqlVersion(row.mysqlVersion) ?? DEFAULT_MYSQL_VERSION,
+  });
+}
+
+/** Origin refusal -> panel status: client errors pass, the rest 503. */
+function originFail(data: Record<string, unknown>, status: number): Response {
+  return fail(
+    str(data.error) || "欧洲服务器暂时连不上，稍后再试。",
+    [400, 404, 413].includes(status) ? status : 503,
+  );
+}
+
+/**
+ * File list / preview for the panel's file tab. Ownership is checked
+ * here; the origin additionally scopes by ownerId. Preview content
+ * travels as JSON data only (json() sets Cache-Control: no-store)
+ * and the panel renders it escaped.
+ */
+async function handleFiles(
+  user: SessionUser,
+  env: Env,
+  request: Request,
+  action: "files" | "file-preview",
+): Promise<Response> {
+  const parsedBody = await readJsonCapped(request, SMALL_BODY_CAP);
+  if (!parsedBody.ok) return fail(parsedBody.message, parsedBody.status);
+  const body = parsedBody.body;
+  const slug = str(body.slug).toLowerCase();
+  const row = await ownSite(user, env, slug);
+  if (!row) return fail("站点不存在。", 404);
+  if (action === "files") {
+    const res = await originCall(
+      env,
+      "file-list",
+      { slug, ownerId: user.id },
+      20_000,
+    );
+    if (res.status !== 200) return originFail(res.data, res.status);
+    const files = (Array.isArray(res.data.files) ? res.data.files : [])
+      .filter(
+        (f): f is { path: string; size?: unknown } =>
+          Boolean(f) &&
+          typeof f === "object" &&
+          typeof (f as { path?: unknown }).path === "string",
+      )
+      .map((f) => ({
+        path: f.path,
+        size: typeof f.size === "number" ? f.size : 0,
+      }));
+    return json({ ok: true, slug, files });
+  }
+  const path = parsePreviewPath(body.path);
+  if (!path) return fail("文件路径不合法。");
+  const res = await originCall(
+    env,
+    "file-preview",
+    { slug, ownerId: user.id, path },
+    20_000,
+  );
+  if (res.status !== 200) return originFail(res.data, res.status);
+  const kind = ["text", "image", "pdf", "binary"].includes(str(res.data.kind))
+    ? str(res.data.kind)
+    : "binary";
+  return json({
+    ok: true,
+    slug,
+    path,
+    kind,
+    size: typeof res.data.size === "number" ? res.data.size : 0,
+    truncated: res.data.truncated === true,
+    mime: str(res.data.mime),
+    content: typeof res.data.content === "string" ? res.data.content : "",
+    ...(typeof res.data.reason === "string" && res.data.reason
+      ? { reason: res.data.reason }
+      : {}),
   });
 }
 
@@ -1927,6 +2126,12 @@ export async function handleHosting(
   }
   if (action === "site-settings" && request.method === "POST") {
     return handleSiteSettings(user, env, request);
+  }
+  if (
+    (action === "files" || action === "file-preview") &&
+    request.method === "POST"
+  ) {
+    return handleFiles(user, env, request, action);
   }
   if (
     ["db-ensure", "db-reset-password"].includes(action) &&

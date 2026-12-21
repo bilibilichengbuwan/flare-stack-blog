@@ -7,9 +7,35 @@ import { hostingCopy, type HostingCopy } from "../hosting-copy";
 import { QrCode } from "./qr-code";
 import "./hosting.css";
 
+const PHP_VERSIONS = ["8.1", "8.2", "8.3", "8.4", "8.5"] as const;
+type PhpVersion = (typeof PHP_VERSIONS)[number];
+const DEFAULT_PHP_VERSION: PhpVersion = "8.4";
+const MYSQL_VERSION = "mariadb-11.8";
+/** Static patch versions until /me reports the origin's own. */
+const PHP_PATCH_FALLBACK: Record<PhpVersion, string> = {
+  "8.1": "8.1.34",
+  "8.2": "8.2.37",
+  "8.3": "8.3.38",
+  "8.4": "8.4.29",
+  "8.5": "8.5.14",
+};
+
+function asPhpVersion(value: string | undefined): PhpVersion {
+  return (PHP_VERSIONS as readonly string[]).includes(value ?? "")
+    ? (value as PhpVersion)
+    : DEFAULT_PHP_VERSION;
+}
+
+interface ExtEntry {
+  name: string;
+  available: boolean;
+}
+
 interface Site {
   slug: string;
   primaryDomain?: "xyz" | "de5" | "dpdns";
+  phpVersion?: string;
+  mysqlVersion?: string;
   url: string;
   status: "active" | "pending" | "rejected" | "disabled";
   reviewReason: string | null;
@@ -46,8 +72,131 @@ interface Me {
   };
   database: { host: string; port: number; name: string; user: string } | null;
   phpVersion: string | null;
+  phpVersions?: Partial<Record<PhpVersion, string>>;
+  mysqlVersionLabel?: string;
   originOk: boolean;
-  extCatalog?: Array<{ name: string; available: boolean }>;
+  extCatalog?: ExtEntry[];
+  extCatalogByVersion?: Record<string, unknown>;
+}
+
+interface SiteFile {
+  path: string;
+  size: number;
+}
+
+interface FilePreview {
+  path: string;
+  kind: "text" | "image" | "pdf" | "binary";
+  size: number;
+  truncated: boolean;
+  mime: string;
+  content: string;
+  reason?: string;
+}
+
+/** Extension catalog for one PHP version, tolerating entry shapes. */
+function extCatalogFor(me: Me, version: PhpVersion): ExtEntry[] {
+  const byVersion = me.extCatalogByVersion?.[version];
+  const raw = Array.isArray(byVersion) ? byVersion : (me.extCatalog ?? []);
+  const entries: ExtEntry[] = [];
+  for (const item of raw) {
+    if (typeof item === "string") {
+      entries.push({ name: item, available: true });
+    } else if (
+      item &&
+      typeof item === "object" &&
+      typeof (item as ExtEntry).name === "string"
+    ) {
+      entries.push({
+        name: (item as ExtEntry).name,
+        available: (item as ExtEntry).available !== false,
+      });
+    }
+  }
+  return entries;
+}
+
+/**
+ * Runtime picker cards (PHP single-select + the one database), in the
+ * plain option-card style: selected gets an accent border and a check.
+ */
+function PhpVersionCards({
+  copy,
+  patches,
+  value,
+  onChange,
+  name,
+}: {
+  copy: HostingCopy;
+  patches: Partial<Record<PhpVersion, string>> | undefined;
+  value: PhpVersion;
+  onChange: (version: PhpVersion) => void;
+  name: string;
+}) {
+  return (
+    <div
+      className="hosting-runtime-grid"
+      role="radiogroup"
+      aria-label={copy.phpChoice}
+    >
+      {PHP_VERSIONS.map((version) => (
+        <label
+          key={version}
+          className="hosting-runtime-option"
+          data-active={value === version || undefined}
+        >
+          <input
+            type="radio"
+            name={name}
+            value={version}
+            checked={value === version}
+            onChange={() => onChange(version)}
+          />
+          <span className="hosting-runtime-main">
+            <strong>PHP {version}</strong>
+            <small>{patches?.[version] ?? PHP_PATCH_FALLBACK[version]}</small>
+          </span>
+          {version === DEFAULT_PHP_VERSION ? (
+            <span className="hosting-runtime-badge">{copy.phpRecommended}</span>
+          ) : version === "8.1" ? (
+            <span className="hosting-runtime-badge" data-warn>
+              {copy.phpEol}
+            </span>
+          ) : null}
+          <span className="hosting-runtime-check" aria-hidden="true">
+            ✓
+          </span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function MysqlCard({ copy }: { copy: HostingCopy }) {
+  return (
+    <div
+      className="hosting-runtime-grid"
+      role="radiogroup"
+      aria-label={copy.dbChoice}
+    >
+      <label className="hosting-runtime-option" data-active>
+        <input
+          type="radio"
+          name="hosting-mysql"
+          value={MYSQL_VERSION}
+          checked
+          readOnly
+        />
+        <span className="hosting-runtime-main">
+          <strong>{copy.mysqlLabel}</strong>
+          <small>{copy.mysqlHint}</small>
+        </span>
+        <span className="hosting-runtime-check" aria-hidden="true">
+          ✓
+        </span>
+      </label>
+    </div>
+  );
 }
 
 async function api<T>(
@@ -149,15 +298,27 @@ export function HostingPage() {
   const me = meQuery.data;
 
   const [slug, setSlug] = useState("");
-  const [domainChoice, setDomainChoice] = useState<"xyz" | "de5" | "dpdns">("xyz");
+  const [domainChoice, setDomainChoice] = useState<"xyz" | "de5" | "dpdns">(
+    "xyz",
+  );
   const [slugState, setSlugState] = useState<{
     kind: "idle" | "checking" | "ok" | "bad";
     text: string;
   }>({ kind: "idle", text: "" });
   const [mode, setMode] = useState<"single" | "zip" | "paste">("single");
   const [tab, setTab] = useState<
-    "overview" | "sites" | "publish" | "domain" | "settings" | "db"
+    "overview" | "sites" | "publish" | "files" | "domain" | "settings" | "db"
   >("overview");
+  const [phpChoice, setPhpChoice] = useState<PhpVersion>(DEFAULT_PHP_VERSION);
+  const [phpDraft, setPhpDraft] = useState<Record<string, PhpVersion>>({});
+  const [filesSlug, setFilesSlug] = useState("");
+  const [siteFiles, setSiteFiles] = useState<SiteFile[] | null>(null);
+  const [filesLoading, setFilesLoading] = useState(false);
+  const [filesError, setFilesError] = useState("");
+  const [preview, setPreview] = useState<FilePreview | null>(null);
+  const [previewLoading, setPreviewLoading] = useState("");
+  const [previewError, setPreviewError] = useState("");
+  const filesSeq = useRef(0);
   const [step, setStep] = useState(1);
   const [file, setFile] = useState<File | null>(null);
   const [fileCheck, setFileCheck] = useState<{
@@ -207,8 +368,63 @@ export function HostingPage() {
     return () => clearTimeout(timer);
   }, [slug, signedIn, copy.slugChecking, domainChoice]);
 
+  // Re-publishing an existing site starts from its current PHP
+  // version, so walking the wizard never silently switches runtime.
+  const syncedSlug = useRef("");
+  useEffect(() => {
+    const value = slug.trim().toLowerCase();
+    const existing = me?.sites.find((s) => s.slug === value);
+    if (existing && syncedSlug.current !== value) {
+      syncedSlug.current = value;
+      setPhpChoice(asPhpVersion(existing.phpVersion));
+    }
+    if (!existing) syncedSlug.current = "";
+  }, [slug, me]);
+
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: ["hosting", "me"] });
+
+  const filesSite = me?.sites.find((s) => s.slug === filesSlug) ?? me?.sites[0];
+
+  async function loadFiles(targetSlug: string) {
+    const seq = ++filesSeq.current;
+    setFilesLoading(true);
+    setFilesError("");
+    setPreview(null);
+    setPreviewError("");
+    const res = await api<{ files: SiteFile[] }>("files", {
+      method: "POST",
+      body: JSON.stringify({ slug: targetSlug }),
+    });
+    if (seq !== filesSeq.current) return;
+    setFilesLoading(false);
+    if (res.ok) setSiteFiles(res.data.files ?? []);
+    else {
+      setSiteFiles(null);
+      setFilesError(res.data.error ?? copy.loadError);
+    }
+  }
+
+  useEffect(() => {
+    if (tab === "files" && filesSite) void loadFiles(filesSite.slug);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, filesSite?.slug]);
+
+  async function openPreview(path: string) {
+    if (!filesSite) return;
+    setPreviewLoading(path);
+    setPreviewError("");
+    const res = await api<FilePreview>("file-preview", {
+      method: "POST",
+      body: JSON.stringify({ slug: filesSite.slug, path }),
+    });
+    setPreviewLoading("");
+    if (res.ok) setPreview({ ...res.data, path });
+    else {
+      setPreview(null);
+      setPreviewError(res.data.error ?? copy.loadError);
+    }
+  }
 
   async function copyText(text: string, key: string) {
     try {
@@ -324,6 +540,8 @@ export function HostingPage() {
       let payload: Record<string, unknown> = {
         slug: value,
         primaryDomain: domainChoice,
+        phpVersion: phpChoice,
+        mysqlVersion: MYSQL_VERSION,
       };
       if (mode === "paste") {
         payload = { ...payload, mode: "paste", code, codeType };
@@ -460,12 +678,21 @@ export function HostingPage() {
   }, [sslPolling]);
 
   async function saveSettings(site: Site) {
+    const version = phpDraft[site.slug] ?? asPhpVersion(site.phpVersion);
+    const catalog = me ? extCatalogFor(me, version) : [];
+    const available = new Set(
+      catalog.filter((e) => e.available).map((e) => e.name),
+    );
+    const extensions = (extDraft[site.slug] ?? site.extensions ?? []).filter(
+      (name) => catalog.length === 0 || available.has(name),
+    );
     const res = await api<{ message?: string }>("site-settings", {
       method: "POST",
       body: JSON.stringify({
         slug: site.slug,
         rootDir: rootDraft[site.slug] ?? site.rootDir ?? "",
-        extensions: extDraft[site.slug] ?? site.extensions ?? [],
+        extensions,
+        phpVersion: version,
       }),
     });
     setSettingsMsg((prev) => ({
@@ -491,6 +718,7 @@ export function HostingPage() {
     ["overview", copy.navOverview],
     ["sites", copy.navSites],
     ["publish", copy.navPublish],
+    ["files", copy.navFiles],
     ["domain", copy.navDomain],
     ["settings", copy.navSettings],
     ["db", copy.navDb],
@@ -729,11 +957,9 @@ export function HostingPage() {
                 <section className="hosting-panel">
                   <h2>
                     {copy.usageTitle}
-                    {me.phpVersion ? (
-                      <span className="hosting-php">
-                        {copy.phpVersion} {me.phpVersion}
-                      </span>
-                    ) : null}
+                    <span className="hosting-php">
+                      PHP 8.1–8.5 · {me.mysqlVersionLabel ?? copy.mysqlLabel}
+                    </span>
                   </h2>
                   <p className="hosting-hint">{copy.overviewHint}</p>
                   <UsageBar
@@ -801,6 +1027,7 @@ export function HostingPage() {
                           <tr>
                             <th>{copy.colSite}</th>
                             <th>{copy.colStatus}</th>
+                            <th>{copy.colRuntime}</th>
                             <th>{copy.colUsage}</th>
                             <th>{copy.colViews}</th>
                             <th>{copy.colUpdated}</th>
@@ -831,6 +1058,12 @@ export function HostingPage() {
                                   data-status={site.status}
                                 >
                                   {statusLabel(copy, site.status)}
+                                </span>
+                              </td>
+                              <td data-label={copy.colRuntime}>
+                                PHP {asPhpVersion(site.phpVersion)}
+                                <span className="hosting-legacy">
+                                  {me.mysqlVersionLabel ?? copy.mysqlLabel}
                                 </span>
                               </td>
                               <td data-label={copy.colUsage}>
@@ -869,8 +1102,11 @@ export function HostingPage() {
                                       setDomainChoice(
                                         site.primaryDomain ?? "xyz",
                                       );
+                                      setPhpChoice(
+                                        asPhpVersion(site.phpVersion),
+                                      );
                                       setTab("publish");
-                                      setStep(2);
+                                      setStep(3);
                                     }}
                                   >
                                     {copy.update}
@@ -925,16 +1161,18 @@ export function HostingPage() {
                 <section className="hosting-panel">
                   <h2>{copy.publishTitle}</h2>
                   <ol className="hosting-steps">
-                    {[copy.step1, copy.step2, copy.step3].map((label, i) => (
-                      <li
-                        key={label}
-                        data-active={step === i + 1 || undefined}
-                        data-done={step > i + 1 || undefined}
-                      >
-                        <span>{i + 1}</span>
-                        {label}
-                      </li>
-                    ))}
+                    {[copy.step1, copy.stepRuntime, copy.step2, copy.step3].map(
+                      (label, i) => (
+                        <li
+                          key={label}
+                          data-active={step === i + 1 || undefined}
+                          data-done={step > i + 1 || undefined}
+                        >
+                          <span>{i + 1}</span>
+                          {label}
+                        </li>
+                      ),
+                    )}
                   </ol>
 
                   {step === 1 ? (
@@ -1019,6 +1257,36 @@ export function HostingPage() {
                   ) : null}
 
                   {step === 2 ? (
+                    <>
+                      <p className="hosting-hint">{copy.runtimeHint}</p>
+                      <div className="hosting-field">
+                        <span>{copy.phpChoice}</span>
+                        <PhpVersionCards
+                          copy={copy}
+                          patches={me.phpVersions}
+                          value={phpChoice}
+                          onChange={setPhpChoice}
+                          name="hosting-php-publish"
+                        />
+                      </div>
+                      <div className="hosting-field">
+                        <span>{copy.dbChoice}</span>
+                        <MysqlCard copy={copy} />
+                      </div>
+                      <div className="hosting-hero-actions">
+                        <button
+                          type="button"
+                          className="hosting-ghost-btn"
+                          onClick={() => setStep(1)}
+                        >
+                          {copy.prev}
+                        </button>
+                        <Button onClick={() => setStep(3)}>{copy.next}</Button>
+                      </div>
+                    </>
+                  ) : null}
+
+                  {step === 3 ? (
                     <>
                       <div className="hosting-mode-grid" role="tablist">
                         {(
@@ -1142,7 +1410,7 @@ export function HostingPage() {
                         <button
                           type="button"
                           className="hosting-ghost-btn"
-                          onClick={() => setStep(1)}
+                          onClick={() => setStep(2)}
                         >
                           {copy.prev}
                         </button>
@@ -1152,7 +1420,7 @@ export function HostingPage() {
                               ? !code.trim()
                               : !file || fileCheck?.kind !== "ok"
                           }
-                          onClick={() => setStep(3)}
+                          onClick={() => setStep(4)}
                         >
                           {copy.next}
                         </Button>
@@ -1160,7 +1428,7 @@ export function HostingPage() {
                     </>
                   ) : null}
 
-                  {step === 3 ? (
+                  {step === 4 ? (
                     <>
                       <dl className="hosting-confirm-grid">
                         <div>
@@ -1183,6 +1451,15 @@ export function HostingPage() {
                                 : copy.noContent}
                           </dd>
                         </div>
+                        <div>
+                          <dt>{copy.confirmRuntime}</dt>
+                          <dd>
+                            PHP {phpChoice} (
+                            {me.phpVersions?.[phpChoice] ??
+                              PHP_PATCH_FALLBACK[phpChoice]}
+                            ) · {me.mysqlVersionLabel ?? copy.mysqlLabel}
+                          </dd>
+                        </div>
                       </dl>
                       <p className="hosting-hint">{copy.confirmReview}</p>
                       <p className="hosting-hint">{copy.rules}</p>
@@ -1200,7 +1477,7 @@ export function HostingPage() {
                         <button
                           type="button"
                           className="hosting-ghost-btn"
-                          onClick={() => setStep(2)}
+                          onClick={() => setStep(3)}
                         >
                           {copy.prev}
                         </button>
@@ -1216,6 +1493,138 @@ export function HostingPage() {
                       </div>
                     </>
                   ) : null}
+                </section>
+              ) : null}
+
+              {tab === "files" ? (
+                <section className="hosting-panel">
+                  <h2>{copy.filesTitle}</h2>
+                  {me.sites.length === 0 || !filesSite ? (
+                    <p className="hosting-hint">{copy.filesEmpty}</p>
+                  ) : (
+                    <>
+                      <p className="hosting-hint">{copy.filesHint}</p>
+                      <div className="hosting-files-bar">
+                        {me.sites.length > 1 ? (
+                          <label className="hosting-files-pick">
+                            <span>{copy.filesPickSite}</span>
+                            <select
+                              value={filesSite.slug}
+                              onChange={(e) => setFilesSlug(e.target.value)}
+                            >
+                              {me.sites.map((site) => (
+                                <option key={site.slug} value={site.slug}>
+                                  {primaryAddress(site)}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        ) : (
+                          <strong className="hosting-card-url">
+                            {primaryAddress(filesSite)}
+                          </strong>
+                        )}
+                        <button
+                          type="button"
+                          className="hosting-ghost-btn"
+                          onClick={() => void loadFiles(filesSite.slug)}
+                        >
+                          {copy.filesRefresh}
+                        </button>
+                      </div>
+                      {filesLoading ? (
+                        <p className="hosting-hint">{copy.filesLoading}</p>
+                      ) : filesError ? (
+                        <p className="hosting-notice" data-kind="error">
+                          {filesError}
+                        </p>
+                      ) : !siteFiles || siteFiles.length === 0 ? (
+                        <p className="hosting-hint">{copy.filesNoFiles}</p>
+                      ) : (
+                        <ul className="hosting-file-list">
+                          {siteFiles.map((file) => (
+                            <li key={file.path}>
+                              <button
+                                type="button"
+                                data-active={
+                                  preview?.path === file.path || undefined
+                                }
+                                onClick={() => void openPreview(file.path)}
+                              >
+                                <span className="hosting-file-path">
+                                  {file.path}
+                                </span>
+                                <span className="hosting-file-size">
+                                  {previewLoading === file.path
+                                    ? copy.previewLoading
+                                    : formatBytes(file.size)}
+                                </span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {previewError ? (
+                        <p className="hosting-notice" data-kind="error">
+                          {previewError}
+                        </p>
+                      ) : null}
+                      {preview ? (
+                        <div className="hosting-preview">
+                          <div className="hosting-preview-head">
+                            <strong>{preview.path}</strong>
+                            <span>{formatBytes(preview.size)}</span>
+                            <button
+                              type="button"
+                              onClick={() => setPreview(null)}
+                            >
+                              {copy.previewClose}
+                            </button>
+                          </div>
+                          {preview.truncated ? (
+                            <p className="hosting-hint">
+                              {copy.previewTruncated}
+                            </p>
+                          ) : null}
+                          {preview.kind === "text" ? (
+                            <pre className="hosting-preview-text">
+                              {preview.content.split("\n").map((line, i) => (
+                                <span key={i} className="hosting-preview-line">
+                                  <span className="hosting-preview-num">
+                                    {i + 1}
+                                  </span>
+                                  {line}
+                                  {"\n"}
+                                </span>
+                              ))}
+                            </pre>
+                          ) : preview.kind === "image" &&
+                            preview.mime.startsWith("image/") ? (
+                            <img
+                              className="hosting-preview-img"
+                              src={`data:${preview.mime};base64,${preview.content}`}
+                              alt={preview.path}
+                            />
+                          ) : preview.kind === "pdf" ? (
+                            <>
+                              <iframe
+                                className="hosting-preview-pdf"
+                                src={`data:application/pdf;base64,${preview.content}`}
+                                title={preview.path}
+                              />
+                              <p className="hosting-hint">
+                                {copy.previewPdfHint}
+                              </p>
+                            </>
+                          ) : (
+                            <p className="hosting-hint">
+                              {preview.reason || copy.previewBinary}
+                            </p>
+                          )}
+                        </div>
+                      ) : null}
+                    </>
+                  )}
                 </section>
               ) : null}
 
@@ -1242,6 +1651,8 @@ export function HostingPage() {
                       {me.sites.map((site) => {
                         const enabled =
                           extDraft[site.slug] ?? site.extensions ?? [];
+                        const version =
+                          phpDraft[site.slug] ?? asPhpVersion(site.phpVersion);
                         return (
                           <article
                             key={site.slug}
@@ -1257,6 +1668,30 @@ export function HostingPage() {
                               >
                                 {statusLabel(copy, site.status)}
                               </span>
+                            </div>
+                            <div className="hosting-domain">
+                              <strong>{copy.phpSwitchTitle}</strong>
+                              <p className="hosting-card-meta">
+                                {copy.phpSwitchHint}
+                              </p>
+                              <div className="hosting-runtime-block">
+                                <PhpVersionCards
+                                  copy={copy}
+                                  patches={me.phpVersions}
+                                  value={version}
+                                  onChange={(v) =>
+                                    setPhpDraft((prev) => ({
+                                      ...prev,
+                                      [site.slug]: v,
+                                    }))
+                                  }
+                                  name={`hosting-php-${site.slug}`}
+                                />
+                              </div>
+                              <p className="hosting-card-meta">
+                                {copy.mysqlCurrent}：
+                                {me.mysqlVersionLabel ?? copy.mysqlLabel}
+                              </p>
                             </div>
                             <div className="hosting-domain">
                               <strong>{copy.rootDirTitle}</strong>
@@ -1290,7 +1725,7 @@ export function HostingPage() {
                                 {copy.extHint}
                               </p>
                               <div className="hosting-ext-grid">
-                                {(me.extCatalog ?? []).map((ext) => (
+                                {extCatalogFor(me, version).map((ext) => (
                                   <label
                                     key={ext.name}
                                     data-unavailable={

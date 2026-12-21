@@ -25,6 +25,10 @@ export const hostedSite = sqliteTable(
     primaryDomain: text("primary_domain", { enum: ["xyz", "de5", "dpdns"] })
       .default("xyz")
       .notNull(),
+    /** PHP runtime chosen at publish / in settings ("8.1".."8.5"). */
+    phpVersion: text("php_version").default("8.4").notNull(),
+    /** Database runtime; only MariaDB 11.8 exists for now. */
+    mysqlVersion: text("mysql_version").default("mariadb-11.8").notNull(),
     customDomain: text("custom_domain").unique(),
     domainStatus: text("domain_status", {
       enum: ["pending_dns", "pending_activation", "active"],

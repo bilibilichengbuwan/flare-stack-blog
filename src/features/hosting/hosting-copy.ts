@@ -5,12 +5,12 @@
 const ZH = {
   title: "免费主机",
   intro:
-    "上传 HTML 或 PHP 站点，马上拿到 你的前缀.host.chengbuwan.xyz 这样的免费域名地址。带 MySQL 数据库，能绑自己的域名，文件存在欧洲服务器，前面有 CDN 缓存。",
+    "上传 HTML 或 PHP 站点，马上拿到 你的前缀.host.chengbuwan.xyz 这样的免费域名地址。带 MariaDB 数据库（兼容 MySQL），能绑自己的域名，文件存在欧洲服务器，前面有 CDN 缓存。",
   facts: [
     ["2 个站点", "每人最多建 2 个"],
     ["文件 5MB", "所有站点合计"],
-    ["MySQL 5MB", "独立数据库账号"],
-    ["PHP 8.4", "每站独立运行池"],
+    ["MariaDB 5MB", "兼容 MySQL，独立账号"],
+    ["PHP 8.1–8.5", "建站时选版本，每站独立运行池"],
   ] as Array<[string, string]>,
   demo: "先看演示站",
   start: "发布我的站点",
@@ -81,7 +81,7 @@ const ZH = {
   publishOk: "发布成功，站点已上线",
   publishPending: "已提交，内容审核中，通过后自动上线",
   publishRejected: "内容审核未通过，已退回",
-  dbTitle: "MySQL 数据库",
+  dbTitle: "MariaDB 数据库（兼容 MySQL）",
   dbHint:
     "站点 PHP 里用 127.0.0.1:3307 连接，只允许本机连接，不开放远程。超 5MB 会变只读。",
   dbCreate: "创建数据库",
@@ -195,17 +195,49 @@ const ZH = {
   settingsSave: "保存设置",
   settingsSaved: "设置已保存",
   settingsEmpty: "还没有站点，先发布一个站点再改设置。",
+  navFiles: "文件",
+  stepRuntime: "选运行环境",
+  runtimeTitle: "运行环境",
+  runtimeHint:
+    "选站点跑的 PHP 版本和数据库，发布后也能在「站点设置」里切换 PHP。老程序需要旧版本时再选旧的。",
+  phpRecommended: "推荐",
+  phpEol: "已停止官方维护",
+  phpChoice: "PHP 版本",
+  dbChoice: "数据库",
+  mysqlLabel: "MariaDB 11.8（兼容 MySQL）",
+  mysqlHint: "独立数据库账号，PHP 里按 MySQL 方式连接。",
+  colRuntime: "运行环境",
+  confirmRuntime: "运行环境",
+  phpSwitchTitle: "PHP 版本",
+  phpSwitchHint:
+    "切换后马上生效，站点文件不用重新发布。扩展开关按所选版本显示。",
+  mysqlCurrent: "数据库",
+  filesTitle: "站点文件",
+  filesHint: "看站点里已发布的文件，点文件名预览。预览只读，改文件请重新发布。",
+  filesEmpty: "还没有站点，先发布一个站点再看文件。",
+  filesNoFiles: "这个站点还没有文件。",
+  filesLoading: "正在读取文件列表…",
+  filesRefresh: "刷新",
+  filesPickSite: "选择站点",
+  colFile: "文件",
+  colSize: "大小",
+  previewLoading: "正在加载预览…",
+  previewTruncated: "文件较大，只预览了前一部分。",
+  previewBinary: "这个文件不支持在线预览。",
+  previewPdfHint:
+    "如果 PDF 没显示出来，换个浏览器再试，或重新发布前先在本地确认。",
+  previewClose: "关闭预览",
 };
 
 const EN: typeof ZH = {
   title: "Free Hosting",
   intro:
-    "Upload an HTML or PHP site and get a free address like your-name.host.chengbuwan.xyz. MySQL included, custom domains supported, files on a Europe server behind a CDN cache.",
+    "Upload an HTML or PHP site and get a free address like your-name.host.chengbuwan.xyz. MariaDB database included (MySQL compatible), custom domains supported, files on a Europe server behind a CDN cache.",
   facts: [
     ["2 sites", "per account"],
     ["5MB files", "across all sites"],
-    ["5MB MySQL", "your own database"],
-    ["PHP 8.4", "isolated pool per site"],
+    ["5MB MariaDB", "MySQL compatible, your own account"],
+    ["PHP 8.1–8.5", "pick at publish, isolated pool per site"],
   ],
   demo: "See the demo site",
   start: "Publish my site",
@@ -279,7 +311,7 @@ const EN: typeof ZH = {
   publishOk: "Published — your site is live",
   publishPending: "Submitted — in review, goes live once approved",
   publishRejected: "Returned by content review",
-  dbTitle: "MySQL database",
+  dbTitle: "MariaDB database (MySQL compatible)",
   dbHint:
     "Connect from site PHP via 127.0.0.1:3307. Local only, no remote access. Over 5MB becomes read-only.",
   dbCreate: "Create database",
@@ -398,6 +430,39 @@ const EN: typeof ZH = {
   settingsSave: "Save settings",
   settingsSaved: "Settings saved",
   settingsEmpty: "No sites yet — publish one first, then change settings.",
+  navFiles: "Files",
+  stepRuntime: "Runtime",
+  runtimeTitle: "Runtime environment",
+  runtimeHint:
+    "Pick the PHP version and database your site runs on. You can switch PHP later in Site settings; choose an older version only if your code needs it.",
+  phpRecommended: "Recommended",
+  phpEol: "End of life",
+  phpChoice: "PHP version",
+  dbChoice: "Database",
+  mysqlLabel: "MariaDB 11.8 (MySQL compatible)",
+  mysqlHint: "Your own database account; connect from PHP as MySQL.",
+  colRuntime: "Runtime",
+  confirmRuntime: "Runtime",
+  phpSwitchTitle: "PHP version",
+  phpSwitchHint:
+    "Switching applies immediately, no re-publish needed. Extension switches follow the selected version.",
+  mysqlCurrent: "Database",
+  filesTitle: "Site files",
+  filesHint:
+    "Files currently published on the site; click a name to preview. Preview is read-only — re-publish to change files.",
+  filesEmpty: "No sites yet — publish one first, then browse its files.",
+  filesNoFiles: "This site has no files yet.",
+  filesLoading: "Loading file list…",
+  filesRefresh: "Refresh",
+  filesPickSite: "Choose a site",
+  colFile: "File",
+  colSize: "Size",
+  previewLoading: "Loading preview…",
+  previewTruncated: "Large file — only the first part is previewed.",
+  previewBinary: "This file cannot be previewed online.",
+  previewPdfHint:
+    "If the PDF does not show, try another browser, or check it locally before re-publishing.",
+  previewClose: "Close preview",
 };
 
 export type HostingCopy = typeof ZH;

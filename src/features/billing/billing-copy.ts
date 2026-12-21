@@ -5,7 +5,7 @@
 const ZH = {
   title: "订阅",
   intro:
-    "免费版一直可用。Plus / Pro 按年订阅，主要放大免费主机的空间与站点数，发布审核走快速通道，还能创建自己的 OAuth 应用。AI 额度目前与免费版相同。",
+    "免费版一直可用。Go 只要 $0.10/年，权益只有一个：可创建 1 个 OAuth 应用，托管额度与免费版相同。Plus / Pro 按年订阅，主要放大免费主机的空间与站点数，发布审核走快速通道，还能创建自己的 OAuth 应用。AI 额度目前与免费版相同。",
   freeName: "免费版",
   current: "当前套餐",
   expiresAt: (date: string) => `到期 ${date}`,
@@ -29,12 +29,12 @@ const ZH = {
       : n === 0
         ? "不能创建 OAuth 应用"
         : `可创建 ${n} 个 OAuth 应用`,
-  aiQuotaTitle: "AI 是免费服务，三档相同",
+  aiQuotaTitle: "AI 是免费服务，各档相同",
   aiModelsNote:
     "对话模型：Qwen4-35B-A3B、Nemotron 3 Nano Omni 30B-A3B、Nemotron 3.5 Super VL 120B-A12B、Solar Mini 4.5、Intellect-4、Gemini 2.5 Flash、Gemini 2.5 Flash-Lite。生图模型：FLUX.2 Klein 4B、FLUX 3 Image Klein、Qwen-Image、Stable Diffusion 3.5 Large、ERNIE Image、Gemini 2.5 Flash Image。禁止生成的内容、举报与审核机制见",
   aigcLink: "《AIGC 使用规范》",
   aiFreeNote: (h5: string, day: string, week: string) =>
-    `AI 对话与生图不收费，免费版、Plus、Pro 共用同一份额度：5 小时 ${h5}、一天 ${day}、一周 ${week} token。付费权益只有托管扩容、云端快速审核和 OAuth 应用数，不含 AI 额度。`,
+    `AI 对话与生图不收费，免费版、Go、Plus、Pro 共用同一份额度：5 小时 ${h5}、一天 ${day}、一周 ${week} token。付费权益只有托管扩容、云端快速审核和 OAuth 应用数，不含 AI 额度。`,
   total: (usd: string) => `合计 $${usd}`,
   subscribe: "即将开放",
   renew: "即将开放",
@@ -64,26 +64,26 @@ const ZH = {
   regionsSearch: "搜索国家或地区",
   regionsSpecial: "特殊地区：🇨🇳 中国大陆（仅免费服务）",
   regionsSpecialNote:
-    "中国大陆用户可正常使用免费版的全部功能；Plus / Pro 付费订阅不向中国大陆提供。",
+    "中国大陆用户可正常使用免费版的全部功能；Go / Plus / Pro 付费订阅不向中国大陆提供。",
   regionsUnserved: "不受服务的国家/地区",
   regionsUnservedList: (list: string) =>
     `${list}。以上地区不提供付费订阅服务。`,
   regionsUnservedExtra: "🏳️ 克里米亚、🏳️ 顿涅茨克、🏳️ 卢甘斯克、🇦🇶 南极洲",
   regionBlocked: "抱歉，您所在的地区暂时不支持订阅",
   regionBlockedNote:
-    "检测到您当前位于中国大陆，Plus / Pro 付费订阅暂不向中国大陆提供，免费版可正常使用。如为代理或定位误判，请切换网络后重试。",
+    "检测到您当前位于中国大陆，Go / Plus / Pro 付费订阅暂不向中国大陆提供，免费版可正常使用。如为代理或定位误判，请切换网络后重试。",
   waitlistJoin: "加入等候列表",
   waitlistJoined: "如果开放了您所在的地区会通过邮箱通知您",
   waitlistEmail: "邮箱",
   subscribeNow: "订阅",
   // Admin
   adminTitle: "订阅与订单",
-  adminDesc: "Plus / Pro 的价格与各档额度、订单列表、手动开通或扣回时长。",
+  adminDesc: "Go / Plus / Pro 的价格与各档额度、订单列表、手动开通或扣回时长。",
   adminPaymentOpen: "在线支付未开放：当前只能后台手动开通。",
   adminPaymentClosed:
     "在线支付未开放：当前只能后台手动开通，前台购买按钮为即将开放。",
   adminSettings: "套餐设置",
-  adminFreeQuotas: "AI 免费额度（token，三档相同，付费不售额度）",
+  adminFreeQuotas: "AI 免费额度（token，各档相同，付费不售额度）",
   adminEnabled: "上架销售",
   adminPrice: "年价（美元）",
   adminQuotas: "额度（token）",
@@ -116,7 +116,7 @@ const ZH = {
 const EN: typeof ZH = {
   title: "Pricing",
   intro:
-    "Free stays available. Plus and Pro are annual plans that mainly expand hosting space and site count, add a fast lane for publish review, and let you create your own OAuth apps. The AI quota is currently the same as Free.",
+    "Free stays available. Go is $0.10/year with exactly one benefit: create 1 OAuth app, with hosting limits the same as Free. Plus and Pro are annual plans that mainly expand hosting space and site count, add a fast lane for publish review, and let you create your own OAuth apps. The AI quota is currently the same as Free.",
   freeName: "Free",
   current: "Current plan",
   expiresAt: (date) => `Expires ${date}`,
@@ -145,7 +145,7 @@ const EN: typeof ZH = {
     "Chat models: Qwen4-35B-A3B, Nemotron 3 Nano Omni 30B-A3B, Nemotron 3.5 Super VL 120B-A12B, Solar Mini 4.5, Intellect-4, Gemini 2.5 Flash, Gemini 2.5 Flash-Lite. Image models: FLUX.2 Klein 4B, FLUX 3 Image Klein, Qwen-Image, Stable Diffusion 3.5 Large, ERNIE Image, Gemini 2.5 Flash Image. For prohibited content, reporting and moderation, see the",
   aigcLink: "AIGC Usage Policy",
   aiFreeNote: (h5, day, week) =>
-    `AI chat and image generation are free, with one shared quota on Free, Plus and Pro alike: ${h5} tokens per 5 hours, ${day} per day, ${week} per week. Paid benefits are only hosting expansion, fast cloud review and OAuth app allowance — no AI quota is sold.`,
+    `AI chat and image generation are free, with one shared quota on Free, Go, Plus and Pro alike: ${h5} tokens per 5 hours, ${day} per day, ${week} per week. Paid benefits are only hosting expansion, fast cloud review and OAuth app allowance — no AI quota is sold.`,
   total: (usd) => `Total $${usd}`,
   subscribe: "Coming soon",
   renew: "Coming soon",
@@ -175,21 +175,21 @@ const EN: typeof ZH = {
   regionsSearch: "Search countries and regions",
   regionsSpecial: "Special region: 🇨🇳 mainland China (free service only)",
   regionsSpecialNote:
-    "Users in mainland China can use every Free feature; Plus / Pro paid subscriptions are not offered in mainland China.",
+    "Users in mainland China can use every Free feature; Go / Plus / Pro paid subscriptions are not offered in mainland China.",
   regionsUnserved: "Countries/regions not served",
   regionsUnservedList: (list: string) =>
     `${list}. Paid subscriptions are not offered in these regions.`,
   regionsUnservedExtra: "🏳️ Crimea, 🏳️ Donetsk, 🏳️ Luhansk, 🇦🇶 Antarctica",
   regionBlocked: "Sorry, subscriptions are not available in your region yet",
   regionBlockedNote:
-    "You appear to be in mainland China, where Plus / Pro paid subscriptions are not offered yet; Free works as usual. If this is a proxy or location mistake, switch networks and retry.",
+    "You appear to be in mainland China, where Go / Plus / Pro paid subscriptions are not offered yet; Free works as usual. If this is a proxy or location mistake, switch networks and retry.",
   waitlistJoin: "Join the waitlist",
   waitlistJoined: "We will email you if subscriptions open in your region",
   waitlistEmail: "Email",
   subscribeNow: "Subscribe",
   adminTitle: "Subscriptions & orders",
   adminDesc:
-    "Plus / Pro prices and per-plan quotas, the order list, and manual grant/deduct.",
+    "Go / Plus / Pro prices and per-plan quotas, the order list, and manual grant/deduct.",
   adminPaymentOpen:
     "Online payment is not open; plans are granted manually from here.",
   adminPaymentClosed:

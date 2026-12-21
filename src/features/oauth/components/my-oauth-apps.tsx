@@ -19,7 +19,7 @@ interface MyApp {
 
 interface AppsData {
   apps: MyApp[];
-  plan: "free" | "plus" | "pro";
+  plan: "free" | "go" | "plus" | "pro";
   allowance: number | null;
   used: number;
   availableScopes: Array<{ id: string; title: string; desc: string }>;

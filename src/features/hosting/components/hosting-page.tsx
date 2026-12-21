@@ -32,7 +32,7 @@ interface Site {
 }
 
 interface Me {
-  plan?: "free" | "plus" | "pro";
+  plan?: "free" | "go" | "plus" | "pro";
   planExpiresAt?: number | null;
   sites: Site[];
   usage: {
@@ -759,11 +759,13 @@ export function HostingPage() {
                   ) : null}
                   <p className="hosting-hint">
                     {copy.planLine(
-                      me.plan === "plus"
-                        ? "Plus"
-                        : me.plan === "pro"
-                          ? "Pro"
-                          : copy.freePlanName,
+                      me.plan === "go"
+                        ? "Go"
+                        : me.plan === "plus"
+                          ? "Plus"
+                          : me.plan === "pro"
+                            ? "Pro"
+                            : copy.freePlanName,
                     )}
                     {me.planExpiresAt
                       ? ` · ${new Date(me.planExpiresAt).toLocaleDateString()}`

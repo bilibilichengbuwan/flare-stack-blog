@@ -84,7 +84,7 @@ export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const MAX_DB_BYTES = 5 * 1024 * 1024;
 
 interface HostingBenefits {
-  plan: "free" | "plus" | "pro";
+  plan: "free" | "go" | "plus" | "pro";
   expiresAt: number | null;
   hosting: { sites: number; fileBytes: number; dbBytes: number };
   fastModeration: boolean;

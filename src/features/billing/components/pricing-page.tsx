@@ -34,10 +34,14 @@ interface PlansData {
       hosting: HostingLimits;
       oauthApps: number;
     };
+    go: PaidPlanInfo;
     plus: PaidPlanInfo;
     pro: PaidPlanInfo;
   };
-  me: { plan: "free" | "plus" | "pro"; expiresAt: number | null } | null;
+  me: {
+    plan: "free" | "go" | "plus" | "pro";
+    expiresAt: number | null;
+  } | null;
 }
 
 function usd(fen: number): string {
@@ -91,13 +95,15 @@ function PaidPlanCard({
   data,
   copy,
   locale,
+  fastReview = true,
 }: {
-  planId: "plus" | "pro";
+  planId: "go" | "plus" | "pro";
   name: string;
   info: PaidPlanInfo;
   data: PlansData;
   copy: BillingCopy;
   locale: string;
+  fastReview?: boolean;
 }) {
   const isCurrent = data.me?.plan === planId;
   const [buying, setBuying] = useState(false);
@@ -150,7 +156,7 @@ function PaidPlanCard({
       <BenefitList
         hosting={info.hosting}
         oauthApps={info.oauthApps}
-        fastReview
+        fastReview={fastReview}
         copy={copy}
       />
       {data.regionBlocked ? (
@@ -311,7 +317,7 @@ function WaitlistSection({ copy }: { copy: BillingCopy }) {
   );
 }
 
-/** /pricing: Free / Plus / Pro, current plan, regions, Waffo checkout. */
+/** /pricing: Free / Go / Plus / Pro, current plan, regions, Waffo checkout. */
 export function PricingPage() {
   const locale = getLocale();
   const copy = billingCopy(locale);
@@ -339,6 +345,7 @@ export function PricingPage() {
           <section className="pricing-card pricing-skeleton" />
           <section className="pricing-card pricing-skeleton" />
           <section className="pricing-card pricing-skeleton" />
+          <section className="pricing-card pricing-skeleton" />
         </div>
       ) : (
         <>
@@ -363,6 +370,15 @@ export function PricingPage() {
                 copy={copy}
               />
             </section>
+            <PaidPlanCard
+              planId="go"
+              name="Go"
+              info={data.plans.go}
+              data={data}
+              copy={copy}
+              locale={locale}
+              fastReview={false}
+            />
             <PaidPlanCard
               planId="plus"
               name="Plus"

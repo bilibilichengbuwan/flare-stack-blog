@@ -36,12 +36,16 @@ const serverEnvSchema = z.object({
   AI_STORE_TOKEN: z.string().optional(),
   // Waffo Pancake payments (/pricing). All unset = payment not open,
   // purchase buttons stay "coming soon". Product IDs are one-time
-  // products (Plus/Pro annual, CNY). Environment: "test" or "prod".
+  // products (Go/Plus/Pro annual, USD). A product ID may also live
+  // in billing_config (admin-created); env wins when both exist.
+  // Environment: "test" or "prod".
   WAFFO_MERCHANT_ID: z.string().optional(),
   WAFFO_PRIVATE_KEY: z.string().optional(),
+  WAFFO_PRODUCT_GO: z.string().optional(),
   WAFFO_PRODUCT_PLUS: z.string().optional(),
   WAFFO_PRODUCT_PRO: z.string().optional(),
   WAFFO_ENVIRONMENT: z.string().optional(),
+  WAFFO_STORE_ID: z.string().optional(),
   // freessl internal automation channel (hosting custom-domain SSL).
   FREESSL_INTERNAL_TOKEN: z.string().optional(),
   // Tencent EdgeOne intl cert API (CAM sub-user, zone-scoped).

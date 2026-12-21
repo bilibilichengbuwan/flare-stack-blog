@@ -4,8 +4,16 @@
  * panel until one is. Storage sits behind BillingStore for tests.
  */
 
-export type PlanId = "free" | "plus" | "pro";
-export type PaidPlanId = "plus" | "pro";
+export type PlanId = "free" | "go" | "plus" | "pro";
+export type PaidPlanId = "go" | "plus" | "pro";
+
+/** Tier order; a lower-tier purchase never downgrades a higher plan. */
+export const PLAN_RANK: Record<PlanId, number> = {
+  free: 0,
+  go: 1,
+  plus: 2,
+  pro: 3,
+};
 
 export interface PlanQuotas {
   /** Token limit per rolling 5 hours. */
@@ -35,6 +43,7 @@ export interface PaidPlanSetting {
 
 export interface BillingSettings {
   free: { quotas: PlanQuotas; hosting: HostingLimits; oauthApps: number };
+  go: PaidPlanSetting;
   plus: PaidPlanSetting;
   pro: PaidPlanSetting;
 }
@@ -45,6 +54,9 @@ const FREE_QUOTAS: PlanQuotas = { h5: 30_000, day: 100_000, week: 300_000 };
  * Owner-set defaults (2026-12-20): Plus $1.49/year, Pro $2.24/year (converted from ¥10/¥15 at 1 USD ≈ 6.70 CNY at the owner's direction; USD only), both
  * on sale. Hosting: 5 sites, 20MB files total, 10MB database total
  * (free: 2 / 5MB / 5MB). OAuth apps: Plus 2, Pro unlimited, free 0.
+ * Go (2026-12-21, owner's words: "就一个oauth权利，0.10美元"):
+ * $0.10/year, exactly one benefit — 1 OAuth app. Hosting stays at
+ * the free limits and there is no fast review lane.
  * Paid plans carry no AI token quota at all: AI is a free service
  * with the same quota on every plan (owner decision 2026-12-20), so
  * there is deliberately no paid AI quota field anywhere.
@@ -55,6 +67,12 @@ export const DEFAULT_BILLING_SETTINGS: BillingSettings = {
     quotas: FREE_QUOTAS,
     hosting: { sites: 2, fileMB: 5, dbMB: 5 },
     oauthApps: 0,
+  },
+  go: {
+    enabled: true,
+    priceCents: 10,
+    hosting: { sites: 2, fileMB: 5, dbMB: 5 },
+    oauthApps: 1,
   },
   plus: {
     enabled: true,
@@ -160,6 +178,7 @@ export function normalizeBillingSettings(value: unknown): BillingSettings {
         oauthAppsValue(freeRaw.oauthApps, 0) ??
         DEFAULT_BILLING_SETTINGS.free.oauthApps,
     },
+    go: paidSetting(raw.go, DEFAULT_BILLING_SETTINGS.go),
     plus: paidSetting(raw.plus, DEFAULT_BILLING_SETTINGS.plus),
     pro: paidSetting(raw.pro, DEFAULT_BILLING_SETTINGS.pro),
   };
@@ -341,6 +360,23 @@ export async function confirmOrderPaid(
   const won = await store.markOrderPaid(order.id, trade.tradeNo, now);
   if (!won) return "already";
   const current = await store.getUserPlan(order.userId);
+  // A lower-tier order paid while a higher plan is in force (e.g. a
+  // Pro account buying Go to test payment) must not downgrade the
+  // account or stack cheap months onto the higher plan's expiry.
+  // The order stays paid; the log names it for a manual refund.
+  if (
+    current &&
+    current.expiresAt > now &&
+    PLAN_RANK[current.plan] > PLAN_RANK[order.plan]
+  ) {
+    await store.log({
+      userId: order.userId,
+      action: "order-paid-lower-tier",
+      plan: order.plan,
+      detail: `order=${order.id} months=${order.months} amountCents=${order.amountCents} keptPlan=${current.plan}`,
+    });
+    return "granted";
+  }
   const expiresAt = grantedExpiry(current, order.months, now);
   await store.setUserPlan(order.userId, order.plan, expiresAt);
   await store.log({

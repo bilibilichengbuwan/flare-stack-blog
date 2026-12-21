@@ -60,7 +60,7 @@ export async function providersByUser(db: DB, userIds: string[]) {
 export async function plansByUser(db: DB, userIds: string[]) {
   const map = new Map<
     string,
-    { plan: "free" | "plus" | "pro"; expiresAt: number }
+    { plan: "free" | "go" | "plus" | "pro"; expiresAt: number }
   >();
   if (userIds.length === 0) return map;
   const rows = await db

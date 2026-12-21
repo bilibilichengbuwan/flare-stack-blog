@@ -51,11 +51,19 @@ describe("billing", () => {
     const body = (await response.json()) as {
       paymentOpen: boolean;
       plans: {
+        go: {
+          priceCents: number;
+          oauthApps: number | null;
+          hosting: { sites: number };
+        };
         plus: { priceCents: number; hosting: { sites: number } };
         pro: { priceCents: number; oauthApps: number | null };
       };
     };
     expect(body.paymentOpen).toBe(false);
+    expect(body.plans.go.priceCents).toBe(10);
+    expect(body.plans.go.oauthApps).toBe(1);
+    expect(body.plans.go.hosting.sites).toBe(2);
     expect(body.plans.plus.priceCents).toBe(149);
     expect(body.plans.plus.hosting.sites).toBe(5);
     expect(body.plans.pro.priceCents).toBe(224);

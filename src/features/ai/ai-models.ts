@@ -103,7 +103,7 @@ export function aiTierLabel(tier: string, lang: "zh" | "en"): string {
  * (5h / day / week); any window exhausted means 429. Images charge a
  * fixed amount into the same quota.
  */
-export type AiPlan = "free" | "plus" | "pro";
+export type AiPlan = "free" | "go" | "plus" | "pro";
 
 export interface AiQuotaWindow {
   name: string;
@@ -144,6 +144,7 @@ export const AI_PLANS: Record<
       },
     ],
   },
+  go: { label: { zh: "Go", en: "Go" }, windows: null },
   plus: { label: { zh: "Plus", en: "Plus" }, windows: null },
   pro: { label: { zh: "Pro", en: "Pro" }, windows: null },
 };

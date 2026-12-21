@@ -460,6 +460,46 @@ describe("revoke and grants", () => {
     expect(deleted.status).toBe(200);
     expect((await userinfo(tokens.access_token)).status).toBe(401);
   });
+
+  it("keeps one grant per app across repeated logins", async () => {
+    const cookie = await signIn("oauth-relogin");
+    const listGrants = async () => {
+      const listed = await handleOAuthGrants(
+        new Request(`${ORIGIN}/api/oauth/grants`, { headers: { cookie } }),
+        env,
+      );
+      expect(listed.status).toBe(200);
+      return (
+        (await listed.json()) as {
+          grants: Array<{ id: string; scope: string; createdAt: string }>;
+        }
+      ).grants;
+    };
+
+    const first = await pkcePair();
+    const firstCode = await approve(cookie, first.challenge, "profile");
+    expect((await exchange(firstCode, first.verifier)).response.status).toBe(
+      200,
+    );
+    const afterFirst = await listGrants();
+    expect(afterFirst).toHaveLength(1);
+    expect(afterFirst[0]!.scope).toBe("profile");
+
+    // Logging in again (the 20:29 / 20:32 case) must refresh the same
+    // row — same id, updated scope — not stack a second entry.
+    const second = await pkcePair();
+    const secondCode = await approve(cookie, second.challenge, "ai profile");
+    expect((await exchange(secondCode, second.verifier)).response.status).toBe(
+      200,
+    );
+    const afterSecond = await listGrants();
+    expect(afterSecond).toHaveLength(1);
+    expect(afterSecond[0]!.id).toBe(afterFirst[0]!.id);
+    expect(afterSecond[0]!.scope).toBe("ai profile");
+    expect(
+      new Date(afterSecond[0]!.createdAt).getTime(),
+    ).toBeGreaterThanOrEqual(new Date(afterFirst[0]!.createdAt).getTime());
+  });
 });
 
 describe("scope enforcement on the AI API", () => {

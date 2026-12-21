@@ -480,14 +480,52 @@ async function exchangeCode(
     .returning({ codeHash: oauthCode.codeHash });
   if (claimed.length === 0) return oauthError("invalid_grant");
 
-  const grantId = crypto.randomUUID();
-  await db.insert(oauthGrant).values({
-    id: grantId,
-    userId: row.userId,
-    clientId: app.clientId,
-    scope: row.scope,
-    createdAt: new Date(),
-  });
+  // One active grant per user+app: re-authorizing (every login) refreshes
+  // the existing row's scope and authorization time instead of stacking a
+  // new entry in the authorized-apps list. The partial unique index
+  // (migration 0045) is the backstop; a concurrent first authorize that
+  // loses the insert race re-reads the winner's row.
+  const now = new Date();
+  const findActiveGrant = () =>
+    db.query.oauthGrant.findFirst({
+      where: and(
+        eq(oauthGrant.userId, row.userId),
+        eq(oauthGrant.clientId, app.clientId),
+        isNull(oauthGrant.revokedAt),
+      ),
+      orderBy: [desc(oauthGrant.createdAt)],
+    });
+  let grant = await findActiveGrant();
+  if (grant) {
+    await db
+      .update(oauthGrant)
+      .set({ scope: row.scope, createdAt: now })
+      .where(eq(oauthGrant.id, grant.id));
+  } else {
+    const grantId = crypto.randomUUID();
+    try {
+      await db.insert(oauthGrant).values({
+        id: grantId,
+        userId: row.userId,
+        clientId: app.clientId,
+        scope: row.scope,
+        createdAt: now,
+      });
+      grant = await db.query.oauthGrant.findFirst({
+        where: eq(oauthGrant.id, grantId),
+      });
+    } catch {
+      grant = await findActiveGrant();
+      if (grant) {
+        await db
+          .update(oauthGrant)
+          .set({ scope: row.scope, createdAt: now })
+          .where(eq(oauthGrant.id, grant.id));
+      }
+    }
+  }
+  if (!grant) return oauthError("invalid_grant");
+  const grantId = grant.id;
   await db
     .update(oauthCode)
     .set({ grantId })

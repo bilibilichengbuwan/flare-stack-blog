@@ -3,6 +3,9 @@ import {
   contentManifest,
   cooldownBlocks,
   isOwnerDomain,
+  parseMysqlVersion,
+  parsePhpVersion,
+  parsePreviewPath,
   publishBodyCap,
   readJsonCapped,
   sslBackoffMs,
@@ -142,5 +145,52 @@ describe("ssl failure backoff", () => {
     expect(sslBackoffMs(2)).toBe(30 * 60_000);
     expect(sslBackoffMs(3)).toBe(60 * 60_000);
     expect(sslBackoffMs(20)).toBe(24 * 3600_000);
+  });
+});
+
+describe("runtime choice", () => {
+  it("accepts only whitelisted PHP versions", () => {
+    for (const v of ["8.1", "8.2", "8.3", "8.4", "8.5"]) {
+      expect(parsePhpVersion(v)).toBe(v);
+    }
+    for (const v of ["8.0", "8.6", "8.4.29", "php8.4", "", 8.4, null]) {
+      expect(parsePhpVersion(v)).toBeNull();
+    }
+  });
+
+  it("accepts only MariaDB 11.8 as the database", () => {
+    expect(parseMysqlVersion("mariadb-11.8")).toBe("mariadb-11.8");
+    for (const v of ["mysql-5.7", "mysql-8.0", "mariadb-10.11", "", null]) {
+      expect(parseMysqlVersion(v)).toBeNull();
+    }
+  });
+});
+
+describe("preview path", () => {
+  it("accepts site-relative paths", () => {
+    expect(parsePreviewPath("index.php")).toBe("index.php");
+    expect(parsePreviewPath("assets/css/site.css")).toBe("assets/css/site.css");
+    expect(parsePreviewPath("a..b/c.txt")).toBe("a..b/c.txt");
+  });
+
+  it("rejects traversal, absolute and junk paths", () => {
+    for (const p of [
+      "",
+      "   ",
+      "../secret",
+      "a/../../secret",
+      "a/..",
+      "/etc/passwd",
+      "a\\..\\secret",
+      "..\\secret",
+      "a//b",
+      "./index.php",
+      "a/./b",
+      "x".repeat(513),
+      42,
+      null,
+    ]) {
+      expect(parsePreviewPath(p), String(p)).toBeNull();
+    }
   });
 });

@@ -320,6 +320,64 @@ export async function chargeRate(
   }
 }
 
+// ---------------------------------------------------------- runtime choice
+/** PHP versions a site may run; the origin keeps one FPM pool each. */
+export const PHP_VERSIONS = ["8.1", "8.2", "8.3", "8.4", "8.5"] as const;
+export type PhpVersion = (typeof PHP_VERSIONS)[number];
+export const DEFAULT_PHP_VERSION: PhpVersion = "8.4";
+
+/** The one database on offer: MariaDB 11.8 (MySQL-compatible). */
+export const MYSQL_VERSIONS = ["mariadb-11.8"] as const;
+export type MysqlVersion = (typeof MYSQL_VERSIONS)[number];
+export const DEFAULT_MYSQL_VERSION: MysqlVersion = "mariadb-11.8";
+export const MYSQL_VERSION_LABEL = "MariaDB 11.8";
+
+/**
+ * Patch versions the origin runs, as a static fallback for when its
+ * stats call is unreachable; live values come from origin stats.
+ */
+export const PHP_VERSION_PATCHES: Record<PhpVersion, string> = {
+  "8.1": "8.1.34",
+  "8.2": "8.2.37",
+  "8.3": "8.3.38",
+  "8.4": "8.4.29",
+  "8.5": "8.5.14",
+};
+
+/** A whitelisted PHP version, or null for anything else. */
+export function parsePhpVersion(value: unknown): PhpVersion | null {
+  return typeof value === "string" &&
+    (PHP_VERSIONS as readonly string[]).includes(value)
+    ? (value as PhpVersion)
+    : null;
+}
+
+/** A whitelisted database version, or null for anything else. */
+export function parseMysqlVersion(value: unknown): MysqlVersion | null {
+  return typeof value === "string" &&
+    (MYSQL_VERSIONS as readonly string[]).includes(value)
+    ? (value as MysqlVersion)
+    : null;
+}
+
+/**
+ * A site-relative file path safe to hand the origin for preview:
+ * non-empty, bounded, no absolute path, no ".." segment, no
+ * backslash (Windows-style traversal), no control bytes. The origin
+ * re-checks against the site root; this keeps junk out early.
+ */
+export function parsePreviewPath(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const path = value.trim();
+  if (!path || path.length > 512) return null;
+  if (path.startsWith("/") || path.includes("\\")) return null;
+  // eslint-disable-next-line no-control-regex
+  if (/[\x00-\x1f\x7f]/.test(path)) return null;
+  const parts = path.split("/");
+  if (parts.some((p) => p === "" || p === "." || p === "..")) return null;
+  return path;
+}
+
 // ---------------------------------------------------------- ssl backoff
 /** Failure backoff for CA orders: 15m, 30m, 1h, 2h, ... capped 24h. */
 export function sslBackoffMs(fails: number): number {

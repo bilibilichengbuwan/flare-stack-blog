@@ -18,6 +18,9 @@ import { EXCLUDED_REGION_CODES, isPaidRegion, PAID_REGIONS } from "./regions";
 describe("billing settings", () => {
   it("defaults to the owner-set prices and benefits", () => {
     const settings = normalizeBillingSettings(null);
+    expect(settings.go.priceCents).toBe(10);
+    expect(settings.go.oauthApps).toBe(1);
+    expect(settings.go.hosting).toEqual({ sites: 2, fileMB: 5, dbMB: 5 });
     expect(settings.plus.priceCents).toBe(149);
     expect(settings.pro.priceCents).toBe(224);
     expect(settings.plus.hosting).toEqual({ sites: 5, fileMB: 20, dbMB: 10 });
@@ -114,6 +117,41 @@ describe("order expiry and amount parsing", () => {
       ),
     ).resolves.toBe("mismatch");
     expect(granted).toBe(false);
+  });
+  it("a paid Go order never downgrades an active Pro plan", async () => {
+    const order: OrderRow = {
+      id: "B2",
+      userId: "u1",
+      plan: "go",
+      months: 12,
+      amountCents: 10,
+      status: "pending",
+      providerRef: null,
+      createdAt: now,
+      paidAt: null,
+    };
+    let setPlan: string | null = null;
+    const store: BillingStore = {
+      getOrder: async () => order,
+      markOrderPaid: async () => true,
+      getUserPlan: async () => ({
+        plan: "pro",
+        expiresAt: now + 300 * 24 * 3600_000,
+      }),
+      setUserPlan: async (_userId, plan) => {
+        setPlan = plan;
+      },
+      log: async () => {},
+    };
+    await expect(
+      confirmOrderPaid(
+        store,
+        order,
+        { tradeNo: "ORD_2", amountCents: 10 },
+        now,
+      ),
+    ).resolves.toBe("granted");
+    expect(setPlan).toBeNull();
   });
 });
 

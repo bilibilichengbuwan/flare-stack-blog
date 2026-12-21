@@ -2,7 +2,7 @@ import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { user } from "./auth.table";
 
 /**
- * Subscriptions (/pricing): Plus/Pro subscriptions. No payment channel is integrated yet;
+ * Subscriptions (/pricing): Go/Plus/Pro subscriptions.
  * prices live in billing_config (admin-editable) and plans are
  * granted manually. Orders table is kept for a future channel.
  */
@@ -14,7 +14,7 @@ export const billingOrder = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    plan: text("plan", { enum: ["plus", "pro"] }).notNull(),
+    plan: text("plan", { enum: ["go", "plus", "pro"] }).notNull(),
     months: integer("months").notNull(),
     amountCents: integer("amount_fen").notNull(),
     status: text("status", { enum: ["pending", "paid", "closed"] })
@@ -40,7 +40,7 @@ export const userPlan = sqliteTable("user_plan", {
   userId: text("user_id")
     .primaryKey()
     .references(() => user.id, { onDelete: "cascade" }),
-  plan: text("plan", { enum: ["free", "plus", "pro"] })
+  plan: text("plan", { enum: ["free", "go", "plus", "pro"] })
     .default("free")
     .notNull(),
   expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),

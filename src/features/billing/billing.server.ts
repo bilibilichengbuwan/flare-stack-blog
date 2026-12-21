@@ -20,6 +20,7 @@ import {
   orderExpired,
   parseDisplayAmountToCents,
   normalizeBillingSettings,
+  PLAN_RANK,
   type BillingSettings,
   type BillingStore,
   type OrderRow,
@@ -38,7 +39,8 @@ export { requestCountry };
 
 /**
  * Subscriptions (/pricing) via Waffo Pancake (Merchant of Record).
- * Annual plans are one-time products priced in USD ($1.49/$2.24;
+ * Annual plans are one-time products priced in USD (Go $0.10 for
+ * 1 OAuth app only, Plus $1.49, Pro $2.24;
  * WeChat Pay first, card fixed fees are heavy at this price),
  * renewed manually with stacking. Until the WAFFO_* secrets are
  * configured, purchase stays "coming soon" and plans are granted
@@ -254,7 +256,8 @@ export async function resolvePlanBenefits(
       dbBytes: setting.hosting.dbMB * 1024 * 1024,
     },
     oauthApps: setting.oauthApps,
-    fastModeration: current.plan !== "free",
+    // Go's only benefit is 1 OAuth app; the fast lane is Plus/Pro.
+    fastModeration: current.plan === "plus" || current.plan === "pro",
   };
 }
 
@@ -312,10 +315,12 @@ function billingStore(env: Env): BillingStore {
   };
 }
 
-function publicPlan(setting: BillingSettings[PaidPlanId]) {
+function publicPlan(
+  setting: BillingSettings[PaidPlanId],
+  purchasable: boolean,
+) {
   return {
-    // No payment channel yet: prices are displayed, purchase is not open.
-    purchasable: false,
+    purchasable,
     priceCents: setting.priceCents,
     hosting: setting.hosting,
     oauthApps: setting.oauthApps,
@@ -334,8 +339,9 @@ async function handlePlans(request: Request, env: Env): Promise<Response> {
       me = { plan: "free", expiresAt: null, inGrace: false };
     }
   }
+  const config = await waffoConfigWithProducts(env);
   return json({
-    paymentOpen: waffoConfig(env) !== null,
+    paymentOpen: config !== null,
     regionBlocked: !isPaidRegion(requestCountry(request)),
     plans: {
       free: {
@@ -343,8 +349,9 @@ async function handlePlans(request: Request, env: Env): Promise<Response> {
         hosting: settings.free.hosting,
         oauthApps: settings.free.oauthApps,
       },
-      plus: publicPlan(settings.plus),
-      pro: publicPlan(settings.pro),
+      go: publicPlan(settings.go, Boolean(config?.products.go)),
+      plus: publicPlan(settings.plus, Boolean(config?.products.plus)),
+      pro: publicPlan(settings.pro, Boolean(config?.products.pro)),
     },
     me,
   });
@@ -355,26 +362,63 @@ async function handlePlans(request: Request, env: Env): Promise<Response> {
 interface WaffoConfig {
   merchantId: string;
   privateKey: string;
-  products: Record<PaidPlanId, string>;
+  storeId: string;
+  products: Partial<Record<PaidPlanId, string>>;
   environment: "test" | "prod";
 }
 
-/** Waffo config from Worker secrets; null = payment not open. */
+/** The owner's Waffo store (not a secret); env may override. */
+const WAFFO_STORE_ID = "STO_6v2FZjeVtdJiEjneniwXWe";
+
+/**
+ * Waffo config from Worker secrets; null = payment not open.
+ * Product IDs may come from env or from billing_config (created
+ * from the admin endpoint below, since the private key only exists
+ * as a Worker secret and cannot be read back for a local script).
+ */
 function waffoConfig(env: Env): WaffoConfig | null {
   const raw = env as unknown as Record<string, unknown>;
   const str = (key: string) =>
     typeof raw[key] === "string" && raw[key] ? (raw[key] as string) : null;
   const merchantId = str("WAFFO_MERCHANT_ID");
   const privateKey = str("WAFFO_PRIVATE_KEY");
+  if (!merchantId || !privateKey) return null;
+  const products: Partial<Record<PaidPlanId, string>> = {};
+  const go = str("WAFFO_PRODUCT_GO");
   const plus = str("WAFFO_PRODUCT_PLUS");
   const pro = str("WAFFO_PRODUCT_PRO");
-  if (!merchantId || !privateKey || !plus || !pro) return null;
+  if (go) products.go = go;
+  if (plus) products.plus = plus;
+  if (pro) products.pro = pro;
   return {
     merchantId,
     privateKey,
-    products: { plus, pro },
+    storeId: str("WAFFO_STORE_ID") ?? WAFFO_STORE_ID,
+    products,
     environment: str("WAFFO_ENVIRONMENT") === "prod" ? "prod" : "test",
   };
+}
+
+/** Env config merged with admin-created product IDs from the DB. */
+async function waffoConfigWithProducts(env: Env): Promise<WaffoConfig | null> {
+  const config = waffoConfig(env);
+  if (!config) return null;
+  try {
+    const db = getDb(env);
+    const row = await db.query.billingConfig.findFirst({
+      where: eq(billingConfig.key, "waffo_products"),
+    });
+    if (row) {
+      const stored = JSON.parse(row.value) as Record<string, unknown>;
+      for (const plan of ["go", "plus", "pro"] as const) {
+        if (!config.products[plan] && typeof stored[plan] === "string")
+          config.products[plan] = stored[plan] as string;
+      }
+    }
+  } catch {
+    // DB unreadable: env products still work.
+  }
+  return config;
 }
 
 async function waffoClient(config: WaffoConfig) {
@@ -415,17 +459,27 @@ async function handleCheckout(request: Request, env: Env): Promise<Response> {
       403,
     );
   }
-  const config = waffoConfig(env);
+  const config = await waffoConfigWithProducts(env);
   if (!config) return fail("支付还没有开通，稍后再来看看。", 503);
   const body = (await request.json().catch(() => null)) as {
     plan?: unknown;
   } | null;
   const plan = body?.plan;
-  if (plan !== "plus" && plan !== "pro") return fail("套餐不对。");
+  if (plan !== "go" && plan !== "plus" && plan !== "pro")
+    return fail("套餐不对。");
+  const productId = config.products[plan];
   const settings = await readBillingSettings(env);
   const setting = settings[plan];
-  if (!setting.enabled || setting.priceCents === null)
+  if (!setting.enabled || setting.priceCents === null || !productId)
     return fail("这个套餐还没有上架。", 503);
+  // Never sell a downgrade: a higher plan in force (incl. grace)
+  // already covers everything below it.
+  const current = effectivePlan(
+    await readUserPlan(env, user.id).catch(() => null),
+    Date.now(),
+  );
+  if (PLAN_RANK[current.plan] > PLAN_RANK[plan])
+    return fail("当前套餐已经包含这个档位的权益，不用重复买。", 409);
 
   // Per-user checkout rate limit (shared DO limiter, not isolate
   // memory): 5 attempts/hour however the orders below resolve.
@@ -478,7 +532,7 @@ async function handleCheckout(request: Request, env: Env): Promise<Response> {
   }
   const client = await waffoClient(config);
   const result = await client.checkout.authenticated.create({
-    productId: config.products[plan],
+    productId,
     currency: "USD",
     buyerIdentity: user.id,
     buyerEmail: user.email ?? undefined,
@@ -489,7 +543,7 @@ async function handleCheckout(request: Request, env: Env): Promise<Response> {
     expiresInSeconds: ORDER_TTL_MS / 1000,
     metadata: {
       plan,
-      productId: config.products[plan],
+      productId,
       userId: user.id,
     },
     includePaymentMethods: ["wechat", "card", "applepay", "googlepay"],
@@ -585,7 +639,7 @@ async function handleWaffoWebhook(
   request: Request,
   env: Env,
 ): Promise<Response> {
-  const config = waffoConfig(env);
+  const config = await waffoConfigWithProducts(env);
   if (!config) return fail("Not found", 404);
   const rawBody = await request.text();
   const signature = request.headers.get("x-waffo-signature");
@@ -920,7 +974,8 @@ async function handleAdmin(
     const email = typeof body?.email === "string" ? body.email.trim() : "";
     const plan = body?.plan;
     const days = body?.days;
-    if (plan !== "plus" && plan !== "pro") return fail("套餐不对。");
+    if (plan !== "go" && plan !== "plus" && plan !== "pro")
+      return fail("套餐不对。");
     if (
       typeof days !== "number" ||
       !Number.isInteger(days) ||
@@ -954,6 +1009,66 @@ async function handleAdmin(
     });
   }
 
+  if (action === "admin/waffo-product" && request.method === "POST") {
+    // Create the Waffo one-time product for a plan from inside the
+    // Worker (the private key exists only as a Worker secret) and
+    // remember its ID in billing_config. Idempotent: an existing
+    // product ID (env or stored) is returned, never duplicated.
+    if (!originOk(request)) return fail("请求来源不正确。", 403);
+    const body = (await request.json().catch(() => null)) as {
+      plan?: unknown;
+    } | null;
+    const plan = body?.plan;
+    if (plan !== "go" && plan !== "plus" && plan !== "pro")
+      return fail("套餐不对。");
+    const config = await waffoConfigWithProducts(env);
+    if (!config) return fail("Waffo 还没有配置。", 503);
+    if (config.products[plan])
+      return json({ plan, productId: config.products[plan], created: false });
+    const settings = await readBillingSettings(env);
+    const setting = settings[plan];
+    if (setting.priceCents === null) return fail("这个套餐还没定价。", 503);
+    const names: Record<PaidPlanId, string> = {
+      go: "Go",
+      plus: "Plus",
+      pro: "Pro",
+    };
+    const descriptions: Record<PaidPlanId, string> = {
+      go: "12 months: create 1 OAuth app. Hosting stays on Free limits.",
+      plus: "12 months: expanded hosting, fast publish review, 2 OAuth apps.",
+      pro: "12 months: expanded hosting, fast publish review, unlimited OAuth apps.",
+    };
+    const client = await waffoClient(config);
+    const { TaxCategory } = await import("@waffo/pancake-ts");
+    const { product } = await client.onetimeProducts.create({
+      storeId: config.storeId,
+      name: names[plan],
+      description: descriptions[plan],
+      prices: {
+        USD: {
+          amount: (setting.priceCents / 100).toFixed(2),
+          taxCategory: TaxCategory.SaaS,
+        },
+      },
+      successUrl: "https://www.chengbuwan.com/pricing",
+      metadata: { plan },
+    });
+    const row = await db.query.billingConfig.findFirst({
+      where: eq(billingConfig.key, "waffo_products"),
+    });
+    const stored = row ? (JSON.parse(row.value) as Record<string, string>) : {};
+    stored[plan] = product.id;
+    const values = {
+      key: "waffo_products",
+      value: JSON.stringify(stored),
+      updatedAt: new Date(),
+    };
+    await db
+      .insert(billingConfig)
+      .values(values)
+      .onConflictDoUpdate({ target: billingConfig.key, set: values });
+    return json({ plan, productId: product.id, created: true });
+  }
   if (action === "admin/waitlist" && request.method === "GET") {
     const rows = await db.query.billingWaitlist.findMany({
       orderBy: desc(billingWaitlist.createdAt),

@@ -30,13 +30,14 @@ interface PaidPlanSetting {
 
 interface Settings {
   free: { quotas: PlanQuotas; hosting: HostingLimits; oauthApps: number };
+  go: PaidPlanSetting;
   plus: PaidPlanSetting;
   pro: PaidPlanSetting;
 }
 
 interface AdminOrder {
   id: string;
-  plan: "plus" | "pro";
+  plan: "go" | "plus" | "pro";
   months: number;
   amountCents: number;
   status: "pending" | "paid" | "closed";
@@ -107,7 +108,7 @@ export function BillingAdminPage() {
   }, [configQuery.data, draft]);
 
   const [grantEmail, setGrantEmail] = useState("");
-  const [grantPlan, setGrantPlan] = useState<"plus" | "pro">("plus");
+  const [grantPlan, setGrantPlan] = useState<"go" | "plus" | "pro">("plus");
   const [grantDays, setGrantDays] = useState("30");
   const [grantState, setGrantState] = useState("");
   const [grantBusy, setGrantBusy] = useState(false);
@@ -134,7 +135,13 @@ export function BillingAdminPage() {
   }
 
   function planLabel(plan: string) {
-    return plan === "free" ? copy.freeName : plan === "plus" ? "Plus" : "Pro";
+    return plan === "free"
+      ? copy.freeName
+      : plan === "go"
+        ? "Go"
+        : plan === "plus"
+          ? "Plus"
+          : "Pro";
   }
 
   function describeEffective(effective: {
@@ -250,7 +257,7 @@ export function BillingAdminPage() {
     );
   }
 
-  function paidPlanFields(planId: "plus" | "pro", name: string) {
+  function paidPlanFields(planId: "go" | "plus" | "pro", name: string) {
     if (!draft) return null;
     const setting = draft[planId];
     const update = (next: PaidPlanSetting) =>
@@ -369,6 +376,7 @@ export function BillingAdminPage() {
               </label>
             </div>
           </div>
+          {paidPlanFields("go", "Go")}
           {paidPlanFields("plus", "Plus")}
           {paidPlanFields("pro", "Pro")}
           <p className="billing-admin-hint">{copy.adminSaveHint}</p>
@@ -401,10 +409,11 @@ export function BillingAdminPage() {
             aria-label={copy.adminPlan}
             value={grantPlan}
             options={[
+              { value: "go", label: "Go" },
               { value: "plus", label: "Plus" },
               { value: "pro", label: "Pro" },
             ]}
-            onChange={(value) => setGrantPlan(value as "plus" | "pro")}
+            onChange={(value) => setGrantPlan(value as "go" | "plus" | "pro")}
           />
         </label>
         <label>

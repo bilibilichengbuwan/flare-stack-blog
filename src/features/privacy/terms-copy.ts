@@ -22,7 +22,7 @@ const ZH: PrivacyCopy = {
       heading: "2. 免费额度",
       paragraphs: [
         "免费版额度为滚动窗口、同时计算：5 小时 30,000 token、一天 100,000 token、一周 300,000 token。对话按实际用量扣除，生成一张图片扣 5,000 token。任一窗口额度用完后需等窗口恢复才能继续使用。额度规则可能随运营情况调整，调整会在本页或 AI 页面注明。",
-        "AI 是免费服务：Plus / Pro 付费订阅不包含 AI 额度，三档共用同一份免费额度，付费权益只有下述托管扩容、云端快速审核与 OAuth 应用个数。",
+        "AI 是免费服务：Go / Plus / Pro 付费订阅不包含 AI 额度，各档共用同一份免费额度。",
       ],
     },
     {
@@ -47,10 +47,10 @@ const ZH: PrivacyCopy = {
       ],
     },
     {
-      heading: "6. Plus / Pro 订阅",
+      heading: "6. Go / Plus / Pro 订阅",
       paragraphs: [
-        "Plus（$1.49/年）与 Pro（$2.24/年）为按年订阅，在线支付开放后开通记在付款时登录的账号上、立即生效，续费在当前到期日之后叠加，Plus 升 Pro 补差价。付费权益只有三项：托管扩容（5 个站点、网站文件合计 20MB、数据库合计 10MB）、发布审核云端快速通道、OAuth 应用创建个数（Plus 2 个、Pro 不限；新应用须经管理员审核通过后才能用于登录）。订阅不包含 AI 额度，AI 为免费服务、三档相同。",
-        "服务地区：付费订阅覆盖 173 个国家，可服务地区见订阅页列出的国家和地区；特殊地区中国大陆仅提供免费服务，Plus / Pro 付费订阅不向中国大陆提供；不受服务的国家/地区为阿富汗、布隆迪、白俄罗斯、中非共和国、刚果民主共和国、古巴、几内亚比绍、海地、伊朗、伊拉克、黎巴嫩、利比亚、马里、缅甸、尼加拉瓜、朝鲜、俄罗斯、苏丹、索马里、南苏丹、叙利亚、乌克兰、也门、津巴布韦，以及克里米亚、顿涅茨克、卢甘斯克、南极洲。订阅到期后先给 7 天宽限期，期间权益照旧；宽限期过后账号回到免费版限额，最早建的 2 个网站继续在线，超额网站暂停访问但不删文件、保留 30 天，续费立刻恢复，超额内容不能再新增或更新，数据库超限时变为只读。OAuth 应用到期禁用、令牌失效但不删除，续费恢复。价格与权益以订阅页当时公布为准，调整不影响已开通期间。账号被封禁期间付费权益不可用且不予退款补偿；订阅开通后不支持退款。",
+        "Go（$0.10/年）、Plus（$1.49/年）与 Pro（$2.24/年）为按年订阅，开通记在付款时登录的账号上、立即生效，续费在当前到期日之后叠加。Go 的权益只有一个：可创建 1 个 OAuth 应用，托管额度与免费版相同（2 个站点、网站文件合计 5MB、数据库合计 5MB，发布审核走本地模型）。Plus / Pro 权益为三项：托管扩容（5 个站点、网站文件合计 20MB、数据库合计 10MB）、发布审核云端快速通道、OAuth 应用创建个数（Plus 2 个、Pro 不限）。新 OAuth 应用须经管理员审核通过后才能用于登录。订阅不包含 AI 额度，AI 为免费服务、各档相同。",
+        "服务地区：付费订阅覆盖 173 个国家，可服务地区见订阅页列出的国家和地区；特殊地区中国大陆仅提供免费服务，Go / Plus / Pro 付费订阅不向中国大陆提供；不受服务的国家/地区为阿富汗、布隆迪、白俄罗斯、中非共和国、刚果民主共和国、古巴、几内亚比绍、海地、伊朗、伊拉克、黎巴嫩、利比亚、马里、缅甸、尼加拉瓜、朝鲜、俄罗斯、苏丹、索马里、南苏丹、叙利亚、乌克兰、也门、津巴布韦，以及克里米亚、顿涅茨克、卢甘斯克、南极洲。订阅到期后先给 7 天宽限期，期间权益照旧；宽限期过后账号回到免费版限额，最早建的 2 个网站继续在线，超额网站暂停访问但不删文件、保留 30 天，续费立刻恢复，超额内容不能再新增或更新，数据库超限时变为只读。OAuth 应用到期禁用、令牌失效但不删除，续费恢复。价格与权益以订阅页当时公布为准，调整不影响已开通期间。账号被封禁期间付费权益不可用且不予退款补偿；订阅开通后不支持退款。",
       ],
     },
     {
@@ -96,7 +96,7 @@ const EN: PrivacyCopy = {
       heading: "2. Free quota",
       paragraphs: [
         "The free tier uses rolling windows counted together: 30,000 tokens per 5 hours, 100,000 per day, and 300,000 per week. Chat is charged by actual usage; each generated image costs 5,000 tokens. When any window runs out, you wait for it to recover. Quota rules may change with operating conditions; changes will be noted here or on the AI page.",
-        "AI is a free service: Plus / Pro subscriptions include no AI quota, and all three plans share the same free quota. Paid benefits are only the hosting expansion, fast cloud review and OAuth app allowance described below.",
+        "AI is a free service: Go / Plus / Pro subscriptions include no AI quota, and every plan shares the same free quota.",
       ],
     },
     {
@@ -121,10 +121,10 @@ const EN: PrivacyCopy = {
       ],
     },
     {
-      heading: "6. Plus / Pro subscriptions",
+      heading: "6. Go / Plus / Pro subscriptions",
       paragraphs: [
-        "Plus ($1.49/year) and Pro ($2.24/year) are annual subscriptions; once online payment opens, a plan is credited to the account signed in at payment and takes effect immediately, renewals stack after the current expiry, and upgrading Plus to Pro charges the difference. Paid benefits are exactly three: hosting expansion (5 sites, 20MB site files in total, 10MB database in total), the cloud fast lane for publish review, and OAuth app creation allowance (Plus 2, Pro unlimited; new apps need admin approval before they can sign users in). Subscriptions include no AI quota; AI is a free service, the same on all plans.",
-        "Service regions: paid subscriptions cover 173 countries; servable regions are listed on the pricing page. Special region: mainland China is free-service only, and Plus / Pro paid subscriptions are not offered there. Countries/regions not served: Afghanistan, Burundi, Belarus, Central African Republic, DR Congo, Cuba, Guinea-Bissau, Haiti, Iran, Iraq, Lebanon, Libya, Mali, Myanmar, Nicaragua, North Korea, Russia, Sudan, Somalia, South Sudan, Syria, Ukraine, Yemen, Zimbabwe, plus Crimea, Donetsk, Luhansk, and Antarctica. After expiry there is a 7-day grace period with benefits unchanged; after that the account returns to Free limits, the two earliest websites stay online, over-limit websites are paused but their files are kept for 30 days and restored on renewal, over-limit content cannot grow, and an over-quota database becomes read-only. OAuth apps are disabled and their tokens stop working but are not deleted; renewal restores them. Prices and benefits are as published on the pricing page at the time; changes do not affect a period already paid for. Paid benefits are unavailable while an account is banned, with no refund or compensation; activated subscriptions are not refundable.",
+        "Go ($0.10/year), Plus ($1.49/year) and Pro ($2.24/year) are annual subscriptions; a plan is credited to the account signed in at payment and takes effect immediately, and renewals stack after the current expiry. Go has exactly one benefit: create 1 OAuth app, with hosting limits the same as Free (2 sites, 5MB site files in total, 5MB database in total, local-model publish review). Plus / Pro benefits are three: hosting expansion (5 sites, 20MB site files in total, 10MB database in total), the cloud fast lane for publish review, and OAuth app creation allowance (Plus 2, Pro unlimited). New OAuth apps need admin approval before they can sign users in. Subscriptions include no AI quota; AI is a free service, the same on all plans.",
+        "Service regions: paid subscriptions cover 173 countries; servable regions are listed on the pricing page. Special region: mainland China is free-service only, and Go / Plus / Pro paid subscriptions are not offered there. Countries/regions not served: Afghanistan, Burundi, Belarus, Central African Republic, DR Congo, Cuba, Guinea-Bissau, Haiti, Iran, Iraq, Lebanon, Libya, Mali, Myanmar, Nicaragua, North Korea, Russia, Sudan, Somalia, South Sudan, Syria, Ukraine, Yemen, Zimbabwe, plus Crimea, Donetsk, Luhansk, and Antarctica. After expiry there is a 7-day grace period with benefits unchanged; after that the account returns to Free limits, the two earliest websites stay online, over-limit websites are paused but their files are kept for 30 days and restored on renewal, over-limit content cannot grow, and an over-quota database becomes read-only. OAuth apps are disabled and their tokens stop working but are not deleted; renewal restores them. Prices and benefits are as published on the pricing page at the time; changes do not affect a period already paid for. Paid benefits are unavailable while an account is banned, with no refund or compensation; activated subscriptions are not refundable.",
       ],
     },
     {

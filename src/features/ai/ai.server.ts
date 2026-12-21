@@ -677,7 +677,7 @@ function quotaExceeded(
   const planName =
     context.plan === "free"
       ? "免费额度"
-      : `${context.plan === "plus" ? "Plus" : "Pro"} 额度`;
+      : `${context.plan === "go" ? "Go" : context.plan === "plus" ? "Plus" : "Pro"} 额度`;
   const detail =
     hit.remaining > 0
       ? `${label}窗口只剩 ${hit.remaining.toLocaleString()} token，不够这次请求`

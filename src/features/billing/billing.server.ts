@@ -828,6 +828,177 @@ async function handleWaffoWebhook(
   return json({ received: true, ignored: event.eventType });
 }
 
+// ------------------------------------------------- internal shop proxy
+//
+// shop.chengbuwan.com (ZJMF) and fk.chengbuwan.com (CFFK) sell through
+// the same Waffo store, but the merchant private key exists only as
+// this Worker's secret and cannot be read back. Instead of copying
+// the key to two more machines, those shops call the two endpoints
+// below with a shared internal token (only its SHA-256 hash is kept
+// in billing_config): create a checkout on the generic product with
+// a per-order priceSnapshot, and double-confirm a payment by
+// merchant external id. Webhook signature verification still happens
+// on each shop with Waffo's public keys.
+
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(text),
+  );
+  return [...new Uint8Array(digest)]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function readBillingConfigValue(
+  env: Env,
+  key: string,
+): Promise<string | null> {
+  const db = getDb(env);
+  const row = await db.query.billingConfig.findFirst({
+    where: eq(billingConfig.key, key),
+  });
+  return row?.value ?? null;
+}
+
+async function writeBillingConfigValue(
+  env: Env,
+  key: string,
+  value: string,
+): Promise<void> {
+  const db = getDb(env);
+  const values = { key, value, updatedAt: new Date() };
+  await db
+    .insert(billingConfig)
+    .values(values)
+    .onConflictDoUpdate({ target: billingConfig.key, set: values });
+}
+
+async function waffoInternalAuthorized(
+  request: Request,
+  env: Env,
+): Promise<boolean> {
+  const token = request.headers.get("x-waffo-internal-token");
+  if (!token) return false;
+  const stored = await readBillingConfigValue(
+    env,
+    "waffo_internal_token_hash",
+  ).catch(() => null);
+  if (!stored) return false;
+  return (await sha256Hex(token)) === stored;
+}
+
+const WAFFO_GENERIC_PRODUCT_KEY = "waffo_generic_product";
+const WAFFO_SHOP_WEBHOOKS_KEY = "waffo_shop_webhooks";
+const WAFFO_SHOP_WEBHOOK_URLS = [
+  "https://fk.chengbuwan.com/api/payments/waffo/notify",
+  "https://shop.chengbuwan.com/plugin/waffo/notify",
+];
+
+async function handleWaffoInternalCheckout(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  if (!(await waffoInternalAuthorized(request, env)))
+    return fail("Unauthorized", 401);
+  const config = await waffoConfigWithProducts(env);
+  const productId = await readBillingConfigValue(
+    env,
+    WAFFO_GENERIC_PRODUCT_KEY,
+  ).catch(() => null);
+  if (!config || !productId) return fail("Waffo 还没有配置。", 503);
+  const body = (await request.json().catch(() => null)) as {
+    amount?: unknown;
+    currency?: unknown;
+    externalId?: unknown;
+    source?: unknown;
+    successUrl?: unknown;
+    buyerEmail?: unknown;
+  } | null;
+  const amount = typeof body?.amount === "string" ? body.amount : "";
+  const currency =
+    typeof body?.currency === "string" ? body.currency.toUpperCase() : "";
+  const externalId =
+    typeof body?.externalId === "string" ? body.externalId : "";
+  const source = typeof body?.source === "string" ? body.source : "";
+  if (
+    !/^\d+\.\d{2}$/.test(amount) ||
+    Number(amount) <= 0 ||
+    Number(amount) > 10000 ||
+    (currency !== "USD" && currency !== "CNY") ||
+    !/^[A-Za-z0-9_-]{6,64}$/.test(externalId) ||
+    (source !== "shop" && source !== "cffk")
+  )
+    return fail("参数不对。");
+  const successUrl =
+    typeof body?.successUrl === "string" &&
+    /^https:\/\/(shop|fk)\.chengbuwan\.com\//.test(body.successUrl)
+      ? body.successUrl
+      : undefined;
+  const client = await waffoClient(config);
+  const { TaxCategory } = await import("@waffo/pancake-ts");
+  const result = await client.checkout.anonymous.create({
+    productId,
+    currency,
+    priceSnapshot: { amount, taxCategory: TaxCategory.DigitalGoods },
+    successUrl,
+    buyerEmail:
+      typeof body?.buyerEmail === "string" && body.buyerEmail.includes("@")
+        ? body.buyerEmail
+        : undefined,
+    orderMerchantExternalId: externalId,
+    metadata: { source, externalId },
+  });
+  return json({
+    checkoutUrl: result.checkoutUrl,
+    sessionId: result.sessionId,
+    productId,
+  });
+}
+
+async function handleWaffoInternalQuery(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  if (!(await waffoInternalAuthorized(request, env)))
+    return fail("Unauthorized", 401);
+  const config = await waffoConfigWithProducts(env);
+  if (!config) return fail("Waffo 还没有配置。", 503);
+  const body = (await request.json().catch(() => null)) as {
+    externalId?: unknown;
+  } | null;
+  const externalId =
+    typeof body?.externalId === "string" ? body.externalId : "";
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(externalId)) return fail("参数不对。");
+  const client = await waffoClient(config);
+  const queried = await client.graphql
+    .query<{
+      payments: Array<{
+        id: string;
+        orderId: string;
+        status: string;
+        orderMerchantExternalId?: string | null;
+        snapshotAmountDetails?: {
+          total?: string | number | null;
+          currency?: string | null;
+        } | null;
+      }>;
+    }>({
+      query: `query ($ref: String!) {
+        payments(filter: { orderMerchantExternalId: { eq: $ref } }) {
+          id orderId status orderMerchantExternalId
+          snapshotAmountDetails { total currency }
+        }
+      }`,
+      variables: { ref: externalId },
+    })
+    .catch(() => null);
+  const payment =
+    queried?.data?.payments?.find((row) => row.status === "succeeded") ??
+    null;
+  return json({ payment });
+}
+
 // ------------------------------------------------------------- waitlist
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -1123,6 +1294,77 @@ async function handleAdmin(
       .onConflictDoUpdate({ target: billingConfig.key, set: values });
     return json({ plan, productId: product.id, created: true });
   }
+  if (action === "admin/waffo-shop-setup" && request.method === "POST") {
+    // One-time setup for shop/fk: generic product (USD+CNY prices,
+    // per-order priceSnapshot carries the real amount), the two shop
+    // webhooks, and the internal-token hash. Idempotent via
+    // billing_config markers; the token itself never reaches here.
+    if (!originOk(request)) return fail("请求来源不正确。", 403);
+    const body = (await request.json().catch(() => null)) as {
+      tokenHash?: unknown;
+    } | null;
+    const config = await waffoConfigWithProducts(env);
+    if (!config) return fail("Waffo 还没有配置。", 503);
+    if (
+      typeof body?.tokenHash === "string" &&
+      /^[0-9a-f]{64}$/.test(body.tokenHash)
+    )
+      await writeBillingConfigValue(
+        env,
+        "waffo_internal_token_hash",
+        body.tokenHash,
+      );
+    const client = await waffoClient(config);
+    let productId = await readBillingConfigValue(
+      env,
+      WAFFO_GENERIC_PRODUCT_KEY,
+    );
+    let productCreated = false;
+    if (!productId) {
+      const { TaxCategory } = await import("@waffo/pancake-ts");
+      const { product } = await client.onetimeProducts.create({
+        storeId: config.storeId,
+        name: "chengbuwan shop order",
+        description: "Generic product for shop.chengbuwan.com and fk.chengbuwan.com orders; the amount is set per order.",
+        prices: {
+          USD: { amount: "1.00", taxCategory: TaxCategory.DigitalGoods },
+          CNY: { amount: "1.00", taxCategory: TaxCategory.DigitalGoods },
+        },
+        successUrl: "https://shop.chengbuwan.com/",
+        metadata: { source: "generic-shop" },
+      });
+      productId = product.id;
+      productCreated = true;
+      await writeBillingConfigValue(env, WAFFO_GENERIC_PRODUCT_KEY, productId);
+    }
+    const storedWebhooks = JSON.parse(
+      (await readBillingConfigValue(env, WAFFO_SHOP_WEBHOOKS_KEY)) ?? "{}",
+    ) as Record<string, string>;
+    const webhooks: Record<string, string> = { ...storedWebhooks };
+    for (const url of WAFFO_SHOP_WEBHOOK_URLS) {
+      if (webhooks[url]) continue;
+      const { webhook } = await client.webhooks.add({
+        storeId: config.storeId,
+        channel: "http",
+        url,
+        events: ["order.completed", "refund.succeeded"],
+        testMode: false,
+      });
+      webhooks[url] = webhook.id;
+    }
+    await writeBillingConfigValue(
+      env,
+      WAFFO_SHOP_WEBHOOKS_KEY,
+      JSON.stringify(webhooks),
+    );
+    return json({
+      productId,
+      productCreated,
+      merchantId: config.merchantId,
+      storeId: config.storeId,
+      webhooks,
+    });
+  }
   if (action === "admin/waitlist" && request.method === "GET") {
     const rows = await db.query.billingWaitlist.findMany({
       orderBy: desc(billingWaitlist.createdAt),
@@ -1220,6 +1462,10 @@ export async function handleBilling(
       return handleCheckout(request, env);
     if (action === "waffo/webhook" && request.method === "POST")
       return handleWaffoWebhook(request, env);
+    if (action === "waffo-internal/checkout" && request.method === "POST")
+      return handleWaffoInternalCheckout(request, env);
+    if (action === "waffo-internal/query" && request.method === "POST")
+      return handleWaffoInternalQuery(request, env);
     if (action === "waitlist" && request.method === "POST")
       return handleWaitlist(request, env);
     if (action.startsWith("admin/")) return handleAdmin(request, env, action);

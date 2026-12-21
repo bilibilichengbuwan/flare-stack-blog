@@ -1009,6 +1009,35 @@ async function handleAdmin(
     });
   }
 
+  if (action === "admin/waffo-product" && request.method === "GET") {
+    // Read back the Waffo-side product (price check) without
+    // minting a checkout session.
+    const plan = new URL(request.url).searchParams.get("plan");
+    if (plan !== "go" && plan !== "plus" && plan !== "pro")
+      return fail("套餐不对。");
+    const config = await waffoConfigWithProducts(env);
+    const productId = config?.products[plan];
+    if (!config || !productId) return fail("这个套餐还没有产品。", 503);
+    const client = await waffoClient(config);
+    const queried = await client.graphql.query<{
+      onetimeProduct: {
+        id: string;
+        name: string;
+        prices: Array<{
+          currency: string;
+          priceInfo: { amount: string };
+        }>;
+      } | null;
+    }>({
+      query: `query ($id: String!) {
+        onetimeProduct(id: $id) {
+          id name prices { currency priceInfo { amount } }
+        }
+      }`,
+      variables: { id: productId },
+    });
+    return json({ plan, product: queried.data?.onetimeProduct ?? null });
+  }
   if (action === "admin/waffo-product" && request.method === "POST") {
     // Create the Waffo one-time product for a plan from inside the
     // Worker (the private key exists only as a Worker secret) and

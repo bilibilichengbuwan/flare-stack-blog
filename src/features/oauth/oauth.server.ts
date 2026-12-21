@@ -762,7 +762,12 @@ function escapeHtml(value: string): string {
     .replaceAll('"', "&quot;");
 }
 
-function htmlPage(title: string, body: string, status = 200): Response {
+function htmlPage(
+  title: string,
+  body: string,
+  status = 200,
+  formAction = "'self'",
+): Response {
   return new Response(
     `<!doctype html>
 <html lang="zh-CN">
@@ -819,7 +824,7 @@ function htmlPage(title: string, body: string, status = 200): Response {
         // Clickjacking: the consent page must never render framed.
         "x-frame-options": "DENY",
         "content-security-policy":
-          "default-src 'none'; style-src 'unsafe-inline'; img-src https:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+          `default-src 'none'; style-src 'unsafe-inline'; img-src https:; form-action ${formAction}; frame-ancestors 'none'; base-uri 'none'`,
       },
     },
   );
@@ -858,6 +863,17 @@ function consentPage(
         )}</div>`;
   // The original query rides in the form action, so the POST re-validates
   // exactly what the user saw; the decision is the only new field.
+  // Chromium enforces form-action against the POST's redirect target too:
+  // with only 'self' the consent submit is blocked outright when the
+  // app's redirect_uri is cross-origin (shop.chengbuwan.com, 2026-12-21)
+  // or a custom scheme, and the user stays on the consent page. Allow
+  // exactly the validated redirect target: its origin for http(s), the
+  // scheme source for app schemes (yulanbrowser:).
+  const redirect = new URL(params.redirectUri);
+  const formAction =
+    redirect.protocol === "https:" || redirect.protocol === "http:"
+      ? `'self' ${redirect.origin}`
+      : `'self' ${redirect.protocol}`;
   return htmlPage(
     `授权${app.name}`,
     `<div class="account" style="margin:0 0 14px">${appIcon}<h1 style="margin:0">${escapeHtml(app.name)}请求授权</h1></div>
@@ -872,6 +888,8 @@ ${scopes}
 <button class="approve" type="submit" name="decision" value="approve">授权</button>
 </div>
 </form>`,
+    200,
+    formAction,
   );
 }
 

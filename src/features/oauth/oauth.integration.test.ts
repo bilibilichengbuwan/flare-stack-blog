@@ -226,6 +226,12 @@ describe("authorize endpoint", () => {
     expect(html).toContain("使用 AI 额度");
     expect(html).toContain("昵称和头像");
     expect(html).toContain("oauth-consent@example.com");
+    // Chromium enforces form-action against the consent POST's redirect
+    // target; the validated redirect scheme/origin must be allowed or
+    // the submit is blocked and the user never leaves the consent page.
+    expect(page.headers.get("content-security-policy")).toContain(
+      "form-action 'self' yulanbrowser:",
+    );
 
     const denied = await handleOAuthAuthorize(
       new Request(authorizeUrl(challenge), {

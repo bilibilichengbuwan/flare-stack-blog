@@ -40,9 +40,11 @@ export { requestCountry };
 /**
  * Subscriptions (/pricing) via Waffo Pancake (Merchant of Record).
  * Annual plans are one-time products priced in USD (Go $0.01 for
- * 1 OAuth app only, Plus $1.49, Pro $2.24;
- * WeChat Pay first, card fixed fees are heavy at this price),
- * renewed manually with stacking. Until the WAFFO_* secrets are
+ * 1 OAuth app only, Plus $1.49, Pro $2.24), renewed manually with
+ * stacking. Checkout offers every payment method Waffo supports
+ * for USD one-time orders (WeChat/Alipay, cards, Apple/Google Pay
+ * and Brazil/Japan/Korea local methods), shown per buyer region;
+ * methods still under store review appear once approved. Until the WAFFO_* secrets are
  * configured, purchase stays "coming soon" and plans are granted
  * manually from the admin panel. Paid subscriptions are not offered
  * to mainland-China IPs (free service only there); checkout is
@@ -546,7 +548,10 @@ async function handleCheckout(request: Request, env: Env): Promise<Response> {
       productId,
       userId: user.id,
     },
-    includePaymentMethods: ["wechat", "card", "applepay", "googlepay"],
+    // No includePaymentMethods whitelist: omitting both filters
+    // offers every method the currency supports, so buyers see
+    // WeChat/Alipay, cards, Apple/Google Pay and local methods
+    // (Pix, PayPay, KakaoPay, ...) as their region allows.
   });
   return json({ checkoutUrl: result.checkoutUrl, orderId });
 }

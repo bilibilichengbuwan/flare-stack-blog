@@ -18,7 +18,7 @@ import { EXCLUDED_REGION_CODES, isPaidRegion, PAID_REGIONS } from "./regions";
 describe("billing settings", () => {
   it("defaults to the owner-set prices and benefits", () => {
     const settings = normalizeBillingSettings(null);
-    expect(settings.go.priceCents).toBe(10);
+    expect(settings.go.priceCents).toBe(1);
     expect(settings.go.oauthApps).toBe(1);
     expect(settings.go.hosting).toEqual({ sites: 2, fileMB: 5, dbMB: 5 });
     expect(settings.plus.priceCents).toBe(149);

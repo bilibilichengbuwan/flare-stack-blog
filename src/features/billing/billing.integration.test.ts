@@ -61,7 +61,7 @@ describe("billing", () => {
       };
     };
     expect(body.paymentOpen).toBe(false);
-    expect(body.plans.go.priceCents).toBe(10);
+    expect(body.plans.go.priceCents).toBe(1);
     expect(body.plans.go.oauthApps).toBe(1);
     expect(body.plans.go.hosting.sites).toBe(2);
     expect(body.plans.plus.priceCents).toBe(149);

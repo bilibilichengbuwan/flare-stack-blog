@@ -3,8 +3,8 @@ import { useReducedMotion } from "@/hooks/use-motion";
 
 /**
  * New Year fireworks over the home page only (the shell mounts this
- * while the seasonal red home is on, 1 Dec 2026 – 15 Jan 2027; it
- * stops itself after that, and deleting this file, its use in
+ * 1 Dec – 1 Jan every year; it
+ * stops itself on 2 Jan, and deleting this file, its use in
  * ethereal-shell.tsx and the .ethereal-fireworks / [data-new-year]
  * rules removes it sooner).
  *

@@ -31,7 +31,12 @@ import {
   isWallpaper,
 } from "./options";
 import { Fireworks } from "./fireworks";
-import { isNewYearSeason } from "./new-year";
+import {
+  isFireworksSeason,
+  isNewYearCelebration,
+  isNewYearSeason,
+  NewYearCelebration,
+} from "./new-year";
 import { Sakura } from "./sakura";
 import { etherealStyleScript, useEtherealStyle } from "./style-panel";
 import { Announcement, CategoryChips, SiteStats } from "./widgets";
@@ -85,15 +90,30 @@ function EtherealShell({
     [hostRecipe, style.grid],
   );
 
-  // The New Year season (new-year.tsx): on the home page only, the hue
-  // turns vermilion and fireworks go up, until 15 Jan 2027. Set after
-  // mount so the server markup never disagrees with the visitor's
-  // clock; every other page keeps the visitor's own hue.
-  const [season, setSeason] = useState(false);
+  // The New Year dressing (new-year.tsx), kept year to year: on the
+  // home page only, the hue turns vermilion in season, fireworks run
+  // 1 Dec – 1 Jan and stop on 2 Jan, and the full-page China-E
+  // celebration stands 31 Dec – 1 Jan (`?newyear=1` previews it). The
+  // clock is re-read every half minute so an open page switches itself
+  // off at midnight on 2 Jan; set after mount so the server markup
+  // never disagrees with the visitor's clock.
+  const [clock, setClock] = useState<Date | null>(null);
   useEffect(() => {
-    setSeason(isNewYearSeason(new Date()));
+    setClock(new Date());
+    const timer = window.setInterval(() => setClock(new Date()), 30_000);
+    return () => window.clearInterval(timer);
   }, []);
-  const newYearHome = season && pageKind === "home";
+  const preview =
+    clock !== null &&
+    new URLSearchParams(window.location.search).get("newyear") === "1";
+  const newYearHome =
+    clock !== null && pageKind === "home" && isNewYearSeason(clock);
+  const fireworksHome =
+    clock !== null && pageKind === "home" && isFireworksSeason(clock);
+  const celebrationHome =
+    clock !== null &&
+    pageKind === "home" &&
+    (preview || isNewYearCelebration(clock));
 
   // The visitor's hue and card switches, on <html> where the stylesheet
   // reads them; put back when the shell goes.
@@ -244,7 +264,10 @@ function EtherealShell({
         {floatingActions}
         <MobileDock />
         {style.sakura ? <Sakura /> : null}
-        {newYearHome ? <Fireworks /> : null}
+        {celebrationHome ? <NewYearCelebration preview={preview} /> : null}
+        {fireworksHome || (preview && pageKind === "home") ? (
+          <Fireworks />
+        ) : null}
       </div>
     </FirstScreenProvider>
   );

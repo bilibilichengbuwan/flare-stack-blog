@@ -10,6 +10,7 @@ import {
   MessageSquare,
   Palette,
   Settings,
+  Store,
   Tags,
   Users,
   VolumeX,
@@ -119,6 +120,13 @@ export const ADMIN_NAV: ReadonlyArray<AdminNavGroup> = [
         prefix: "/admin/billing",
         label: () => m.admin_sidebar_billing(),
         icon: CreditCard,
+      },
+      {
+        id: "shop",
+        to: "/admin/shop",
+        prefix: "/admin/shop",
+        label: () => "商店",
+        icon: Store,
       },
       {
         id: "oauth-apps",

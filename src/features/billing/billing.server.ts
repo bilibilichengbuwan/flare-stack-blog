@@ -402,7 +402,7 @@ function waffoConfig(env: Env): WaffoConfig | null {
 }
 
 /** Env config merged with admin-created product IDs from the DB. */
-async function waffoConfigWithProducts(env: Env): Promise<WaffoConfig | null> {
+export async function waffoConfigWithProducts(env: Env): Promise<WaffoConfig | null> {
   const config = waffoConfig(env);
   if (!config) return null;
   try {
@@ -423,7 +423,7 @@ async function waffoConfigWithProducts(env: Env): Promise<WaffoConfig | null> {
   return config;
 }
 
-async function waffoClient(config: WaffoConfig) {
+export async function waffoClient(config: WaffoConfig) {
   const { WaffoPancake } = await import("@waffo/pancake-ts");
   return new WaffoPancake({
     merchantId: config.merchantId,
@@ -668,6 +668,13 @@ async function handleWaffoWebhook(
     dispute?: { orderId?: string | null; status?: string };
     chargeback?: { status?: string | null };
   };
+  // Built-in shop orders ride the same store/webhook; they carry
+  // metadata.source=blog-shop and fulfil in the shop module.
+  if (data.orderMetadata?.source === "blog-shop") {
+    const { fulfillShopWebhook } =
+      await import("@/features/shop/shop.server");
+    return fulfillShopWebhook(env, event.eventType, data);
+  }
   const store = billingStore(env);
   const externalId = data.orderMerchantExternalId ?? "";
   let order = externalId ? await store.getOrder(externalId) : null;
@@ -850,7 +857,7 @@ async function sha256Hex(text: string): Promise<string> {
     .join("");
 }
 
-async function readBillingConfigValue(
+export async function readBillingConfigValue(
   env: Env,
   key: string,
 ): Promise<string | null> {
@@ -888,7 +895,7 @@ async function waffoInternalAuthorized(
   return (await sha256Hex(token)) === stored;
 }
 
-const WAFFO_GENERIC_PRODUCT_KEY = "waffo_generic_product";
+export const WAFFO_GENERIC_PRODUCT_KEY = "waffo_generic_product";
 const WAFFO_SHOP_WEBHOOKS_KEY = "waffo_shop_webhooks";
 const WAFFO_SHOP_WEBHOOK_URLS = [
   "https://fk.chengbuwan.com/api/payments/waffo/notify",

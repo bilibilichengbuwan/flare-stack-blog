@@ -31,6 +31,7 @@ import { Route as PublicPostsRouteImport } from './routes/_public/posts'
 import { Route as PublicPricingRouteImport } from './routes/_public/pricing'
 import { Route as PublicPrivacyRouteImport } from './routes/_public/privacy'
 import { Route as PublicSearchRouteImport } from './routes/_public/search'
+import { Route as PublicShopRouteImport } from './routes/_public/shop'
 import { Route as PublicTermsRouteImport } from './routes/_public/terms'
 import { Route as PublicUnsubscribeRouteImport } from './routes/_public/unsubscribe'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
@@ -45,6 +46,7 @@ import { Route as AdminOauthAppsRouteImport } from './routes/admin/oauth-apps'
 import { Route as AdminPersonalizeRouteImport } from './routes/admin/personalize'
 import { Route as AdminPostsRouteRouteImport } from './routes/admin/posts/route'
 import { Route as AdminSettingsRouteRouteImport } from './routes/admin/settings/route'
+import { Route as AdminShopRouteImport } from './routes/admin/shop'
 import { Route as AdminTaxonomyRouteImport } from './routes/admin/taxonomy'
 import { Route as ApiSplatRouteImport } from './routes/api.$'
 import { Route as ApiAuthRouteImport } from './routes/api.auth'
@@ -65,6 +67,8 @@ import { Route as PublicHostingStatusRouteImport } from './routes/_public/hostin
 import { Route as PublicMomentsIndexRouteImport } from './routes/_public/moments/index'
 import { Route as PublicMomentsIdRouteImport } from './routes/_public/moments/$id'
 import { Route as PublicPostSlugRouteImport } from './routes/_public/post/$slug'
+import { Route as PublicShopSlugRouteImport } from './routes/_public/shop_.$slug'
+import { Route as PublicShopOrdersRouteImport } from './routes/_public/shop_.orders'
 import { Route as AdminAccessIndexRouteImport } from './routes/admin/access/index'
 import { Route as AdminAccessAgentSkillRouteImport } from './routes/admin/access/agent-skill'
 import { Route as AdminAccessApiKeysRouteImport } from './routes/admin/access/api-keys'
@@ -91,6 +95,7 @@ import { Route as ApiOauthGrantsRouteImport } from './routes/api.oauth.grants'
 import { Route as ApiOauthRevokeRouteImport } from './routes/api.oauth.revoke'
 import { Route as ApiOauthTokenRouteImport } from './routes/api.oauth.token'
 import { Route as ApiOauthUserinfoRouteImport } from './routes/api.oauth.userinfo'
+import { Route as ApiShopSplatRouteImport } from './routes/api.shop.$'
 import { Route as AdminPostsEditIdRouteRouteImport } from './routes/admin/posts/edit.$id/route'
 import { Route as ApiAiChatsIdRouteImport } from './routes/api.ai.chats.$id'
 import { Route as ApiAiFilesIdRouteImport } from './routes/api.ai.files.$id'
@@ -205,6 +210,11 @@ const PublicSearchRoute = PublicSearchRouteImport.update({
   path: '/search',
   getParentRoute: () => PublicRouteRoute,
 } as any)
+const PublicShopRoute = PublicShopRouteImport.update({
+  id: '/shop',
+  path: '/shop',
+  getParentRoute: () => PublicRouteRoute,
+} as any)
 const PublicTermsRoute = PublicTermsRouteImport.update({
   id: '/terms',
   path: '/terms',
@@ -273,6 +283,11 @@ const AdminPostsRouteRoute = AdminPostsRouteRouteImport.update({
 const AdminSettingsRouteRoute = AdminSettingsRouteRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminShopRoute = AdminShopRouteImport.update({
+  id: '/shop',
+  path: '/shop',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminTaxonomyRoute = AdminTaxonomyRouteImport.update({
@@ -375,6 +390,16 @@ const PublicMomentsIdRoute = PublicMomentsIdRouteImport.update({
 const PublicPostSlugRoute = PublicPostSlugRouteImport.update({
   id: '/post/$slug',
   path: '/post/$slug',
+  getParentRoute: () => PublicRouteRoute,
+} as any)
+const PublicShopSlugRoute = PublicShopSlugRouteImport.update({
+  id: '/shop_/$slug',
+  path: '/shop/$slug',
+  getParentRoute: () => PublicRouteRoute,
+} as any)
+const PublicShopOrdersRoute = PublicShopOrdersRouteImport.update({
+  id: '/shop_/orders',
+  path: '/shop/orders',
   getParentRoute: () => PublicRouteRoute,
 } as any)
 const AdminAccessIndexRoute = AdminAccessIndexRouteImport.update({
@@ -509,6 +534,11 @@ const ApiOauthUserinfoRoute = ApiOauthUserinfoRouteImport.update({
   path: '/api/oauth/userinfo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiShopSplatRoute = ApiShopSplatRouteImport.update({
+  id: '/api/shop/$',
+  path: '/api/shop/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminPostsEditIdRouteRoute = AdminPostsEditIdRouteRouteImport.update({
   id: '/edit/$id',
   path: '/edit/$id',
@@ -564,6 +594,7 @@ export interface FileRoutesByFullPath {
   '/pricing': typeof PublicPricingRoute
   '/privacy': typeof PublicPrivacyRoute
   '/search': typeof PublicSearchRoute
+  '/shop': typeof PublicShopRoute
   '/terms': typeof PublicTermsRoute
   '/unsubscribe': typeof PublicUnsubscribeRoute
   '/admin/$': typeof AdminSplatRoute
@@ -574,6 +605,7 @@ export interface FileRoutesByFullPath {
   '/admin/muted-users': typeof AdminMutedUsersRoute
   '/admin/oauth-apps': typeof AdminOauthAppsRoute
   '/admin/personalize': typeof AdminPersonalizeRoute
+  '/admin/shop': typeof AdminShopRoute
   '/admin/taxonomy': typeof AdminTaxonomyRoute
   '/api/$': typeof ApiSplatRoute
   '/api/auth': typeof ApiAuthRouteWithChildren
@@ -594,6 +626,8 @@ export interface FileRoutesByFullPath {
   '/hosting/status': typeof PublicHostingStatusRoute
   '/moments/$id': typeof PublicMomentsIdRoute
   '/post/$slug': typeof PublicPostSlugRoute
+  '/shop/$slug': typeof PublicShopSlugRoute
+  '/shop/orders': typeof PublicShopOrdersRoute
   '/admin/access/agent-skill': typeof AdminAccessAgentSkillRoute
   '/admin/access/api-keys': typeof AdminAccessApiKeysRoute
   '/admin/settings/maintenance': typeof AdminSettingsMaintenanceRoute
@@ -615,6 +649,7 @@ export interface FileRoutesByFullPath {
   '/api/oauth/revoke': typeof ApiOauthRevokeRoute
   '/api/oauth/token': typeof ApiOauthTokenRoute
   '/api/oauth/userinfo': typeof ApiOauthUserinfoRoute
+  '/api/shop/$': typeof ApiShopSplatRoute
   '/moments/': typeof PublicMomentsIndexRoute
   '/admin/access/': typeof AdminAccessIndexRoute
   '/admin/friend-links/': typeof AdminFriendLinksIndexRoute
@@ -647,6 +682,7 @@ export interface FileRoutesByTo {
   '/pricing': typeof PublicPricingRoute
   '/privacy': typeof PublicPrivacyRoute
   '/search': typeof PublicSearchRoute
+  '/shop': typeof PublicShopRoute
   '/terms': typeof PublicTermsRoute
   '/unsubscribe': typeof PublicUnsubscribeRoute
   '/admin/$': typeof AdminSplatRoute
@@ -657,6 +693,7 @@ export interface FileRoutesByTo {
   '/admin/muted-users': typeof AdminMutedUsersRoute
   '/admin/oauth-apps': typeof AdminOauthAppsRoute
   '/admin/personalize': typeof AdminPersonalizeRoute
+  '/admin/shop': typeof AdminShopRoute
   '/admin/taxonomy': typeof AdminTaxonomyRoute
   '/api/$': typeof ApiSplatRoute
   '/api/auth': typeof ApiAuthRouteWithChildren
@@ -677,6 +714,8 @@ export interface FileRoutesByTo {
   '/hosting/status': typeof PublicHostingStatusRoute
   '/moments/$id': typeof PublicMomentsIdRoute
   '/post/$slug': typeof PublicPostSlugRoute
+  '/shop/$slug': typeof PublicShopSlugRoute
+  '/shop/orders': typeof PublicShopOrdersRoute
   '/admin/access/agent-skill': typeof AdminAccessAgentSkillRoute
   '/admin/access/api-keys': typeof AdminAccessApiKeysRoute
   '/admin/settings/maintenance': typeof AdminSettingsMaintenanceRoute
@@ -698,6 +737,7 @@ export interface FileRoutesByTo {
   '/api/oauth/revoke': typeof ApiOauthRevokeRoute
   '/api/oauth/token': typeof ApiOauthTokenRoute
   '/api/oauth/userinfo': typeof ApiOauthUserinfoRoute
+  '/api/shop/$': typeof ApiShopSplatRoute
   '/moments': typeof PublicMomentsIndexRoute
   '/admin/access': typeof AdminAccessIndexRoute
   '/admin/friend-links': typeof AdminFriendLinksIndexRoute
@@ -736,6 +776,7 @@ export interface FileRoutesById {
   '/_public/pricing': typeof PublicPricingRoute
   '/_public/privacy': typeof PublicPrivacyRoute
   '/_public/search': typeof PublicSearchRoute
+  '/_public/shop': typeof PublicShopRoute
   '/_public/terms': typeof PublicTermsRoute
   '/_public/unsubscribe': typeof PublicUnsubscribeRoute
   '/admin/$': typeof AdminSplatRoute
@@ -746,6 +787,7 @@ export interface FileRoutesById {
   '/admin/muted-users': typeof AdminMutedUsersRoute
   '/admin/oauth-apps': typeof AdminOauthAppsRoute
   '/admin/personalize': typeof AdminPersonalizeRoute
+  '/admin/shop': typeof AdminShopRoute
   '/admin/taxonomy': typeof AdminTaxonomyRoute
   '/api/$': typeof ApiSplatRoute
   '/api/auth': typeof ApiAuthRouteWithChildren
@@ -767,6 +809,8 @@ export interface FileRoutesById {
   '/_public/hosting_/status': typeof PublicHostingStatusRoute
   '/_public/moments/$id': typeof PublicMomentsIdRoute
   '/_public/post/$slug': typeof PublicPostSlugRoute
+  '/_public/shop_/$slug': typeof PublicShopSlugRoute
+  '/_public/shop_/orders': typeof PublicShopOrdersRoute
   '/admin/access/agent-skill': typeof AdminAccessAgentSkillRoute
   '/admin/access/api-keys': typeof AdminAccessApiKeysRoute
   '/admin/settings/maintenance': typeof AdminSettingsMaintenanceRoute
@@ -788,6 +832,7 @@ export interface FileRoutesById {
   '/api/oauth/revoke': typeof ApiOauthRevokeRoute
   '/api/oauth/token': typeof ApiOauthTokenRoute
   '/api/oauth/userinfo': typeof ApiOauthUserinfoRoute
+  '/api/shop/$': typeof ApiShopSplatRoute
   '/_public/moments/': typeof PublicMomentsIndexRoute
   '/admin/access/': typeof AdminAccessIndexRoute
   '/admin/friend-links/': typeof AdminFriendLinksIndexRoute
@@ -826,6 +871,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/privacy'
     | '/search'
+    | '/shop'
     | '/terms'
     | '/unsubscribe'
     | '/admin/$'
@@ -836,6 +882,7 @@ export interface FileRouteTypes {
     | '/admin/muted-users'
     | '/admin/oauth-apps'
     | '/admin/personalize'
+    | '/admin/shop'
     | '/admin/taxonomy'
     | '/api/$'
     | '/api/auth'
@@ -856,6 +903,8 @@ export interface FileRouteTypes {
     | '/hosting/status'
     | '/moments/$id'
     | '/post/$slug'
+    | '/shop/$slug'
+    | '/shop/orders'
     | '/admin/access/agent-skill'
     | '/admin/access/api-keys'
     | '/admin/settings/maintenance'
@@ -877,6 +926,7 @@ export interface FileRouteTypes {
     | '/api/oauth/revoke'
     | '/api/oauth/token'
     | '/api/oauth/userinfo'
+    | '/api/shop/$'
     | '/moments/'
     | '/admin/access/'
     | '/admin/friend-links/'
@@ -909,6 +959,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/privacy'
     | '/search'
+    | '/shop'
     | '/terms'
     | '/unsubscribe'
     | '/admin/$'
@@ -919,6 +970,7 @@ export interface FileRouteTypes {
     | '/admin/muted-users'
     | '/admin/oauth-apps'
     | '/admin/personalize'
+    | '/admin/shop'
     | '/admin/taxonomy'
     | '/api/$'
     | '/api/auth'
@@ -939,6 +991,8 @@ export interface FileRouteTypes {
     | '/hosting/status'
     | '/moments/$id'
     | '/post/$slug'
+    | '/shop/$slug'
+    | '/shop/orders'
     | '/admin/access/agent-skill'
     | '/admin/access/api-keys'
     | '/admin/settings/maintenance'
@@ -960,6 +1014,7 @@ export interface FileRouteTypes {
     | '/api/oauth/revoke'
     | '/api/oauth/token'
     | '/api/oauth/userinfo'
+    | '/api/shop/$'
     | '/moments'
     | '/admin/access'
     | '/admin/friend-links'
@@ -997,6 +1052,7 @@ export interface FileRouteTypes {
     | '/_public/pricing'
     | '/_public/privacy'
     | '/_public/search'
+    | '/_public/shop'
     | '/_public/terms'
     | '/_public/unsubscribe'
     | '/admin/$'
@@ -1007,6 +1063,7 @@ export interface FileRouteTypes {
     | '/admin/muted-users'
     | '/admin/oauth-apps'
     | '/admin/personalize'
+    | '/admin/shop'
     | '/admin/taxonomy'
     | '/api/$'
     | '/api/auth'
@@ -1028,6 +1085,8 @@ export interface FileRouteTypes {
     | '/_public/hosting_/status'
     | '/_public/moments/$id'
     | '/_public/post/$slug'
+    | '/_public/shop_/$slug'
+    | '/_public/shop_/orders'
     | '/admin/access/agent-skill'
     | '/admin/access/api-keys'
     | '/admin/settings/maintenance'
@@ -1049,6 +1108,7 @@ export interface FileRouteTypes {
     | '/api/oauth/revoke'
     | '/api/oauth/token'
     | '/api/oauth/userinfo'
+    | '/api/shop/$'
     | '/_public/moments/'
     | '/admin/access/'
     | '/admin/friend-links/'
@@ -1097,6 +1157,7 @@ export interface RootRouteChildren {
   ApiOauthRevokeRoute: typeof ApiOauthRevokeRoute
   ApiOauthTokenRoute: typeof ApiOauthTokenRoute
   ApiOauthUserinfoRoute: typeof ApiOauthUserinfoRoute
+  ApiShopSplatRoute: typeof ApiShopSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1255,6 +1316,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PublicSearchRouteImport
       parentRoute: typeof PublicRouteRoute
     }
+    '/_public/shop': {
+      id: '/_public/shop'
+      path: '/shop'
+      fullPath: '/shop'
+      preLoaderRoute: typeof PublicShopRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
     '/_public/terms': {
       id: '/_public/terms'
       path: '/terms'
@@ -1351,6 +1419,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/admin/settings'
       preLoaderRoute: typeof AdminSettingsRouteRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/shop': {
+      id: '/admin/shop'
+      path: '/shop'
+      fullPath: '/admin/shop'
+      preLoaderRoute: typeof AdminShopRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/admin/taxonomy': {
@@ -1491,6 +1566,20 @@ declare module '@tanstack/react-router' {
       path: '/post/$slug'
       fullPath: '/post/$slug'
       preLoaderRoute: typeof PublicPostSlugRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
+    '/_public/shop_/$slug': {
+      id: '/_public/shop_/$slug'
+      path: '/shop/$slug'
+      fullPath: '/shop/$slug'
+      preLoaderRoute: typeof PublicShopSlugRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
+    '/_public/shop_/orders': {
+      id: '/_public/shop_/orders'
+      path: '/shop/orders'
+      fullPath: '/shop/orders'
+      preLoaderRoute: typeof PublicShopOrdersRouteImport
       parentRoute: typeof PublicRouteRoute
     }
     '/admin/access/': {
@@ -1675,6 +1764,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOauthUserinfoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/shop/$': {
+      id: '/api/shop/$'
+      path: '/api/shop/$'
+      fullPath: '/api/shop/$'
+      preLoaderRoute: typeof ApiShopSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/posts/edit/$id': {
       id: '/admin/posts/edit/$id'
       path: '/edit/$id'
@@ -1766,12 +1862,15 @@ interface PublicRouteRouteChildren {
   PublicPricingRoute: typeof PublicPricingRoute
   PublicPrivacyRoute: typeof PublicPrivacyRoute
   PublicSearchRoute: typeof PublicSearchRoute
+  PublicShopRoute: typeof PublicShopRoute
   PublicTermsRoute: typeof PublicTermsRoute
   PublicUnsubscribeRoute: typeof PublicUnsubscribeRoute
   PublicIndexRoute: typeof PublicIndexRoute
   PublicHostingStatusRoute: typeof PublicHostingStatusRoute
   PublicMomentsIdRoute: typeof PublicMomentsIdRoute
   PublicPostSlugRoute: typeof PublicPostSlugRoute
+  PublicShopSlugRoute: typeof PublicShopSlugRoute
+  PublicShopOrdersRoute: typeof PublicShopOrdersRoute
   PublicMomentsIndexRoute: typeof PublicMomentsIndexRoute
 }
 
@@ -1787,12 +1886,15 @@ const PublicRouteRouteChildren: PublicRouteRouteChildren = {
   PublicPricingRoute: PublicPricingRoute,
   PublicPrivacyRoute: PublicPrivacyRoute,
   PublicSearchRoute: PublicSearchRoute,
+  PublicShopRoute: PublicShopRoute,
   PublicTermsRoute: PublicTermsRoute,
   PublicUnsubscribeRoute: PublicUnsubscribeRoute,
   PublicIndexRoute: PublicIndexRoute,
   PublicHostingStatusRoute: PublicHostingStatusRoute,
   PublicMomentsIdRoute: PublicMomentsIdRoute,
   PublicPostSlugRoute: PublicPostSlugRoute,
+  PublicShopSlugRoute: PublicShopSlugRoute,
+  PublicShopOrdersRoute: PublicShopOrdersRoute,
   PublicMomentsIndexRoute: PublicMomentsIndexRoute,
 }
 
@@ -1876,6 +1978,7 @@ interface AdminRouteRouteChildren {
   AdminMutedUsersRoute: typeof AdminMutedUsersRoute
   AdminOauthAppsRoute: typeof AdminOauthAppsRoute
   AdminPersonalizeRoute: typeof AdminPersonalizeRoute
+  AdminShopRoute: typeof AdminShopRoute
   AdminTaxonomyRoute: typeof AdminTaxonomyRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminFriendLinksIndexRoute: typeof AdminFriendLinksIndexRoute
@@ -1894,6 +1997,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminMutedUsersRoute: AdminMutedUsersRoute,
   AdminOauthAppsRoute: AdminOauthAppsRoute,
   AdminPersonalizeRoute: AdminPersonalizeRoute,
+  AdminShopRoute: AdminShopRoute,
   AdminTaxonomyRoute: AdminTaxonomyRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminFriendLinksIndexRoute: AdminFriendLinksIndexRoute,
@@ -1973,6 +2077,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOauthRevokeRoute: ApiOauthRevokeRoute,
   ApiOauthTokenRoute: ApiOauthTokenRoute,
   ApiOauthUserinfoRoute: ApiOauthUserinfoRoute,
+  ApiShopSplatRoute: ApiShopSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

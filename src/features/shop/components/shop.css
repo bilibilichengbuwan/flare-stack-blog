@@ -1,0 +1,237 @@
+.shop-page {
+  padding: 32px var(--theme-panel-pad-x, 32px);
+  max-width: 960px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+.shop-heading {
+  padding-bottom: 20px;
+  border-bottom: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 20%, transparent));
+}
+.shop-heading h1 {
+  position: relative;
+  font-family: var(--theme-heading-font);
+  padding-left: 22px;
+  color: var(--fuwari-fg);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0;
+}
+.shop-heading h1::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.18em;
+  height: 0.95em;
+  width: 5px;
+  border-radius: 4px;
+  background: var(--theme-accent);
+}
+.shop-heading p {
+  color: var(--fuwari-fg-50);
+  font-size: 15px;
+  line-height: 1.7;
+  padding-left: 22px;
+  margin: 10px 0 0;
+}
+.shop-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin: 20px 0 4px;
+}
+.shop-toolbar input[type="search"] {
+  flex: 1 1 180px;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 25%, transparent));
+  background: transparent;
+  color: var(--fuwari-fg);
+  font-size: 15px;
+  box-sizing: border-box;
+}
+.shop-chip {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 25%, transparent));
+  background: transparent;
+  color: var(--fuwari-fg);
+  cursor: pointer;
+  font-size: 14px;
+}
+.shop-chip[data-active="true"] {
+  background: var(--theme-accent);
+  border-color: var(--theme-accent);
+  color: #fff;
+}
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+.shop-card {
+  border: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 20%, transparent));
+  border-radius: 14px;
+  overflow: hidden;
+  text-decoration: none;
+  color: var(--fuwari-fg);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.shop-card img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  display: block;
+  background: color-mix(in srgb, var(--fuwari-fg-50) 12%, transparent);
+}
+.shop-card-body {
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+.shop-card-name {
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.shop-card-sub {
+  color: var(--fuwari-fg-50);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.shop-price {
+  margin-top: auto;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.shop-price-now {
+  color: var(--theme-accent);
+  font-size: 20px;
+  font-weight: 700;
+}
+.shop-price-old {
+  color: var(--fuwari-fg-50);
+  text-decoration: line-through;
+  font-size: 14px;
+}
+.shop-meta {
+  color: var(--fuwari-fg-50);
+  font-size: 13px;
+}
+.shop-empty {
+  color: var(--fuwari-fg-50);
+  padding: 48px 0;
+  text-align: center;
+  font-size: 15px;
+}
+.shop-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 28px;
+  margin-top: 24px;
+  align-items: start;
+}
+.shop-detail img.shop-cover {
+  width: 100%;
+  border-radius: 14px;
+  display: block;
+}
+.shop-desc {
+  color: var(--fuwari-fg);
+  font-size: 15px;
+  line-height: 1.8;
+  margin-top: 18px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.shop-desc img {
+  max-width: 100%;
+  border-radius: 10px;
+}
+.shop-buy {
+  border: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 20%, transparent));
+  border-radius: 14px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+}
+.shop-buy label {
+  font-size: 14px;
+  color: var(--fuwari-fg-50);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.shop-buy input,
+.shop-buy textarea {
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 25%, transparent));
+  background: transparent;
+  color: var(--fuwari-fg);
+  font-size: 15px;
+  box-sizing: border-box;
+  width: 100%;
+}
+.shop-error {
+  color: #d33;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.shop-order {
+  border: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 20%, transparent));
+  border-radius: 14px;
+  padding: 16px 18px;
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.shop-order-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-weight: 600;
+  color: var(--fuwari-fg);
+}
+.shop-delivery {
+  background: color-mix(in srgb, var(--theme-accent) 8%, transparent);
+  border-radius: 10px;
+  padding: 12px 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--fuwari-fg);
+}
+@media (max-width: 720px) {
+  .shop-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shop-page {
+    padding: 24px 16px;
+  }
+}

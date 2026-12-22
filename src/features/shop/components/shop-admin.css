@@ -1,0 +1,92 @@
+.shop-admin {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+.shop-admin-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.shop-admin-stat {
+  border: 1px solid var(--admin-border, #ddd);
+  border-radius: 12px;
+  padding: 12px 16px;
+  min-width: 110px;
+}
+.shop-admin-stat b {
+  display: block;
+  font-size: 20px;
+}
+.shop-admin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.shop-admin-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  border: 1px solid var(--admin-border, #ddd);
+  border-radius: 12px;
+  padding: 16px;
+}
+.shop-admin-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  min-width: 0;
+}
+.shop-admin-form .wide {
+  grid-column: 1 / -1;
+}
+.shop-admin-form input,
+.shop-admin-form select,
+.shop-admin-form textarea {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--admin-border, #ccc);
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  box-sizing: border-box;
+  width: 100%;
+}
+.shop-admin-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid var(--admin-border, #ddd);
+  border-radius: 12px;
+  padding: 12px 16px;
+  min-width: 0;
+}
+.shop-admin-row .grow {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.shop-admin-muted {
+  opacity: 0.65;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.shop-admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.shop-admin-error {
+  color: #d33;
+  font-size: 14px;
+}
+.shop-admin-ok {
+  color: #1a7f37;
+  font-size: 14px;
+}

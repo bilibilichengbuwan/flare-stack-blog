@@ -320,7 +320,7 @@ export function ShopProductPage({ slug }: { slug: string }) {
             {soldOut ? "已售罄" : buying ? "下单中…" : "提交订单并支付"}
           </Button>
           <div className="shop-meta">
-            支付走 Waffo（微信 / 支付宝等按地区显示），大陆 IP 可直接购买。
+            支付走 Waffo（微信 / 支付宝等按地区显示）。
           </div>
         </div>
       </div>

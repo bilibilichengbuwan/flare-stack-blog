@@ -410,7 +410,9 @@ export async function classifyModerationText(
     { role: "user", content: text.slice(0, 1600) },
   ];
   const options: ChatCallOptions = {
-    maxTokens: 60,
+    // Reasoning models burn tokens thinking before the JSON verdict;
+    // 60 left the reply empty and every channel "failed" (2026-12-22).
+    maxTokens: 600,
     temperature: 0,
     timeoutMs: 25_000,
   };

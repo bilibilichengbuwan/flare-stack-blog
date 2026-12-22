@@ -33,9 +33,9 @@ import {
 import { Fireworks } from "./fireworks";
 import {
   isFireworksSeason,
-  isNewYearCelebration,
+  isNewYearMusicSeason,
   isNewYearSeason,
-  NewYearCelebration,
+  NewYearMusicPlayer,
 } from "./new-year";
 import { Sakura } from "./sakura";
 import { etherealStyleScript, useEtherealStyle } from "./style-panel";
@@ -91,9 +91,9 @@ function EtherealShell({
   );
 
   // The New Year dressing (new-year.tsx), kept year to year: on the
-  // home page only, the hue turns vermilion in season, fireworks run
-  // 1 Dec – 1 Jan and stop on 2 Jan, and the full-page China-E
-  // celebration stands 31 Dec – 1 Jan (`?newyear=1` previews it). The
+  // home page only, the hue turns vermilion in season and fireworks
+  // run 1 Dec – 1 Jan and stop on 2 Jan; the floating China-E player
+  // rides every page in the same window (`?newyear=1` previews it). The
   // clock is re-read every half minute so an open page switches itself
   // off at midnight on 2 Jan; set after mount so the server markup
   // never disagrees with the visitor's clock.
@@ -110,10 +110,8 @@ function EtherealShell({
     clock !== null && pageKind === "home" && isNewYearSeason(clock);
   const fireworksHome =
     clock !== null && pageKind === "home" && isFireworksSeason(clock);
-  const celebrationHome =
-    clock !== null &&
-    pageKind === "home" &&
-    (preview || isNewYearCelebration(clock));
+  const musicPlayer =
+    clock !== null && (preview || isNewYearMusicSeason(clock));
 
   // The visitor's hue and card switches, on <html> where the stylesheet
   // reads them; put back when the shell goes.
@@ -264,7 +262,7 @@ function EtherealShell({
         {floatingActions}
         <MobileDock />
         {style.sakura ? <Sakura /> : null}
-        {celebrationHome ? <NewYearCelebration preview={preview} /> : null}
+        {musicPlayer ? <NewYearMusicPlayer preview={preview} /> : null}
         {fireworksHome || (preview && pageKind === "home") ? (
           <Fireworks />
         ) : null}

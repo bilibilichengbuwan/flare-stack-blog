@@ -607,3 +607,34 @@
   z-index: 36;
   pointer-events: none;
 }
+
+/* Low-end relief (2026-12-22, owner report: home page lags on weak
+   devices): the fixed glass bar + dock and the chips re-blur the page
+   behind them on every scroll frame, and the hero banner drifts on a
+   24s transform loop under them. On narrow screens halve the blur
+   radius, thicken the frost so it still reads as glass, and still
+   the banner. Desktop keeps the full effect. */
+@media (width < 64rem) {
+  :root[data-theme="ethereal"] {
+    --theme-float-backdrop: blur(10px) saturate(1.4);
+    --ethereal-frost-bg: color-mix(
+      in oklab,
+      var(--fuwari-card-bg) 86%,
+      transparent
+    );
+  }
+  .ethereal-bar,
+  .ethereal-chips {
+    -webkit-backdrop-filter: blur(10px) saturate(1.4);
+    backdrop-filter: blur(10px) saturate(1.4);
+  }
+  .ethereal-dock {
+    background: color-mix(in oklch, var(--ethereal-surface) 86%, transparent);
+    -webkit-backdrop-filter: blur(10px) saturate(140%);
+    backdrop-filter: blur(10px) saturate(140%);
+  }
+  .ethereal-hero-banner img,
+  .ethereal-cue svg {
+    animation: none;
+  }
+}

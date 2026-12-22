@@ -13,9 +13,13 @@ import { useReducedMotion } from "@/hooks/use-motion";
  * Particle counts stay modest, the loop pauses while the tab is
  * hidden, and a reader who asked for less motion gets no fireworks.
  * Tapping empty space on the page launches one toward the tap.
+ *
+ * Low-end relief (2026-12-22): phones and weak devices get fewer,
+ * sparser shells at 1x resolution, and the loop stops entirely once
+ * the reader has scrolled past the first screen — the show belongs
+ * to the hero, and running it under the article list only costs
+ * frames on exactly the devices that have none to spare.
  */
-
-const MAX_PARTICLES = 380;
 const COLORS = [
   "oklch(0.82 0.13 80)", // gold
   "oklch(0.72 0.17 32)", // warm red
@@ -53,6 +57,20 @@ export function Fireworks() {
     const context = canvas.getContext("2d");
     if (!context) return;
 
+    // Phones (coarse pointer), few-core or low-memory devices, and
+    // data-saver readers get the light show.
+    const nav = navigator as Navigator & {
+      deviceMemory?: number;
+      connection?: { saveData?: boolean };
+    };
+    const lowPower =
+      window.matchMedia("(pointer: coarse)").matches ||
+      (navigator.hardwareConcurrency || 8) <= 4 ||
+      (nav.deviceMemory !== undefined && nav.deviceMemory <= 4) ||
+      nav.connection?.saveData === true;
+    const maxParticles = lowPower ? 160 : 380;
+    const maxRockets = lowPower ? 2 : 3;
+
     let width = 0;
     let height = 0;
     let sparks: Array<Spark> = [];
@@ -61,9 +79,13 @@ export function Fireworks() {
     let previous = performance.now();
     let nextLaunch = previous + 500;
     let running = true;
+    let pastHero = false;
 
     const resize = () => {
-      const ratio = Math.min(window.devicePixelRatio || 1, 1.75);
+      const ratio = Math.min(
+        window.devicePixelRatio || 1,
+        lowPower ? 1 : 1.75,
+      );
       width = window.innerWidth;
       height = window.innerHeight;
       canvas.width = Math.round(width * ratio);
@@ -74,8 +96,10 @@ export function Fireworks() {
     window.addEventListener("resize", resize);
 
     const burst = (x: number, y: number, color: string) => {
-      const count = 46 + Math.floor(Math.random() * 30);
-      for (let i = 0; i < count && sparks.length < MAX_PARTICLES; i++) {
+      const count = lowPower
+        ? 24 + Math.floor(Math.random() * 16)
+        : 46 + Math.floor(Math.random() * 30);
+      for (let i = 0; i < count && sparks.length < maxParticles; i++) {
         const angle = (i / count) * Math.PI * 2 + Math.random() * 0.12;
         const speed = 60 + Math.random() * 150;
         sparks.push({
@@ -102,6 +126,7 @@ export function Fireworks() {
     };
 
     const onTap = (event: PointerEvent) => {
+      if (pastHero) return;
       const target = event.target as HTMLElement | null;
       if (
         target?.closest("a, button, input, textarea, select, [role='button']")
@@ -113,14 +138,16 @@ export function Fireworks() {
     window.addEventListener("pointerdown", onTap);
 
     const draw = (now: number) => {
-      if (!running) return;
+      if (!running || pastHero) return;
       const delta = Math.min((now - previous) / 1000, 0.05);
       previous = now;
       context.clearRect(0, 0, width, height);
 
-      if (now >= nextLaunch && rockets.length < 3) {
+      if (now >= nextLaunch && rockets.length < maxRockets) {
         launch();
-        nextLaunch = now + 950 + Math.random() * 900;
+        nextLaunch =
+          now +
+          (lowPower ? 1700 + Math.random() * 1300 : 950 + Math.random() * 900);
       }
 
       rockets = rockets.filter((rocket) => {
@@ -165,14 +192,34 @@ export function Fireworks() {
       } else if (!running) {
         running = true;
         previous = performance.now();
-        frame = requestAnimationFrame(draw);
+        if (!pastHero) frame = requestAnimationFrame(draw);
       }
     };
     document.addEventListener("visibilitychange", onVisibility);
 
+    // Past the first screen the show stops: clear the canvas and drop
+    // the loop; scrolling back to the hero resumes it.
+    const onScroll = () => {
+      const past = window.scrollY > window.innerHeight * 0.95;
+      if (past === pastHero) return;
+      pastHero = past;
+      if (past) {
+        cancelAnimationFrame(frame);
+        sparks = [];
+        rockets = [];
+        context.clearRect(0, 0, width, height);
+      } else if (running) {
+        previous = performance.now();
+        nextLaunch = previous + 400;
+        frame = requestAnimationFrame(draw);
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+
     // Let the first paint settle before the first shell goes up.
     const start = window.setTimeout(() => {
-      frame = requestAnimationFrame(draw);
+      if (!pastHero) frame = requestAnimationFrame(draw);
     }, 450);
 
     return () => {
@@ -181,6 +228,7 @@ export function Fireworks() {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointerdown", onTap);
+      window.removeEventListener("scroll", onScroll);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [reducedMotion]);

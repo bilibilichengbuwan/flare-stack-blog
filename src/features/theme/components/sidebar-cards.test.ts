@@ -43,14 +43,12 @@ describe("sidebarCardsFor", () => {
   it("adds the latest Moments on the home page only", () => {
     expect(ids(sidebarCardsFor("home", none))).toEqual([
       "profile:identity",
-      "shop:index",
       "latest-moments:feed",
       "categories:index",
       "tags:index",
     ]);
     expect(ids(sidebarCardsFor("inner", none))).toEqual([
       "profile:identity",
-      "shop:index",
       "categories:index",
       "tags:index",
     ]);
@@ -65,7 +63,6 @@ describe("sidebarCardsFor", () => {
   it("leaves identity cards out where the shell's first screen shows the identity", () => {
     const shell = { identityInFirstScreen: ["home"] as const };
     expect(ids(sidebarCardsFor("home", shell))).toEqual([
-      "shop:index",
       "latest-moments:feed",
       "categories:index",
       "tags:index",

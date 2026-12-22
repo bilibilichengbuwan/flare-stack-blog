@@ -147,6 +147,27 @@ function PublicLayout() {
       href: "/hosting",
       external: false,
     },
+    // The built-in shop, as a group under Free Hosting in the sidebar
+    // menu (like the custom 项目集 group): the shop itself and the
+    // reader's order lookup.
+    {
+      id: "shop",
+      label: m.nav_shop(),
+      children: [
+        {
+          id: "shop-home",
+          label: m.nav_shop(),
+          href: "/shop",
+          external: false,
+        },
+        {
+          id: "shop-orders",
+          label: m.nav_shop_orders(),
+          href: "/shop/orders",
+          external: false,
+        },
+      ],
+    },
     {
       id: "friend-links",
       label: m.nav_friend_links(),

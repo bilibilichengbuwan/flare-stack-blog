@@ -5,7 +5,6 @@ import {
   CategoriesSkeleton,
 } from "@/features/categories/components/category-cloud";
 import { LatestMoments } from "@/features/moments/components/latest-moments";
-import { ShopSidebarCard } from "@/features/shop/components/shop-sidebar-card";
 import { Tags, TagsSkeleton } from "@/features/tags/components/tag-cloud";
 import type { PageKind, SidebarCard, ThemeShell } from "../theme-shell";
 
@@ -24,7 +23,6 @@ export function sidebarCardsFor(
   if (!shell.identityInFirstScreen.includes(pageKind)) {
     cards.push({ id: "profile", kind: "identity", content: <Profile /> });
   }
-  cards.push({ id: "shop", kind: "index", content: <ShopSidebarCard /> });
   if (pageKind === "home") {
     cards.push({
       id: "latest-moments",

@@ -1106,6 +1106,61 @@ function promptNeedsTranslation(prompt: string): boolean {
   return /[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(prompt);
 }
 
+/**
+ * Waffo Pancake content-safety pre-scan (owner direction 2026-12-22,
+ * after Waffo's card-payment approval mail asked for it): every image
+ * prompt is screened before any generation model runs, and generation
+ * continues only on `allow`. `block` gets a friendly refusal;
+ * `review` (including Waffo's fail-closed `service_degraded`), a
+ * missing Waffo config, or a scan error all stop the request without
+ * generating — an unscanned prompt never reaches a model. The scan
+ * runs before the quota reservation, so a refused prompt charges
+ * nothing. Same merchant credentials as billing; the check is free
+ * in beta and stateless (Waffo does not retain the prompt).
+ * Returns a refusal Response, or null to proceed.
+ */
+async function scanImagePrompt(
+  env: Env,
+  prompt: string,
+): Promise<Response | null> {
+  const config = serverEnv(env);
+  if (!config.WAFFO_MERCHANT_ID || !config.WAFFO_PRIVATE_KEY) {
+    console.log("ai image scan skipped: waffo config missing");
+    return upstream429();
+  }
+  const locale = /[\u3040-\u30ff]/.test(prompt)
+    ? "ja"
+    : /[\u3400-\u9fff]/.test(prompt)
+      ? "zh"
+      : "en";
+  try {
+    const { WaffoPancake } = await import("@waffo/pancake-ts");
+    const client = new WaffoPancake({
+      merchantId: config.WAFFO_MERCHANT_ID,
+      privateKey: config.WAFFO_PRIVATE_KEY,
+      environment: config.WAFFO_ENVIRONMENT === "prod" ? "prod" : "test",
+    });
+    const verdict = await client.contentSafety.scanPrompt({
+      prompt,
+      locale,
+    });
+    if (verdict.action === "allow") return null;
+    console.log(
+      `ai image scan action=${verdict.action} reason=${verdict.reasonCode} request=${verdict.requestId}`,
+    );
+    if (verdict.action === "block") {
+      return fail("这个描述不符合使用规范，换个描述再试。", 400);
+    }
+    // review / service_degraded: hold and let the user retry later.
+    return upstream429();
+  } catch (error) {
+    console.log(
+      `ai image scan failed err=${error instanceof Error ? error.message : "unknown"}`,
+    );
+    return upstream429();
+  }
+}
+
 async function englishImagePrompt(
   env: Env,
   prompt: string,
@@ -1314,6 +1369,9 @@ export async function handleAiImage(
   if (prompt.length > IMAGE_PROMPT_CHARS) {
     return fail("描述太长了，精简一下再试。", 413);
   }
+  // Content-safety pre-scan before quota reservation or generation.
+  const scanRefusal = await scanImagePrompt(env, prompt.trim());
+  if (scanRefusal) return scanRefusal;
 
   const requested =
     aiModelById((body as { model?: unknown }).model) ??

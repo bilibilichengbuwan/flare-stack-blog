@@ -18,11 +18,18 @@ const SIGN_IN_CODE_PATHS = new Set([
 export async function handleAuthRequest(
   request: Request,
   env: Env,
+  options: { legacyCaptchaVerified?: boolean } = {},
 ): Promise<Response> {
   const pathname = new URL(request.url).pathname;
 
   if (request.method === "POST") {
-    if (TURNSTILE_PROTECTED_PATHS.has(pathname)) {
+    // The legacy sign-in page cannot run Turnstile; its handler verifies
+    // its own captcha first and only then passes this internal flag. It is
+    // never read from the request, so visitors cannot set it themselves.
+    if (
+      TURNSTILE_PROTECTED_PATHS.has(pathname) &&
+      !options.legacyCaptchaVerified
+    ) {
       const turnstileResponse = await enforceTurnstile(env, request);
       if (turnstileResponse) return turnstileResponse;
     }

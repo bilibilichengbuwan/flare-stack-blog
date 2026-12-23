@@ -6,7 +6,7 @@ import { handleAuthRequest } from "@/lib/http/handle-auth-request";
  * cannot run the modern bundle or the Turnstile widget: a plain HTML form,
  * no JavaScript, inline old-kernel CSS. The email code flow is the same one
  * `/login` uses, reached through `handleAuthRequest`, so the per-IP and
- * per-email rate limits still apply; the arithmetic question stands in for
+ * per-email rate limits still apply; the image captcha stands in for
  * Turnstile as the human check on sending a code. Its token is HMAC-signed
  * with the auth secret and expires in ten minutes.
  */
@@ -49,17 +49,64 @@ async function hmac(secret: string, payload: string): Promise<string> {
 }
 
 interface Captcha {
-  question: string;
+  image: string;
   token: string;
 }
 
+// Seven-segment strokes per digit, drawn as jittered polylines so the code
+// is an image, not text a script can read off the page.
+const SEGMENTS: Record<string, string[]> = {
+  "0": ["a", "b", "c", "d", "e", "f"],
+  "1": ["b", "c"],
+  "2": ["a", "b", "g", "e", "d"],
+  "3": ["a", "b", "g", "c", "d"],
+  "4": ["f", "g", "b", "c"],
+  "5": ["a", "f", "g", "c", "d"],
+  "6": ["a", "f", "g", "e", "c", "d"],
+  "7": ["a", "b", "c"],
+  "8": ["a", "b", "c", "d", "e", "f", "g"],
+  "9": ["a", "b", "c", "d", "f", "g"],
+};
+const SEGMENT_POINTS: Record<string, [number, number, number, number]> = {
+  a: [2, 2, 18, 2],
+  b: [18, 2, 18, 20],
+  c: [18, 20, 18, 38],
+  d: [2, 38, 18, 38],
+  e: [2, 20, 2, 38],
+  f: [2, 2, 2, 20],
+  g: [2, 20, 18, 20],
+};
+
+function captchaImage(code: string): string {
+  const jitter = () => (Math.random() * 4 - 2).toFixed(1);
+  let shapes = "";
+  for (let i = 0; i < code.length; i++) {
+    const digit = code[i] ?? "0";
+    const x = 8 + i * 34;
+    const rotate = (Math.random() * 16 - 8).toFixed(1);
+    let strokes = "";
+    for (const seg of SEGMENTS[digit] ?? []) {
+      const [x1, y1, x2, y2] = SEGMENT_POINTS[seg] ?? [0, 0, 0, 0];
+      strokes += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+    }
+    shapes += `<g transform="translate(${x} 6) rotate(${rotate} 10 20)" stroke="#1c1e21" stroke-width="3.4" stroke-linecap="round">${strokes}</g>`;
+  }
+  for (let i = 0; i < 5; i++) {
+    shapes += `<line x1="${jitter()}" y1="${Math.random() * 52}" x2="${140 + Number(jitter())}" y2="${Math.random() * 52}" stroke="#b9b9b2" stroke-width="1.2"/>`;
+  }
+  return `<svg width="148" height="52" viewBox="0 0 148 52" role="img" aria-label="验证码图片" style="background:#f0f0ec;border:1px solid #c9c9c4;border-radius:8px;vertical-align:middle">${shapes}</svg>`;
+}
+
 async function createCaptcha(secret: string): Promise<Captcha> {
-  const a = 2 + Math.floor(Math.random() * 8);
-  const b = 2 + Math.floor(Math.random() * 8);
-  const payload = `${Date.now() + CAPTCHA_TTL_MS}.${a}.${b}`;
+  const code = Array.from({ length: 4 }, () =>
+    String(Math.floor(Math.random() * 10)),
+  ).join("");
+  const expires = Date.now() + CAPTCHA_TTL_MS;
+  const nonce = Math.random().toString(36).slice(2, 10);
+  const signature = await hmac(secret, `${expires}.${nonce}.${code}`);
   return {
-    question: `${a} + ${b} = ?`,
-    token: `${payload}.${await hmac(secret, payload)}`,
+    image: captchaImage(code),
+    token: `${expires}.${nonce}.${signature}`,
   };
 }
 
@@ -69,13 +116,14 @@ async function verifyCaptcha(
   answer: string,
 ): Promise<boolean> {
   const parts = token.split(".");
-  if (parts.length !== 4) return false;
-  const [expires, a, b, signature] = parts;
-  if (!expires || !a || !b || !signature) return false;
+  if (parts.length !== 3) return false;
+  const [expires, nonce, signature] = parts;
+  if (!expires || !nonce || !signature) return false;
   if (Number(expires) < Date.now()) return false;
-  const expected = await hmac(secret, `${expires}.${a}.${b}`);
-  if (expected !== signature) return false;
-  return Number(answer.trim()) === Number(a) + Number(b);
+  const code = answer.trim();
+  if (!/^\d{4}$/.test(code)) return false;
+  const expected = await hmac(secret, `${expires}.${nonce}.${code}`);
+  return expected === signature;
 }
 
 const PAGE_STYLE = [
@@ -125,7 +173,8 @@ async function emailStep(options: {
       `<input type="hidden" name="captchaToken" value="${escapeHtml(captcha.token)}">` +
       `<label for="email">邮箱</label>` +
       `<input id="email" name="email" type="email" required autocomplete="email" value="${escapeHtml(options.email ?? "")}">` +
-      `<label for="captcha">验证：${escapeHtml(captcha.question)}</label>` +
+      `<label for="captcha">输入图片里的 4 位数字</label>` +
+      captcha.image +
       `<input id="captcha" name="captcha" type="number" required inputmode="numeric">` +
       `<button type="submit">发送验证码</button></form>` +
       `<p class="note">继续即代表同意<a href="/terms">服务条款</a>与<a href="/privacy">隐私政策</a>。</p>`,
@@ -156,7 +205,8 @@ async function codeStep(options: {
       `<input type="hidden" name="redirectTo" value="${escapeHtml(options.redirectTo)}">` +
       `<input type="hidden" name="email" value="${escapeHtml(options.email)}">` +
       `<input type="hidden" name="captchaToken" value="${escapeHtml(captcha.token)}">` +
-      `<label for="captcha2">没收到？先答：${escapeHtml(captcha.question)}</label>` +
+      `<label for="captcha2">没收到？输入图片里的 4 位数字</label>` +
+      captcha.image +
       `<input id="captcha2" name="captcha" type="number" inputmode="numeric">` +
       `<button class="plain" type="submit">重新发送</button></form>` +
       `<p class="note"><a href="/legacy-login">换个邮箱</a></p>`,
@@ -248,7 +298,7 @@ export async function handleLegacyLogin(
         secret,
         redirectTo,
         email,
-        error: "验证题答错了或已过期，重新答一次。",
+        error: "图片验证码不对或已过期，重新输入。",
       });
     }
     const res = await callAuth(

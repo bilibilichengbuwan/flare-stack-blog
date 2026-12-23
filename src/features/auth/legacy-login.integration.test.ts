@@ -20,15 +20,26 @@ describe("legacy sign-in", () => {
       metadata: { metrics: { backlogBytes: 0, backlogCount: 0 } },
     });
 
+    // Pin the image-captcha digits to 1234; the code itself is only in
+    // the SVG strokes and the HMAC, never as page text.
+    const random = vi
+      .spyOn(Math, "random")
+      .mockReturnValueOnce(0.1)
+      .mockReturnValueOnce(0.2)
+      .mockReturnValueOnce(0.3)
+      .mockReturnValueOnce(0.4)
+      .mockReturnValue(0.5);
     const page = await handleLegacyLogin(
       new Request("http://localhost:3000/legacy-login"),
       env,
     );
+    random.mockRestore();
     const html = await page.text();
-    const question = /验证：(\d+) \+ (\d+) = \?/.exec(html);
+    expect(html).toContain("<svg");
+    expect(html).not.toContain("1234");
     const token = /name="captchaToken" value="([^"]+)"/.exec(html)?.[1];
-    if (!question || !token) throw new Error("No captcha on the page");
-    const answer = String(Number(question[1]) + Number(question[2]));
+    if (!token) throw new Error("No captcha on the page");
+    const answer = "1234";
 
     const sent = await handleLegacyLogin(
       formRequest({
@@ -78,12 +89,12 @@ describe("legacy sign-in", () => {
       formRequest({
         step: "send",
         email: "legacy2@example.com",
-        captcha: "999",
+        captcha: "9999",
         captchaToken: token,
         redirectTo: "/",
       }),
       env,
     );
-    expect(await refused.text()).toContain("验证题答错了");
+    expect(await refused.text()).toContain("图片验证码不对");
   });
 });

@@ -14,6 +14,7 @@ import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as AdsDottxtRouteImport } from './routes/ads[.]txt'
 import { Route as AtomDotxmlRouteImport } from './routes/atom[.]xml'
 import { Route as FeedDotjsonRouteImport } from './routes/feed[.]json'
+import { Route as LegacyLoginRouteImport } from './routes/legacy-login'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as RssDotxmlRouteImport } from './routes/rss[.]xml'
 import { Route as SiteDotwebmanifestRouteImport } from './routes/site[.]webmanifest'
@@ -125,6 +126,11 @@ const AtomDotxmlRoute = AtomDotxmlRouteImport.update({
 const FeedDotjsonRoute = FeedDotjsonRouteImport.update({
   id: '/feed.json',
   path: '/feed.json',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LegacyLoginRoute = LegacyLoginRouteImport.update({
+  id: '/legacy-login',
+  path: '/legacy-login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
@@ -577,6 +583,7 @@ export interface FileRoutesByFullPath {
   '/ads.txt': typeof AdsDottxtRoute
   '/atom.xml': typeof AtomDotxmlRoute
   '/feed.json': typeof FeedDotjsonRoute
+  '/legacy-login': typeof LegacyLoginRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/rss.xml': typeof RssDotxmlRoute
   '/site.webmanifest': typeof SiteDotwebmanifestRoute
@@ -667,6 +674,7 @@ export interface FileRoutesByTo {
   '/ads.txt': typeof AdsDottxtRoute
   '/atom.xml': typeof AtomDotxmlRoute
   '/feed.json': typeof FeedDotjsonRoute
+  '/legacy-login': typeof LegacyLoginRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/rss.xml': typeof RssDotxmlRoute
   '/site.webmanifest': typeof SiteDotwebmanifestRoute
@@ -757,6 +765,7 @@ export interface FileRoutesById {
   '/ads.txt': typeof AdsDottxtRoute
   '/atom.xml': typeof AtomDotxmlRoute
   '/feed.json': typeof FeedDotjsonRoute
+  '/legacy-login': typeof LegacyLoginRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/rss.xml': typeof RssDotxmlRoute
   '/site.webmanifest': typeof SiteDotwebmanifestRoute
@@ -854,6 +863,7 @@ export interface FileRouteTypes {
     | '/ads.txt'
     | '/atom.xml'
     | '/feed.json'
+    | '/legacy-login'
     | '/robots.txt'
     | '/rss.xml'
     | '/site.webmanifest'
@@ -944,6 +954,7 @@ export interface FileRouteTypes {
     | '/ads.txt'
     | '/atom.xml'
     | '/feed.json'
+    | '/legacy-login'
     | '/robots.txt'
     | '/rss.xml'
     | '/site.webmanifest'
@@ -1033,6 +1044,7 @@ export interface FileRouteTypes {
     | '/ads.txt'
     | '/atom.xml'
     | '/feed.json'
+    | '/legacy-login'
     | '/robots.txt'
     | '/rss.xml'
     | '/site.webmanifest'
@@ -1129,6 +1141,7 @@ export interface RootRouteChildren {
   AdsDottxtRoute: typeof AdsDottxtRoute
   AtomDotxmlRoute: typeof AtomDotxmlRoute
   FeedDotjsonRoute: typeof FeedDotjsonRoute
+  LegacyLoginRoute: typeof LegacyLoginRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   RssDotxmlRoute: typeof RssDotxmlRoute
   SiteDotwebmanifestRoute: typeof SiteDotwebmanifestRoute
@@ -1195,6 +1208,13 @@ declare module '@tanstack/react-router' {
       path: '/feed.json'
       fullPath: '/feed.json'
       preLoaderRoute: typeof FeedDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/legacy-login': {
+      id: '/legacy-login'
+      path: '/legacy-login'
+      fullPath: '/legacy-login'
+      preLoaderRoute: typeof LegacyLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/robots.txt': {
@@ -2049,6 +2069,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdsDottxtRoute: AdsDottxtRoute,
   AtomDotxmlRoute: AtomDotxmlRoute,
   FeedDotjsonRoute: FeedDotjsonRoute,
+  LegacyLoginRoute: LegacyLoginRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   RssDotxmlRoute: RssDotxmlRoute,
   SiteDotwebmanifestRoute: SiteDotwebmanifestRoute,

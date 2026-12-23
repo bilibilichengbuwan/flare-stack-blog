@@ -8,6 +8,10 @@ import {
 } from "@/features/cache/workers-cache-policy";
 import { postPopularityService } from "@/features/post-popularity/service/post-popularity.service";
 import { getDb } from "@/lib/db";
+import {
+  applyLegacyWebViewHtml,
+  isLegacyWebView,
+} from "@/lib/http/legacy-webview";
 import { stampRequestCountry } from "@/lib/http/request-country";
 import { applySecurityHeaders } from "@/lib/http/security-headers";
 import { isRoutedPath, probeNotFoundResponse } from "@/lib/probe-404";
@@ -44,12 +48,40 @@ export class App extends WorkerEntrypoint<Env, AppProps> {
         },
       }),
     );
+    // Old WebView kernels get a plain-CSS fallback and sign-in links to
+    // the no-JS page. Their requests bypass the edge cache (see the
+    // default handler), so this copy never reaches a modern browser.
+    let finalResponse = response;
+    const legacy = isLegacyWebView(request.headers.get("user-agent"));
+    if (
+      legacy &&
+      (response.headers.get("Content-Type") ?? "").includes("text/html") &&
+      new URL(request.url).pathname !== "/legacy-login"
+    ) {
+      const headers = new Headers(response.headers);
+      headers.delete("Content-Length");
+      finalResponse = new Response(
+        applyLegacyWebViewHtml(await response.text()),
+        { status: response.status, statusText: response.statusText, headers },
+      );
+    }
     // Security headers go on before the cache policy, so the copy the
     // edge cache stores carries them too.
-    return applyWorkersCachePolicy(
+    const policied = applyWorkersCachePolicy(
       request,
-      applySecurityHeaders(request, response),
+      applySecurityHeaders(request, finalResponse),
     );
+    if (!legacy) return policied;
+    // The fallback-styled copy is for this kernel only; no cache may keep it.
+    const headers = new Headers(policied.headers);
+    headers.set("Cache-Control", "no-store");
+    headers.set("CDN-Cache-Control", "no-store");
+    headers.delete("Cache-Tag");
+    return new Response(policied.body, {
+      status: policied.status,
+      statusText: policied.statusText,
+      headers,
+    });
   }
 
   async purgeCache(target: WorkersCachePurgeTarget) {
@@ -64,6 +96,21 @@ export default {
     if (!isRoutedPath(new URL(request.url).pathname)) {
       return applySecurityHeaders(request, probeNotFoundResponse(request));
     }
+    // Old kernels cannot run the sign-in bundle; send them to the no-JS
+    // page, and keep their (fallback-styled) pages out of the edge cache.
+    const legacy = isLegacyWebView(request.headers.get("user-agent"));
+    if (legacy && new URL(request.url).pathname === "/login") {
+      const target = new URL("/legacy-login", request.url);
+      const redirectTo = new URL(request.url).searchParams.get("redirectTo");
+      if (redirectTo) target.searchParams.set("redirectTo", redirectTo);
+      return applySecurityHeaders(
+        request,
+        new Response(null, {
+          status: 302,
+          headers: { Location: target.pathname + target.search },
+        }),
+      );
+    }
     const locale = extractLocaleFromRequest(request);
     const app = ctx.exports.App({ props: { locale } });
     // The locale rides in the cache key: it comes from a cookie or
@@ -76,7 +123,7 @@ export default {
     // responses (/pricing, /api/billing/*) are private/no-store, so
     // this never mixes mainland and overseas cache entries.
     const forwarded = stampRequestCountry(route.request, request);
-    if (route.cache === "bypass") {
+    if (legacy || route.cache === "bypass") {
       // A Theme preview: neither read from the cache nor stored in it.
       return app.fetch(forwarded, { cache: "no-store" });
     }

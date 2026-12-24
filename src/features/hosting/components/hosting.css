@@ -242,9 +242,12 @@
   border-color: color-mix(in srgb, #c0392b 45%, transparent);
 }
 .hosting-card-reason {
+  display: block;
   color: #c0392b;
   font-size: 13.5px;
+  line-height: 1.6;
   margin: 8px 0 0;
+  overflow-wrap: anywhere;
 }
 .hosting-card-meta {
   color: var(--fuwari-fg-50);

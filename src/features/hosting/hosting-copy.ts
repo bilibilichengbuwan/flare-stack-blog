@@ -81,6 +81,7 @@ const ZH = {
   publishOk: "发布成功，站点已上线",
   publishPending: "已提交，内容审核中，通过后自动上线",
   publishRejected: "内容审核未通过，已退回",
+  reviewReasonLabel: "审核理由",
   dbTitle: "MariaDB 数据库（兼容 MySQL）",
   dbHint:
     "站点 PHP 里用 127.0.0.1:3307 连接，只允许本机连接，不开放远程。超 5MB 会变只读。",
@@ -311,6 +312,7 @@ const EN: typeof ZH = {
   publishOk: "Published — your site is live",
   publishPending: "Submitted — in review, goes live once approved",
   publishRejected: "Returned by content review",
+  reviewReasonLabel: "Review reason",
   dbTitle: "MariaDB database (MySQL compatible)",
   dbHint:
     "Connect from site PHP via 127.0.0.1:3307. Local only, no remote access. Over 5MB becomes read-only.",

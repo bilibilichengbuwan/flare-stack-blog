@@ -18,6 +18,7 @@ import {
 } from "./hosting-ssl.server";
 import { serverEnv } from "@/lib/env/server.env";
 import { edgeOnePurgeHost } from "./hosting-edgeone.server";
+import { userReviewReason } from "./hosting-review-reason";
 import {
   acquireLock,
   chargeRate,
@@ -1317,6 +1318,15 @@ async function publishLocked(args: PublishLockedArgs): Promise<Response> {
     where: eq(hostedSite.id, siteId),
   });
   const baseStatus = fresh?.status ?? existing?.status ?? "pending";
+  // The owner sees why a publish did not pass (panel + publish
+  // response), not just a generic pending/rejected label.
+  reason = userReviewReason({
+    verdict,
+    category,
+    detail,
+    originReason: reason,
+    oldVersionLive: verdict !== "pass" && baseStatus === "active",
+  });
   const now = new Date();
   const status =
     verdict === "pass"

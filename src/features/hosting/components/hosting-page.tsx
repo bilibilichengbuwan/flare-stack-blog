@@ -580,7 +580,13 @@ export function HostingPage() {
       if (res.data.verdict === "pass") {
         setNotice({ kind: "ok", text: copy.publishOk, url: res.data.url });
       } else if (res.data.verdict === "pending") {
-        setNotice({ kind: "warn", text: copy.publishPending });
+        // Show why it did not pass auto-review, not just "in review".
+        setNotice({
+          kind: "warn",
+          text: res.data.reason
+            ? `${copy.publishPending}。${copy.reviewReasonLabel}：${res.data.reason}`
+            : copy.publishPending,
+        });
       } else {
         setNotice({
           kind: "error",
@@ -1048,6 +1054,7 @@ export function HostingPage() {
                                 </a>
                                 {site.reviewReason ? (
                                   <span className="hosting-card-reason">
+                                    {copy.reviewReasonLabel}：
                                     {site.reviewReason}
                                   </span>
                                 ) : null}

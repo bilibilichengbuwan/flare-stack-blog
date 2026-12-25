@@ -268,6 +268,47 @@ export async function handleSsl(request: Request, env: Env): Promise<Response> {
     return json({ ok: true, ...result });
   }
 
+  // Internal automation channel (same shared token as cert-sync):
+  // create/check ACME orders without a blog session. Used for
+  // issuance verification and future automation; ownership rows are
+  // the caller's responsibility.
+  if (path === "internal-order" && method === "POST") {
+    const token = serverEnv(env).FREESSL_INTERNAL_TOKEN;
+    if (!token || request.headers.get("x-internal-token") !== token) {
+      return fail("unauthorized", 401);
+    }
+    const body = (await readJsonCapped(request)) as Record<
+      string,
+      unknown
+    > | null;
+    if (!body) return fail("请求体无效。");
+    try {
+      if (typeof body.check === "string") {
+        const view = await checkAcmeOrder(env, body.check);
+        if (!view) return fail("订单不存在。", 404);
+        return json(view);
+      }
+      const domains = parseSslDomains(body.domains);
+      const ca = str(body.ca) as Ca;
+      if (!CAS.includes(ca)) return fail("不支持的证书颁发机构。");
+      const created = await createAcmeOrder(env, {
+        domains,
+        ca: ca as AcmeCa,
+        method: body.method === "http01" ? "http01" : "dns01",
+        keyType: body.key_type === "rsa2048" ? "rsa2048" : "ec256",
+        csrB64: str(body.csr_b64),
+        saveKey: body.save_key === true,
+        keyPem: str(body.key_pem) || undefined,
+      });
+      return json(created);
+    } catch (error) {
+      return fail(
+        error instanceof Error ? error.message : "下单失败，稍后再试。",
+        400,
+      );
+    }
+  }
+
   const user = await requireUser(request, env);
   if (user instanceof Response) return user;
   const db = getDb(env);

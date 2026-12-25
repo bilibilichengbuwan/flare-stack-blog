@@ -52,10 +52,12 @@ export function canonicalLink(href: string) {
 
 export function buildWebSiteJsonLd({
   siteName,
+  alternateName,
   domain,
   description,
 }: {
   siteName: string;
+  alternateName?: string;
   domain: string;
   description?: string | null;
 }) {
@@ -64,6 +66,7 @@ export function buildWebSiteJsonLd({
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: siteName,
+    ...(alternateName ? { alternateName } : {}),
     url,
     publisher: {
       "@type": "Organization",

@@ -47,6 +47,7 @@ export const Route = createFileRoute("/_public/")({
     };
   },
   head: ({ loaderData }) => ({
+    meta: [{ title: "chengbuwan blog-承步湾 博客" }],
     scripts:
       loaderData?.siteName && loaderData?.domain
         ? [
@@ -54,6 +55,7 @@ export const Route = createFileRoute("/_public/")({
               type: "application/ld+json",
               children: buildWebSiteJsonLd({
                 siteName: loaderData.siteName,
+                alternateName: "承步湾 博客",
                 domain: loaderData.domain,
                 description: loaderData.siteDescription,
               }),

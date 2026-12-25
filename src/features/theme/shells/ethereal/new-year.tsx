@@ -21,14 +21,14 @@ import { getLocale } from "@/paraglide/runtime";
  *   close it; a close is remembered for that New Year so it does not
  *   nag on every visit. `?newyear=1` previews it outside the window.
  *
- * Playback is Apple's official preview stream on loop, not a hosted
- * copy of the recording. Browsers refuse sound before a tap, so the
- * player tries to start on load, then on the visitor's first tap or
- * keypress anywhere — unless they paused or closed it themselves.
+ * Playback is the full track, self-hosted from the owner's own copy
+ * (2026-12-25, replacing Apple's 90-second preview loop). Browsers
+ * refuse sound before a tap, so the player tries to start on load,
+ * then on the visitor's first tap or keypress anywhere — unless they
+ * paused or closed it themselves.
  */
 const DAY_MS = 86_400_000;
-const CHINA_E_PREVIEW =
-  "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/8e/93/74/8e937433-cfba-cf78-2e19-4e045228bdee/mzaf_6236577601486710335.plus.aac.p.m4a";
+const CHINA_E_TRACK = "/audio/china-e.mp3";
 
 /** 1 Dec – 15 Jan, any year: the red home and the countdown line. */
 export function isNewYearSeason(now: Date): boolean {
@@ -235,7 +235,7 @@ export function NewYearMusicPlayer({ preview = false }: { preview?: boolean }) {
       </button>
       <audio
         ref={audioRef}
-        src={CHINA_E_PREVIEW}
+        src={CHINA_E_TRACK}
         loop
         preload="auto"
         onPlay={() => setPlaying(true)}

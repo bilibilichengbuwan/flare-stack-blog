@@ -9,10 +9,13 @@ describe("games registry", () => {
     expect(new Set(slugs).size).toBe(slugs.length);
   });
 
-  it("points every game at a real file under public/", () => {
+  it("points every game at a real file under public/play/", () => {
     for (const game of GAMES) {
-      expect(game.file.startsWith("/games/")).toBe(true);
-      expect(existsSync(join(process.cwd(), "public", game.file))).toBe(true);
+      // Outside /games/, or the asset would shadow the game page route.
+      expect(game.file.startsWith("/play/")).toBe(true);
+      expect(
+        existsSync(join(process.cwd(), "public", `${game.file}.html`)),
+      ).toBe(true);
     }
   });
 

@@ -1,11 +1,16 @@
 /**
  * Mini-game registry for /games. Adding a game is one entry here plus
- * its single-file HTML under public/games/. The list page, the game
+ * its single-file HTML under public/play/. The list page, the game
  * page and the sitemap all read from this list.
+ *
+ * The file lives outside /games/ on purpose: Cloudflare assets serve
+ * public/games/<slug>.html at the clean URL /games/<slug>, shadowing
+ * the game page route. `file` is that clean URL (no .html), e.g.
+ * public/play/niwan.html is played at /play/niwan.
  */
 export interface GameEntry {
   slug: string;
-  /** Static single-file game, served from public/. */
+  /** Clean URL of the static single-file game under public/play/. */
   file: string;
   /** Card visual: two-stop backdrop + short mark, no image asset needed. */
   art: { from: string; to: string; mark: string };
@@ -16,7 +21,7 @@ export interface GameEntry {
 export const GAMES: Array<GameEntry> = [
   {
     slug: "niwan",
-    file: "/games/niwan.html",
+    file: "/play/niwan",
     art: { from: "#2a1b5e", to: "#ff4fa3", mark: "霓湾" },
     zh: {
       name: "霓湾狂飙",

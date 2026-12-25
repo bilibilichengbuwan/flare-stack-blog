@@ -10,6 +10,7 @@ import type { useNotificationToggle } from "../hooks/use-notification-toggle";
 import { StatusText } from "@/components/ui/status-text";
 import { AuthorizedDevices } from "@/features/oauth/components/authorized-devices";
 import { MyOAuthApps } from "@/features/oauth/components/my-oauth-apps";
+import { PasswordSettings } from "./password-settings";
 import { m } from "@/paraglide/messages";
 import "./profile-page.css";
 
@@ -196,6 +197,7 @@ export function ProfilePage({
           </a>
         </div>
       </section>
+      <PasswordSettings />
       <AuthorizedDevices />
       <MyOAuthApps />
       <footer className="account-footer">

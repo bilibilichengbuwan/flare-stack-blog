@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   legacyAuthSearchSchema,
   loginSearchSchema,
+  resetPasswordSearchSchema,
 } from "@/features/auth/auth-search";
 import { parseSearch, type SearchOutcome } from "@/lib/search-test-utils";
 
 type Case = [label: string, input: unknown, expected: SearchOutcome];
 
 // `/login` rejects a `redirectTo` that is no string; the old entry points
-// (`/register`, `/forgot-password`, `/reset-link`, `/verify-email`) drop it.
+// (`/register`, `/reset-link`, `/verify-email`) drop it.
 const cases: Array<[...Case, legacy: SearchOutcome]> = [
   ["no params", {}, {}, {}],
   [
@@ -41,5 +42,17 @@ describe("loginSearchSchema", () => {
 describe("legacyAuthSearchSchema", () => {
   it.each(cases)("%s", (_label, input, _login, expected) => {
     expect(parseSearch(legacyAuthSearchSchema, input)).toEqual(expected);
+  });
+});
+
+describe("resetPasswordSearchSchema", () => {
+  it("keeps a token or an error, drops the rest", () => {
+    expect(parseSearch(resetPasswordSearchSchema, { token: "abc" })).toEqual({
+      token: "abc",
+    });
+    expect(
+      parseSearch(resetPasswordSearchSchema, { error: "INVALID_TOKEN" }),
+    ).toEqual({ error: "INVALID_TOKEN" });
+    expect(parseSearch(resetPasswordSearchSchema, { x: 1 })).toEqual({});
   });
 });

@@ -87,6 +87,11 @@
   line-height: 1.65;
   margin-top: 6px;
 }
+.account-password-form {
+  display: grid;
+  gap: 18px;
+  padding: 0 20px 24px;
+}
 .account-footer {
   border-top: 1px solid
     var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 20%, transparent));
@@ -110,6 +115,9 @@
   .account-setting-row {
     padding: 22px 0;
     gap: 16px;
+  }
+  .account-password-form {
+    padding: 0 0 22px;
   }
 }
 .account-devices-head {

@@ -52,6 +52,7 @@ describe("isRoutedPath", () => {
     "/login",
     "/register",
     "/forgot-password",
+    "/reset-password",
     "/reset-link",
     "/verify-email",
     "/profile",

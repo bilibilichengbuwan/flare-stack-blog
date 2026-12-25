@@ -257,7 +257,7 @@ _Avoid_: New commit, fork update
 - A save of a **Moment** that states the read it is based on ends in an **Edit Conflict** if the **Moment** was saved since that read; a save that states no read overwrites. The Moments page and the **Agent Skill** always state their read.
 - Each **Application Release** publishes the **Agent Skill** that matches it. The admin UI offers the one matching the **Running Application Release**.
 - A **User** can create **Comments** and submit **Friend Links**.
-- A **User** signs in with GitHub or with a **Sign-in Code**. There are no passwords.
+- A **User** signs in with GitHub, with a **Sign-in Code**, or — once they have set one in account settings — with a password. Registration is only by GitHub or Sign-in Code.
 - A **Sign-in Code** for an email that has no **User** creates one; the person chooses that **User**'s public name before the sign-in completes.
 - A **Sign-in Code** is offered only when email delivery is configured in **System Config**.
 - The **Search Index** includes **Published Posts** and excludes **Draft Posts**.

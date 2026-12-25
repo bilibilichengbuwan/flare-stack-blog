@@ -3,6 +3,8 @@ import { type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { GithubIcon } from "@/components/common/brand-icon";
 import type { useLoginForm } from "../hooks/use-login-form";
 import type { useSocialLogin } from "../hooks/use-social-login";
@@ -31,6 +33,7 @@ export function LoginPage({
 }: LoginPageProps) {
   const {
     step,
+    method,
     email,
     error,
     signedIn,
@@ -92,7 +95,51 @@ export function LoginPage({
             onSubmit={loginForm.handleSubmit}
             noValidate
           >
-            {step === "email" ? (
+            {step === "email" && (
+              <SegmentedControl
+                stretch
+                aria-label={m.login_title()}
+                value={method}
+                onValueChange={loginForm.switchMethod}
+                items={[
+                  { value: "code", label: m.login_method_code() },
+                  { value: "password", label: m.login_method_password() },
+                ]}
+              />
+            )}
+            {step === "email" && method === "password" ? (
+              <>
+                <FormField
+                  key="password-email"
+                  label={m.login_email_address()}
+                  error={loginForm.passwordForm.errors.email?.message}
+                  required
+                >
+                  <Input
+                    {...loginForm.passwordForm.register("email")}
+                    type="email"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    placeholder={m.login_email_placeholder()}
+                    disabled={busy}
+                  />
+                </FormField>
+                <FormField
+                  key="password"
+                  label={m.login_password_label()}
+                  error={loginForm.passwordForm.errors.password?.message}
+                  required
+                >
+                  <PasswordInput
+                    {...loginForm.passwordForm.register("password")}
+                    autoComplete="current-password"
+                    placeholder={m.login_password_placeholder()}
+                    disabled={busy}
+                  />
+                </FormField>
+              </>
+            ) : step === "email" ? (
               <FormField
                 key="email"
                 label={m.login_email_address()}
@@ -136,16 +183,32 @@ export function LoginPage({
             )}
             <div className="auth-verification">{turnstileElement}</div>
             {step === "email" ? (
-              <Button
-                type="submit"
-                variant="primary"
-                size="lg"
-                className="auth-action"
-                disabled={busy || turnstilePending}
-                loading={isSubmitting}
-              >
-                {isSubmitting ? m.login_code_sending() : m.login_email_submit()}
-              </Button>
+              <>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  className="auth-action"
+                  disabled={busy || turnstilePending}
+                  loading={isSubmitting}
+                >
+                  {method === "password"
+                    ? isSubmitting
+                      ? m.login_submitting()
+                      : m.login_code_submit()
+                    : isSubmitting
+                      ? m.login_code_sending()
+                      : m.login_email_submit()}
+                </Button>
+                {method === "password" && (
+                  <>
+                    <div className="auth-code-actions">
+                      <a href="/forgot-password">{m.login_forgot_password()}</a>
+                    </div>
+                    <p className="auth-agree">{m.login_password_hint()}</p>
+                  </>
+                )}
+              </>
             ) : (
               <>
                 <Button

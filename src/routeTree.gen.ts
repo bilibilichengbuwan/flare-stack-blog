@@ -62,6 +62,7 @@ import { Route as PublicAuthForgotPasswordRouteImport } from './routes/_public/_
 import { Route as PublicAuthLoginRouteImport } from './routes/_public/_auth/login'
 import { Route as PublicAuthRegisterRouteImport } from './routes/_public/_auth/register'
 import { Route as PublicAuthResetLinkRouteImport } from './routes/_public/_auth/reset-link'
+import { Route as PublicAuthResetPasswordRouteImport } from './routes/_public/_auth/reset-password'
 import { Route as PublicAuthVerifyEmailRouteImport } from './routes/_public/_auth/verify-email'
 import { Route as PublicUserProfileRouteImport } from './routes/_public/_user/profile'
 import { Route as PublicUserSubmitFriendLinkRouteImport } from './routes/_public/_user/submit-friend-link'
@@ -369,6 +370,11 @@ const PublicAuthResetLinkRoute = PublicAuthResetLinkRouteImport.update({
   path: '/reset-link',
   getParentRoute: () => PublicAuthRouteRoute,
 } as any)
+const PublicAuthResetPasswordRoute = PublicAuthResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => PublicAuthRouteRoute,
+} as any)
 const PublicAuthVerifyEmailRoute = PublicAuthVerifyEmailRouteImport.update({
   id: '/verify-email',
   path: '/verify-email',
@@ -640,6 +646,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof PublicAuthLoginRoute
   '/register': typeof PublicAuthRegisterRoute
   '/reset-link': typeof PublicAuthResetLinkRoute
+  '/reset-password': typeof PublicAuthResetPasswordRoute
   '/verify-email': typeof PublicAuthVerifyEmailRoute
   '/profile': typeof PublicUserProfileRoute
   '/submit-friend-link': typeof PublicUserSubmitFriendLinkRoute
@@ -731,6 +738,7 @@ export interface FileRoutesByTo {
   '/login': typeof PublicAuthLoginRoute
   '/register': typeof PublicAuthRegisterRoute
   '/reset-link': typeof PublicAuthResetLinkRoute
+  '/reset-password': typeof PublicAuthResetPasswordRoute
   '/verify-email': typeof PublicAuthVerifyEmailRoute
   '/profile': typeof PublicUserProfileRoute
   '/submit-friend-link': typeof PublicUserSubmitFriendLinkRoute
@@ -829,6 +837,7 @@ export interface FileRoutesById {
   '/_public/_auth/login': typeof PublicAuthLoginRoute
   '/_public/_auth/register': typeof PublicAuthRegisterRoute
   '/_public/_auth/reset-link': typeof PublicAuthResetLinkRoute
+  '/_public/_auth/reset-password': typeof PublicAuthResetPasswordRoute
   '/_public/_auth/verify-email': typeof PublicAuthVerifyEmailRoute
   '/_public/_user/profile': typeof PublicUserProfileRoute
   '/_public/_user/submit-friend-link': typeof PublicUserSubmitFriendLinkRoute
@@ -926,6 +935,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/reset-link'
+    | '/reset-password'
     | '/verify-email'
     | '/profile'
     | '/submit-friend-link'
@@ -1017,6 +1027,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/reset-link'
+    | '/reset-password'
     | '/verify-email'
     | '/profile'
     | '/submit-friend-link'
@@ -1114,6 +1125,7 @@ export interface FileRouteTypes {
     | '/_public/_auth/login'
     | '/_public/_auth/register'
     | '/_public/_auth/reset-link'
+    | '/_public/_auth/reset-password'
     | '/_public/_auth/verify-email'
     | '/_public/_user/profile'
     | '/_public/_user/submit-friend-link'
@@ -1571,6 +1583,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PublicAuthResetLinkRouteImport
       parentRoute: typeof PublicAuthRouteRoute
     }
+    '/_public/_auth/reset-password': {
+      id: '/_public/_auth/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof PublicAuthResetPasswordRouteImport
+      parentRoute: typeof PublicAuthRouteRoute
+    }
     '/_public/_auth/verify-email': {
       id: '/_public/_auth/verify-email'
       path: '/verify-email'
@@ -1880,6 +1899,7 @@ interface PublicAuthRouteRouteChildren {
   PublicAuthLoginRoute: typeof PublicAuthLoginRoute
   PublicAuthRegisterRoute: typeof PublicAuthRegisterRoute
   PublicAuthResetLinkRoute: typeof PublicAuthResetLinkRoute
+  PublicAuthResetPasswordRoute: typeof PublicAuthResetPasswordRoute
   PublicAuthVerifyEmailRoute: typeof PublicAuthVerifyEmailRoute
 }
 
@@ -1888,6 +1908,7 @@ const PublicAuthRouteRouteChildren: PublicAuthRouteRouteChildren = {
   PublicAuthLoginRoute: PublicAuthLoginRoute,
   PublicAuthRegisterRoute: PublicAuthRegisterRoute,
   PublicAuthResetLinkRoute: PublicAuthResetLinkRoute,
+  PublicAuthResetPasswordRoute: PublicAuthResetPasswordRoute,
   PublicAuthVerifyEmailRoute: PublicAuthVerifyEmailRoute,
 }
 

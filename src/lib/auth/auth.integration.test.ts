@@ -6,6 +6,7 @@ import { hashPassword } from "better-auth/crypto";
 import { getAuth } from "@/lib/auth/auth.server";
 import { account, user } from "@/lib/db/schema";
 import { handleAuthRequest } from "@/lib/http/handle-auth-request";
+import * as AuthService from "@/features/auth/service/auth.service";
 
 vi.mock("@/lib/turnstile", () => ({
   turnstileGate: () => ({ mode: "enforce", secretKey: "test-secret" }),
@@ -136,39 +137,203 @@ describe("Sign-in Code", () => {
 });
 
 describe("password sign-in", () => {
-  it("no longer signs anyone in", async () => {
-    const context = createTestContext();
+  function passwordRequest(
+    path: string,
+    body: Record<string, unknown>,
+    ip: string,
+    headers: Record<string, string> = {},
+  ) {
+    return new Request(`http://localhost:3000/api/auth${path}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "cf-connecting-ip": ip,
+        "X-Turnstile-Token": "test-token",
+        ...headers,
+      },
+      body: JSON.stringify(body),
+    });
+  }
+
+  async function seedPasswordUser(
+    context: ReturnType<typeof createTestContext>,
+    id: string,
+    email: string,
+    extra: { banned?: boolean } = {},
+  ) {
     await seedUser(context.db, {
-      id: "password-user",
+      id,
       name: "Password",
-      email: "password@example.com",
+      email,
       emailVerified: true,
+      ...extra,
     });
     await context.db.insert(account).values({
-      id: "password-account",
-      accountId: "password-user",
+      id: `${id}-account`,
+      accountId: id,
       providerId: "credential",
-      userId: "password-user",
-      password: await hashPassword("password1234"),
+      userId: id,
+      password: await hashPassword("correct-horse-1"),
     });
+  }
+
+  it("signs a User in with the right password", async () => {
+    const context = createTestContext();
+    await seedPasswordUser(context, "pw-user", "pw@example.com");
 
     const res = await handleAuthRequest(
-      new Request("http://localhost:3000/api/auth/sign-in/email", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "cf-connecting-ip": "203.0.113.3",
-        },
-        body: JSON.stringify({
-          email: "password@example.com",
-          password: "password1234",
-        }),
-      }),
+      passwordRequest(
+        "/sign-in/email",
+        { email: "pw@example.com", password: "correct-horse-1" },
+        "203.0.113.10",
+      ),
       env,
     );
 
-    expect(res.ok).toBe(false);
-    expect(res.headers.get("set-cookie")).toBeNull();
+    expect(res.status).toBe(200);
+    expect(res.headers.get("set-cookie")).toBeTruthy();
+  });
+
+  it("keeps registration by password switched off", async () => {
+    const res = await handleAuthRequest(
+      passwordRequest(
+        "/sign-up/email",
+        {
+          email: "new-pw@example.com",
+          password: "correct-horse-1",
+          name: "New",
+        },
+        "203.0.113.31",
+      ),
+      env,
+    );
+
+    expect(res.status).toBe(404);
+  });
+
+  it("sets a first password from a signed-in session, then signs in with it", async () => {
+    const context = createTestContext();
+    const otp = await sendCode("setter@example.com", "203.0.113.32");
+    const signIn = await handleAuthRequest(
+      passwordRequest(
+        "/sign-in/email-otp",
+        { email: "setter@example.com", otp },
+        "203.0.113.32",
+      ),
+      env,
+    );
+    expect(signIn.status).toBe(200);
+    const cookie = signIn.headers.get("set-cookie") ?? "";
+    const auth = getAuth({ db: context.db, env });
+    const session = await auth.api.getSession({
+      headers: new Headers({ cookie }),
+    });
+    if (!session) throw new Error("No session after code sign-in");
+
+    const serviceContext = {
+      db: context.db,
+      env,
+      getAuth: async () => auth,
+      session,
+      headers: new Headers({ cookie }),
+    };
+    expect(await AuthService.getPasswordStatus(serviceContext)).toEqual({
+      hasPassword: false,
+    });
+    const set = await AuthService.setInitialPassword(serviceContext, {
+      newPassword: "brand-new-pass-1",
+    });
+    expect(set.error).toBeNull();
+    expect(await AuthService.getPasswordStatus(serviceContext)).toEqual({
+      hasPassword: true,
+    });
+
+    const res = await handleAuthRequest(
+      passwordRequest(
+        "/sign-in/email",
+        { email: "setter@example.com", password: "brand-new-pass-1" },
+        "203.0.113.33",
+      ),
+      env,
+    );
+    expect(res.status).toBe(200);
+  });
+
+  it("resets a forgotten password by emailed link and revokes sessions", async () => {
+    const context = createTestContext();
+    await seedPasswordUser(context, "pw-reset", "pw-reset@example.com");
+
+    const signIn = await handleAuthRequest(
+      passwordRequest(
+        "/sign-in/email",
+        { email: "pw-reset@example.com", password: "correct-horse-1" },
+        "203.0.113.40",
+      ),
+      env,
+    );
+    expect(signIn.status).toBe(200);
+    const oldCookie = signIn.headers.get("set-cookie") ?? "";
+
+    const queueSend = spyOnQueue();
+    const request = await handleAuthRequest(
+      passwordRequest(
+        "/request-password-reset",
+        { email: "pw-reset@example.com", redirectTo: "/reset-password" },
+        "203.0.113.41",
+      ),
+      env,
+    );
+    expect(request.status).toBe(200);
+    const message = queueSend.mock.calls.at(-1)?.[0] as {
+      data: { to: string; html: string };
+    };
+    expect(message.data.to).toBe("pw-reset@example.com");
+    const token = /reset-password\/([A-Za-z0-9_-]+)/.exec(
+      message.data.html,
+    )?.[1];
+    if (!token) throw new Error("No reset token in the queued email");
+
+    const reset = await handleAuthRequest(
+      passwordRequest(
+        "/reset-password",
+        { token, newPassword: "reset-pass-123" },
+        "203.0.113.42",
+      ),
+      env,
+    );
+    expect(reset.status).toBe(200);
+
+    const auth = getAuth({ db: context.db, env });
+    const oldSession = await auth.api.getSession({
+      headers: new Headers({ cookie: oldCookie }),
+      query: { disableCookieCache: true },
+    });
+    expect(oldSession).toBeNull();
+
+    const res = await handleAuthRequest(
+      passwordRequest(
+        "/sign-in/email",
+        { email: "pw-reset@example.com", password: "reset-pass-123" },
+        "203.0.113.43",
+      ),
+      env,
+    );
+    expect(res.status).toBe(200);
+  });
+
+  it("sends no reset mail for an unknown email but answers the same", async () => {
+    const queueSend = spyOnQueue();
+    const res = await handleAuthRequest(
+      passwordRequest(
+        "/request-password-reset",
+        { email: "ghost@example.com", redirectTo: "/reset-password" },
+        "203.0.113.44",
+      ),
+      env,
+    );
+
+    expect(res.status).toBe(200);
+    expect(queueSend).not.toHaveBeenCalled();
   });
 });
 

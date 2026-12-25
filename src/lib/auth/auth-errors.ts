@@ -15,6 +15,12 @@ const COMMON_AUTH_ERROR_CODES = [
   "INVALID_OTP",
   "OTP_EXPIRED",
   "TOO_MANY_ATTEMPTS",
+  "INVALID_EMAIL_OR_PASSWORD",
+  "PASSWORD_TOO_SHORT",
+  "PASSWORD_TOO_LONG",
+  "INVALID_PASSWORD",
+  "PASSWORD_ALREADY_SET",
+  "INVALID_TOKEN",
 ] as const satisfies ReadonlyArray<BetterAuthErrorCode>;
 
 type CommonAuthErrorCode = (typeof COMMON_AUTH_ERROR_CODES)[number];
@@ -93,6 +99,20 @@ function getSharedAuthErrorMessage(
       return m.auth_error_otp_expired();
     case "TOO_MANY_ATTEMPTS":
       return m.auth_error_otp_too_many_attempts();
+    // One message for a wrong password, an email with no User, and a User
+    // who never set a password: the answer must not say which.
+    case "INVALID_EMAIL_OR_PASSWORD":
+      return m.auth_error_invalid_email_or_password();
+    case "PASSWORD_TOO_SHORT":
+      return m.auth_error_password_too_short();
+    case "PASSWORD_TOO_LONG":
+      return m.auth_error_password_too_long();
+    case "INVALID_PASSWORD":
+      return m.auth_error_invalid_password();
+    case "PASSWORD_ALREADY_SET":
+      return m.auth_error_password_already_set();
+    case "INVALID_TOKEN":
+      return m.auth_error_reset_token_invalid();
   }
 }
 
@@ -122,6 +142,12 @@ export function getSignInCodeAuthErrorMessage(
 }
 
 export function getSocialLoginAuthErrorMessage(
+  error: AuthClientErrorLike | null | undefined,
+): string | undefined {
+  return getSharedAuthErrorMessage(error);
+}
+
+export function getPasswordAuthErrorMessage(
   error: AuthClientErrorLike | null | undefined,
 ): string | undefined {
   return getSharedAuthErrorMessage(error);

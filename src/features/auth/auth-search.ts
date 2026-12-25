@@ -11,6 +11,12 @@ export const loginSearchSchema = z.object({
   error_description: z.optional(z.string()),
 });
 
+/** `?token=` of a live reset link, or `?error=INVALID_TOKEN` for a spent one. */
+export const resetPasswordSearchSchema = z.object({
+  token: z.optional(z.string()),
+  error: z.optional(z.string()),
+});
+
 /** The same of an old entry point, which leads to the sign-in page whatever it is given. */
 export const legacyAuthSearchSchema = z.object({
   redirectTo: z.catch(z.optional(z.string()), undefined),

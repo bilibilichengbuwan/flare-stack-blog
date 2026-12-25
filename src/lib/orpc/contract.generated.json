@@ -1234,5 +1234,27 @@
         }
       }
     }
+  },
+  "auth": {
+    "passwordStatus": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/me/password"
+        }
+      }
+    },
+    "setPassword": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/me/password"
+        }
+      }
+    }
   }
 }

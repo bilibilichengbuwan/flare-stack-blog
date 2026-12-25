@@ -144,7 +144,7 @@ const refuseApiKey = os
   .middleware(async ({ context, errors, next }) => {
     if (sendsApiKey(context.headers)) {
       throw errors.FORBIDDEN({
-        message: "Only an Admin's browser session can do this, not an API Key.",
+        message: "Only a browser session can do this, not an API Key.",
       });
     }
     return next();
@@ -156,6 +156,13 @@ const refuseApiKey = os
  * these operations out (`isBrowserSessionOnly`), since an agent cannot use them.
  */
 export const browserAdminProcedure = adminProcedure.use(refuseApiKey);
+
+/**
+ * A signed-in User's own browser-session operation that an API Key cannot
+ * call, such as setting the account password: a leaked key must not become
+ * a password. The API document leaves these out the same way.
+ */
+export const browserAuthProcedure = authProcedure.use(refuseApiKey);
 
 export function isBrowserSessionOnly(procedure: AnyContractProcedure) {
   const { middlewares } = procedure["~orpc"] as {

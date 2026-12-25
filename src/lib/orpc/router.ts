@@ -6,6 +6,7 @@ import "@/features/tags/tags.cache";
 import "@/features/moments/moments.cache";
 import { lazy, type UnlaziedRouter } from "@orpc/server";
 import pairingRouter from "@/features/agent-pairing/server/router";
+import authRouter from "@/features/auth/server/router";
 import categoriesRouter from "@/features/categories/server/router";
 import commentsRouter from "@/features/comments/server/router";
 import configRouter from "@/features/config/server/router";
@@ -55,6 +56,7 @@ export const router = {
     prefix: "/admin/webhooks",
   }),
   pairing: pairingRouter,
+  auth: authRouter,
 };
 
 /** The router with every lazy part loaded: the shape clients call. */

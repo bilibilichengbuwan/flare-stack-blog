@@ -26,26 +26,38 @@ import { m } from "@/paraglide/messages";
 async function checkEmailRateLimit(
   scope: string,
   email: string,
+  capacity = 5,
 ): Promise<{ allowed: boolean; retryAfterMs: number }> {
   const identifier = `${scope}:${email.toLowerCase().trim()}`;
   const rateLimiter = await getRateLimiter(identifier);
   const { allowed, retryAfterMs } = await rateLimiter.checkLimit({
-    capacity: 5,
+    capacity,
     interval: "1h",
   });
   return { allowed, retryAfterMs };
 }
 
-// Passwords and email-verification links are gone (ADR 0030), but some of
-// their endpoints stay reachable without `emailAndPassword` — the emailOTP
-// plugin's password reset even creates a credential account — so they are
-// switched off outright, along with the OTP flows other than sign-in.
+function rateLimitedError(retryAfterMs: number) {
+  return new APIError(
+    "TOO_MANY_REQUESTS",
+    {
+      code: "RATE_LIMITED",
+      message: "Too Many Requests",
+      retryAfterMs,
+    },
+    {
+      "Retry-After": String(Math.max(1, Math.ceil(retryAfterMs / 1000))),
+    },
+  );
+}
+
+// A password is an optional second way in for a User who already exists
+// (ADR 0042): registration stays with the Sign-in Code and GitHub, so
+// sign-up and email-verification links stay off, along with the OTP flows
+// other than sign-in — the emailOTP plugin's password reset would even
+// create a credential account, so it is switched off outright too.
 const DISABLED_AUTH_PATHS = [
-  "/sign-in/email",
   "/sign-up/email",
-  "/change-password",
-  "/request-password-reset",
-  "/reset-password",
   "/send-verification-email",
   "/verify-email",
   "/email-otp/check-verification-otp",
@@ -106,31 +118,81 @@ export function getAuth({ db, env }: { db: DB; env: Env }) {
         clientSecret: GITHUB_CLIENT_SECRET,
       },
     },
+    emailAndPassword: {
+      enabled: true,
+      // No registration by password: a User arrives through a Sign-in Code
+      // or GitHub, then may set a password in account settings. That keeps
+      // every password attached to an email already proven to its owner.
+      disableSignUp: true,
+      minPasswordLength: 8,
+      maxPasswordLength: 128,
+      // Better Auth hashes with scrypt (N=16384, r=16, p=1, 64-byte key,
+      // random 16-byte salt) into account.password; nothing is stored in
+      // plain text and no migration is needed, the column already exists.
+      resetPasswordTokenExpiresIn: 60 * 60,
+      // A reset means the old password may be in the wrong hands, so every
+      // session goes; signing in again is the price.
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, url }) => {
+        const emailHtml = renderToStaticMarkup(
+          AuthEmail({
+            locale: LOCALE,
+            site: await getEmailSite(db),
+            type: "reset-password",
+            url,
+          }),
+        );
+
+        await env.QUEUE.send({
+          type: "EMAIL",
+          data: {
+            to: user.email,
+            subject: m.email_auth_reset_password_subject(
+              {},
+              { locale: LOCALE },
+            ),
+            html: emailHtml,
+          },
+        });
+      },
+    },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path === "/email-otp/send-verification-otp") {
+        const emailLimits: Record<string, { scope: string; capacity: number }> =
+          {
+            // 5 Sign-in Codes per hour for one email. A code creates a User
+            // for any email, so refusing openly reveals nothing about Users.
+            "/email-otp/send-verification-otp": {
+              scope: "sign-in-code",
+              capacity: 5,
+            },
+            // Password guesses against one account, across every IP. The
+            // budget is generous so an attacker cannot easily lock the owner
+            // out of password sign-in; Turnstile and the per-IP limits in
+            // handleAuthRequest carry the rest.
+            "/sign-in/email": { scope: "password-sign-in", capacity: 20 },
+            // Reset mail is sent only when the email exists, but the answer
+            // is the same either way; the limit keeps it from becoming a
+            // mail cannon aimed at one inbox.
+            "/request-password-reset": {
+              scope: "password-reset",
+              capacity: 5,
+            },
+          };
+        const emailLimit = emailLimits[ctx.path];
+        if (emailLimit) {
           const email =
             typeof ctx.body?.email === "string" ? ctx.body.email.trim() : "";
           if (!email) return;
 
-          // Per-email limit: 5 Sign-in Codes per hour. A code creates a User
-          // for any email, so refusing openly reveals nothing about Users.
-          const limit = await checkEmailRateLimit("sign-in-code", email);
+          const limit = await checkEmailRateLimit(
+            emailLimit.scope,
+            email,
+            emailLimit.capacity,
+          );
           if (limit.allowed) return;
 
-          throw new APIError(
-            "TOO_MANY_REQUESTS",
-            {
-              code: "RATE_LIMITED",
-              message: "Too Many Requests",
-              retryAfterMs: limit.retryAfterMs,
-            },
-            {
-              "Retry-After": String(
-                Math.max(1, Math.ceil(limit.retryAfterMs / 1000)),
-              ),
-            },
-          );
+          throw rateLimitedError(limit.retryAfterMs);
         }
 
         if (!isApiKeyManagementPath(ctx.path)) return;

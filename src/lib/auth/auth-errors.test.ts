@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { m } from "@/paraglide/messages";
 import {
+  getPasswordAuthErrorMessage,
   getRetryAfterMs,
   getSignInCodeAuthErrorMessage,
   isSignInCodeSpentError,
@@ -53,5 +54,40 @@ describe("sign-in code errors", () => {
     expect(
       getRetryAfterMs({ code: "INVALID_OTP", retryAfterMs: 5_000 }),
     ).toBeUndefined();
+  });
+});
+
+describe("password errors", () => {
+  it("gives one answer for a wrong password and an unknown email", () => {
+    expect(
+      getPasswordAuthErrorMessage({ code: "INVALID_EMAIL_OR_PASSWORD" }),
+    ).toBe(m.auth_error_invalid_email_or_password());
+  });
+
+  it("explains password length, current password, and reset token errors", () => {
+    expect(getPasswordAuthErrorMessage({ code: "PASSWORD_TOO_SHORT" })).toBe(
+      m.auth_error_password_too_short(),
+    );
+    expect(getPasswordAuthErrorMessage({ code: "PASSWORD_TOO_LONG" })).toBe(
+      m.auth_error_password_too_long(),
+    );
+    expect(getPasswordAuthErrorMessage({ code: "INVALID_PASSWORD" })).toBe(
+      m.auth_error_invalid_password(),
+    );
+    expect(getPasswordAuthErrorMessage({ code: "PASSWORD_ALREADY_SET" })).toBe(
+      m.auth_error_password_already_set(),
+    );
+    expect(getPasswordAuthErrorMessage({ code: "INVALID_TOKEN" })).toBe(
+      m.auth_error_reset_token_invalid(),
+    );
+  });
+
+  it("shows a ban refusal with its reason", () => {
+    expect(
+      getPasswordAuthErrorMessage({
+        code: "BANNED_USER",
+        message: "您的账号已被封禁。理由：测试",
+      }),
+    ).toBe("您的账号已被封禁。理由：测试");
   });
 });

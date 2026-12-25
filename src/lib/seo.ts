@@ -50,6 +50,43 @@ export function canonicalLink(href: string) {
   } as const;
 }
 
+export function buildWebSiteJsonLd({
+  siteName,
+  domain,
+  description,
+}: {
+  siteName: string;
+  domain: string;
+  description?: string | null;
+}) {
+  const url = `https://${domain}/`;
+  const jsonLd: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: siteName,
+    url,
+    publisher: {
+      "@type": "Organization",
+      name: siteName,
+      url,
+    },
+    potentialAction: {
+      "@type": "SearchAction",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: `https://${domain}/search?q={search_term_string}`,
+      },
+      "query-input": "required name=search_term_string",
+    },
+  };
+
+  if (description) {
+    jsonLd.description = description;
+  }
+
+  return inlineScriptJson(jsonLd);
+}
+
 export function buildArticleJsonLd({
   authorName,
   canonicalHref,

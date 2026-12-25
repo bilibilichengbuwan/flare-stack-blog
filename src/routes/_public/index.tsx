@@ -10,7 +10,11 @@ import {
 import { HomePageSkeleton } from "@/features/posts/components/home-page-skeleton";
 import { popularPostsQuery, homePostsQuery } from "@/features/posts/queries";
 import { pageSearchSchema } from "@/lib/public-search";
-import { buildCanonicalUrl, canonicalLink } from "@/lib/seo";
+import {
+  buildCanonicalUrl,
+  buildWebSiteJsonLd,
+  canonicalLink,
+} from "@/lib/seo";
 
 export const Route = createFileRoute("/_public/")({
   validateSearch: pageSearchSchema,
@@ -37,9 +41,25 @@ export const Route = createFileRoute("/_public/")({
         page: posts.page === 1 ? undefined : String(posts.page),
       }),
       preloadImages: getHomeBackgroundPreloadImages(context.siteConfig),
+      siteName: context.siteConfig.title,
+      siteDescription: context.siteConfig.description,
+      domain,
     };
   },
   head: ({ loaderData }) => ({
+    scripts:
+      loaderData?.siteName && loaderData?.domain
+        ? [
+            {
+              type: "application/ld+json",
+              children: buildWebSiteJsonLd({
+                siteName: loaderData.siteName,
+                domain: loaderData.domain,
+                description: loaderData.siteDescription,
+              }),
+            },
+          ]
+        : [],
     links: [
       canonicalLink(loaderData?.canonicalHref ?? "/"),
       ...(loaderData?.preloadImages ?? []).map((href) => ({

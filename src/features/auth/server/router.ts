@@ -67,7 +67,7 @@ const emailChangeErrors = {
 const googleConfigured = publicProcedure
   .route({
     method: "GET",
-    path: "/auth/google-configured",
+    path: "/google-configured",
     summary: "Check if Google sign-in is configured",
     tags: ["Account"],
   })

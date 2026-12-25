@@ -1262,7 +1262,7 @@
         "meta": {},
         "route": {
           "method": "GET",
-          "path": "/auth/google-configured"
+          "path": "/google-configured"
         }
       }
     },

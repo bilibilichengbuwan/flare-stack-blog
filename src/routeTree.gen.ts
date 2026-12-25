@@ -44,6 +44,7 @@ import { Route as AdminAccessRouteRouteImport } from './routes/admin/access/rout
 import { Route as AdminAiUsersRouteImport } from './routes/admin/ai-users'
 import { Route as AdminBillingRouteImport } from './routes/admin/billing'
 import { Route as AdminCommentsRouteImport } from './routes/admin/comments'
+import { Route as AdminGamesRouteImport } from './routes/admin/games'
 import { Route as AdminHostingRouteImport } from './routes/admin/hosting'
 import { Route as AdminMutedUsersRouteImport } from './routes/admin/muted-users'
 import { Route as AdminOauthAppsRouteImport } from './routes/admin/oauth-apps'
@@ -94,6 +95,7 @@ import { Route as ApiAiQuotaRouteImport } from './routes/api.ai.quota'
 import { Route as ApiAiRelayRouteImport } from './routes/api.ai.relay'
 import { Route as ApiAuthSplatRouteImport } from './routes/api.auth.$'
 import { Route as ApiBillingSplatRouteImport } from './routes/api.billing.$'
+import { Route as ApiGamesSplatRouteImport } from './routes/api.games.$'
 import { Route as ApiHostingSplatRouteImport } from './routes/api.hosting.$'
 import { Route as ApiHostingStatusRouteImport } from './routes/api.hosting.status'
 import { Route as ApiOauthAppsRouteImport } from './routes/api.oauth.apps'
@@ -103,6 +105,7 @@ import { Route as ApiOauthTokenRouteImport } from './routes/api.oauth.token'
 import { Route as ApiOauthUserinfoRouteImport } from './routes/api.oauth.userinfo'
 import { Route as ApiShopSplatRouteImport } from './routes/api.shop.$'
 import { Route as ApiSslSplatRouteImport } from './routes/api.ssl.$'
+import { Route as PlayUSlugRouteImport } from './routes/play.u.$slug'
 import { Route as AdminPostsEditIdRouteRouteImport } from './routes/admin/posts/edit.$id/route'
 import { Route as ApiAiChatsIdRouteImport } from './routes/api.ai.chats.$id'
 import { Route as ApiAiFilesIdRouteImport } from './routes/api.ai.files.$id'
@@ -280,6 +283,11 @@ const AdminBillingRoute = AdminBillingRouteImport.update({
 const AdminCommentsRoute = AdminCommentsRouteImport.update({
   id: '/comments',
   path: '/comments',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminGamesRoute = AdminGamesRouteImport.update({
+  id: '/games',
+  path: '/games',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminHostingRoute = AdminHostingRouteImport.update({
@@ -536,6 +544,11 @@ const ApiBillingSplatRoute = ApiBillingSplatRouteImport.update({
   path: '/api/billing/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGamesSplatRoute = ApiGamesSplatRouteImport.update({
+  id: '/api/games/$',
+  path: '/api/games/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiHostingSplatRoute = ApiHostingSplatRouteImport.update({
   id: '/api/hosting/$',
   path: '/api/hosting/$',
@@ -579,6 +592,11 @@ const ApiShopSplatRoute = ApiShopSplatRouteImport.update({
 const ApiSslSplatRoute = ApiSslSplatRouteImport.update({
   id: '/api/ssl/$',
   path: '/api/ssl/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlayUSlugRoute = PlayUSlugRouteImport.update({
+  id: '/play/u/$slug',
+  path: '/play/u/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminPostsEditIdRouteRoute = AdminPostsEditIdRouteRouteImport.update({
@@ -647,6 +665,7 @@ export interface FileRoutesByFullPath {
   '/admin/ai-users': typeof AdminAiUsersRoute
   '/admin/billing': typeof AdminBillingRoute
   '/admin/comments': typeof AdminCommentsRoute
+  '/admin/games': typeof AdminGamesRoute
   '/admin/hosting': typeof AdminHostingRoute
   '/admin/muted-users': typeof AdminMutedUsersRoute
   '/admin/oauth-apps': typeof AdminOauthAppsRoute
@@ -690,6 +709,7 @@ export interface FileRoutesByFullPath {
   '/api/ai/relay': typeof ApiAiRelayRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/billing/$': typeof ApiBillingSplatRoute
+  '/api/games/$': typeof ApiGamesSplatRoute
   '/api/hosting/$': typeof ApiHostingSplatRoute
   '/api/hosting/status': typeof ApiHostingStatusRoute
   '/api/oauth/apps': typeof ApiOauthAppsRoute
@@ -699,6 +719,7 @@ export interface FileRoutesByFullPath {
   '/api/oauth/userinfo': typeof ApiOauthUserinfoRoute
   '/api/shop/$': typeof ApiShopSplatRoute
   '/api/ssl/$': typeof ApiSslSplatRoute
+  '/play/u/$slug': typeof PlayUSlugRoute
   '/moments/': typeof PublicMomentsIndexRoute
   '/admin/access/': typeof AdminAccessIndexRoute
   '/admin/friend-links/': typeof AdminFriendLinksIndexRoute
@@ -742,6 +763,7 @@ export interface FileRoutesByTo {
   '/admin/ai-users': typeof AdminAiUsersRoute
   '/admin/billing': typeof AdminBillingRoute
   '/admin/comments': typeof AdminCommentsRoute
+  '/admin/games': typeof AdminGamesRoute
   '/admin/hosting': typeof AdminHostingRoute
   '/admin/muted-users': typeof AdminMutedUsersRoute
   '/admin/oauth-apps': typeof AdminOauthAppsRoute
@@ -785,6 +807,7 @@ export interface FileRoutesByTo {
   '/api/ai/relay': typeof ApiAiRelayRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/billing/$': typeof ApiBillingSplatRoute
+  '/api/games/$': typeof ApiGamesSplatRoute
   '/api/hosting/$': typeof ApiHostingSplatRoute
   '/api/hosting/status': typeof ApiHostingStatusRoute
   '/api/oauth/apps': typeof ApiOauthAppsRoute
@@ -794,6 +817,7 @@ export interface FileRoutesByTo {
   '/api/oauth/userinfo': typeof ApiOauthUserinfoRoute
   '/api/shop/$': typeof ApiShopSplatRoute
   '/api/ssl/$': typeof ApiSslSplatRoute
+  '/play/u/$slug': typeof PlayUSlugRoute
   '/moments': typeof PublicMomentsIndexRoute
   '/admin/access': typeof AdminAccessIndexRoute
   '/admin/friend-links': typeof AdminFriendLinksIndexRoute
@@ -843,6 +867,7 @@ export interface FileRoutesById {
   '/admin/ai-users': typeof AdminAiUsersRoute
   '/admin/billing': typeof AdminBillingRoute
   '/admin/comments': typeof AdminCommentsRoute
+  '/admin/games': typeof AdminGamesRoute
   '/admin/hosting': typeof AdminHostingRoute
   '/admin/muted-users': typeof AdminMutedUsersRoute
   '/admin/oauth-apps': typeof AdminOauthAppsRoute
@@ -887,6 +912,7 @@ export interface FileRoutesById {
   '/api/ai/relay': typeof ApiAiRelayRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/billing/$': typeof ApiBillingSplatRoute
+  '/api/games/$': typeof ApiGamesSplatRoute
   '/api/hosting/$': typeof ApiHostingSplatRoute
   '/api/hosting/status': typeof ApiHostingStatusRoute
   '/api/oauth/apps': typeof ApiOauthAppsRoute
@@ -896,6 +922,7 @@ export interface FileRoutesById {
   '/api/oauth/userinfo': typeof ApiOauthUserinfoRoute
   '/api/shop/$': typeof ApiShopSplatRoute
   '/api/ssl/$': typeof ApiSslSplatRoute
+  '/play/u/$slug': typeof PlayUSlugRoute
   '/_public/moments/': typeof PublicMomentsIndexRoute
   '/admin/access/': typeof AdminAccessIndexRoute
   '/admin/friend-links/': typeof AdminFriendLinksIndexRoute
@@ -945,6 +972,7 @@ export interface FileRouteTypes {
     | '/admin/ai-users'
     | '/admin/billing'
     | '/admin/comments'
+    | '/admin/games'
     | '/admin/hosting'
     | '/admin/muted-users'
     | '/admin/oauth-apps'
@@ -988,6 +1016,7 @@ export interface FileRouteTypes {
     | '/api/ai/relay'
     | '/api/auth/$'
     | '/api/billing/$'
+    | '/api/games/$'
     | '/api/hosting/$'
     | '/api/hosting/status'
     | '/api/oauth/apps'
@@ -997,6 +1026,7 @@ export interface FileRouteTypes {
     | '/api/oauth/userinfo'
     | '/api/shop/$'
     | '/api/ssl/$'
+    | '/play/u/$slug'
     | '/moments/'
     | '/admin/access/'
     | '/admin/friend-links/'
@@ -1040,6 +1070,7 @@ export interface FileRouteTypes {
     | '/admin/ai-users'
     | '/admin/billing'
     | '/admin/comments'
+    | '/admin/games'
     | '/admin/hosting'
     | '/admin/muted-users'
     | '/admin/oauth-apps'
@@ -1083,6 +1114,7 @@ export interface FileRouteTypes {
     | '/api/ai/relay'
     | '/api/auth/$'
     | '/api/billing/$'
+    | '/api/games/$'
     | '/api/hosting/$'
     | '/api/hosting/status'
     | '/api/oauth/apps'
@@ -1092,6 +1124,7 @@ export interface FileRouteTypes {
     | '/api/oauth/userinfo'
     | '/api/shop/$'
     | '/api/ssl/$'
+    | '/play/u/$slug'
     | '/moments'
     | '/admin/access'
     | '/admin/friend-links'
@@ -1140,6 +1173,7 @@ export interface FileRouteTypes {
     | '/admin/ai-users'
     | '/admin/billing'
     | '/admin/comments'
+    | '/admin/games'
     | '/admin/hosting'
     | '/admin/muted-users'
     | '/admin/oauth-apps'
@@ -1184,6 +1218,7 @@ export interface FileRouteTypes {
     | '/api/ai/relay'
     | '/api/auth/$'
     | '/api/billing/$'
+    | '/api/games/$'
     | '/api/hosting/$'
     | '/api/hosting/status'
     | '/api/oauth/apps'
@@ -1193,6 +1228,7 @@ export interface FileRouteTypes {
     | '/api/oauth/userinfo'
     | '/api/shop/$'
     | '/api/ssl/$'
+    | '/play/u/$slug'
     | '/_public/moments/'
     | '/admin/access/'
     | '/admin/friend-links/'
@@ -1235,6 +1271,7 @@ export interface RootRouteChildren {
   ApiAiQuotaRoute: typeof ApiAiQuotaRoute
   ApiAiRelayRoute: typeof ApiAiRelayRoute
   ApiBillingSplatRoute: typeof ApiBillingSplatRoute
+  ApiGamesSplatRoute: typeof ApiGamesSplatRoute
   ApiHostingSplatRoute: typeof ApiHostingSplatRoute
   ApiHostingStatusRoute: typeof ApiHostingStatusRoute
   ApiOauthAppsRoute: typeof ApiOauthAppsRoute
@@ -1244,6 +1281,7 @@ export interface RootRouteChildren {
   ApiOauthUserinfoRoute: typeof ApiOauthUserinfoRoute
   ApiShopSplatRoute: typeof ApiShopSplatRoute
   ApiSslSplatRoute: typeof ApiSslSplatRoute
+  PlayUSlugRoute: typeof PlayUSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1491,6 +1529,13 @@ declare module '@tanstack/react-router' {
       path: '/comments'
       fullPath: '/admin/comments'
       preLoaderRoute: typeof AdminCommentsRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/games': {
+      id: '/admin/games'
+      path: '/games'
+      fullPath: '/admin/games'
+      preLoaderRoute: typeof AdminGamesRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/admin/hosting': {
@@ -1843,6 +1888,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBillingSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/games/$': {
+      id: '/api/games/$'
+      path: '/api/games/$'
+      fullPath: '/api/games/$'
+      preLoaderRoute: typeof ApiGamesSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/hosting/$': {
       id: '/api/hosting/$'
       path: '/api/hosting/$'
@@ -1904,6 +1956,13 @@ declare module '@tanstack/react-router' {
       path: '/api/ssl/$'
       fullPath: '/api/ssl/$'
       preLoaderRoute: typeof ApiSslSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/play/u/$slug': {
+      id: '/play/u/$slug'
+      path: '/play/u/$slug'
+      fullPath: '/play/u/$slug'
+      preLoaderRoute: typeof PlayUSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/posts/edit/$id': {
@@ -2119,6 +2178,7 @@ interface AdminRouteRouteChildren {
   AdminAiUsersRoute: typeof AdminAiUsersRoute
   AdminBillingRoute: typeof AdminBillingRoute
   AdminCommentsRoute: typeof AdminCommentsRoute
+  AdminGamesRoute: typeof AdminGamesRoute
   AdminHostingRoute: typeof AdminHostingRoute
   AdminMutedUsersRoute: typeof AdminMutedUsersRoute
   AdminOauthAppsRoute: typeof AdminOauthAppsRoute
@@ -2138,6 +2198,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminAiUsersRoute: AdminAiUsersRoute,
   AdminBillingRoute: AdminBillingRoute,
   AdminCommentsRoute: AdminCommentsRoute,
+  AdminGamesRoute: AdminGamesRoute,
   AdminHostingRoute: AdminHostingRoute,
   AdminMutedUsersRoute: AdminMutedUsersRoute,
   AdminOauthAppsRoute: AdminOauthAppsRoute,
@@ -2216,6 +2277,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiQuotaRoute: ApiAiQuotaRoute,
   ApiAiRelayRoute: ApiAiRelayRoute,
   ApiBillingSplatRoute: ApiBillingSplatRoute,
+  ApiGamesSplatRoute: ApiGamesSplatRoute,
   ApiHostingSplatRoute: ApiHostingSplatRoute,
   ApiHostingStatusRoute: ApiHostingStatusRoute,
   ApiOauthAppsRoute: ApiOauthAppsRoute,
@@ -2225,6 +2287,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOauthUserinfoRoute: ApiOauthUserinfoRoute,
   ApiShopSplatRoute: ApiShopSplatRoute,
   ApiSslSplatRoute: ApiSslSplatRoute,
+  PlayUSlugRoute: PlayUSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

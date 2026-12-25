@@ -2,6 +2,7 @@ import {
   AppWindow,
   CreditCard,
   FileText,
+  Gamepad2,
   Globe,
   Image as ImageIcon,
   KeyRound,
@@ -113,6 +114,13 @@ export const ADMIN_NAV: ReadonlyArray<AdminNavGroup> = [
         prefix: "/admin/hosting",
         label: () => m.admin_sidebar_hosting(),
         icon: Globe,
+      },
+      {
+        id: "games",
+        to: "/admin/games",
+        prefix: "/admin/games",
+        label: () => m.games_title(),
+        icon: Gamepad2,
       },
       {
         id: "billing",

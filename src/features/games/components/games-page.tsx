@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { getLocale } from "@/paraglide/runtime";
 import { GAMES, gameText, gamesCopy } from "../games-data";
+import { SubmitPanel, useUserGames, userGameArt } from "./submit-panel";
 import "./games.css";
 
 /**
@@ -11,6 +12,7 @@ import "./games.css";
 export function GamesPage() {
   const locale = getLocale();
   const copy = gamesCopy(locale);
+  const userGames = useUserGames();
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -72,7 +74,34 @@ export function GamesPage() {
             </article>
           );
         })}
+        {userGames.map((game) => {
+          const art = userGameArt(game.slug);
+          return (
+            <article className="gm-card" key={game.slug}>
+              <a
+                className="gm-art"
+                href={`/games/${game.slug}`}
+                style={{
+                  background: `linear-gradient(135deg, ${art.from}, ${art.to})`,
+                }}
+                aria-label={game.name}
+              >
+                <span>{game.name.slice(0, 4)}</span>
+              </a>
+              <div className="gm-card-body">
+                <h2>{game.name}</h2>
+                <p>{game.line}</p>
+                <p className="gm-controls">{copy.byAuthor(game.author)}</p>
+                <a className="gm-btn" href={`/games/${game.slug}`}>
+                  {copy.play}
+                </a>
+              </div>
+            </article>
+          );
+        })}
       </section>
+
+      <SubmitPanel />
 
       <p className="gm-footnote">{copy.footNote}</p>
     </div>

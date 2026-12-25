@@ -5,7 +5,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { GithubIcon } from "@/components/common/brand-icon";
+import { GithubIcon, GoogleIcon } from "@/components/common/brand-icon";
 import type { useLoginForm } from "../hooks/use-login-form";
 import type { useSocialLogin } from "../hooks/use-social-login";
 import { Callout } from "@/components/ui/callout";
@@ -68,14 +68,29 @@ export function LoginPage({
             size="lg"
             onClick={socialLogin.handleGithubLogin}
             disabled={busy}
-            loading={socialLogin.isLoading}
+            loading={socialLogin.loadingProvider === "github"}
             icon={<GithubIcon size={18} />}
             className="auth-action"
           >
-            {socialLogin.isLoading
+            {socialLogin.loadingProvider === "github"
               ? m.login_social_connecting()
               : m.login_github_continue()}
           </Button>
+          {socialLogin.googleConfigured && (
+            <Button
+              variant="regular"
+              size="lg"
+              onClick={socialLogin.handleGoogleLogin}
+              disabled={busy}
+              loading={socialLogin.loadingProvider === "google"}
+              icon={<GoogleIcon size={18} />}
+              className="auth-action"
+            >
+              {socialLogin.loadingProvider === "google"
+                ? m.login_social_connecting()
+                : m.login_google_continue()}
+            </Button>
+          )}
           {socialLogin.errorMessage && (
             <StatusText error>{socialLogin.errorMessage}</StatusText>
           )}

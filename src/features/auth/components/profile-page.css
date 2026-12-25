@@ -1,54 +1,207 @@
 .account-page {
+  --account-accent: #b5502a;
+  --account-hair: color-mix(in srgb, var(--fuwari-fg) 8%, transparent);
   width: 100%;
   max-width: 840px;
   margin-inline: auto;
   padding: 32px;
   color: var(--fuwari-fg);
 }
-.account-profile {
-  display: grid;
-  grid-template-columns: 136px minmax(0, 1fr);
-  gap: 32px;
-  padding: 0 20px 30px;
-}
-.account-avatar-preview {
+.account-tabs {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
+  gap: 4px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--account-hair);
+  scrollbar-width: none;
+}
+.account-tabs::-webkit-scrollbar {
+  display: none;
+}
+.account-tab {
+  flex: none;
+  min-height: 44px;
+  padding: 10px 14px;
+  font-size: 15px;
   color: var(--fuwari-fg-50);
-  font-size: 13px;
-  padding-top: 4px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  white-space: nowrap;
+}
+.account-tab[data-active] {
+  color: var(--account-accent);
+  font-weight: 600;
+  border-bottom-color: var(--account-accent);
+}
+.account-identity {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 28px 4px 24px;
+  border-bottom: 1px solid var(--account-hair);
+  overflow: hidden;
+}
+.account-avatar-wrap {
+  position: relative;
+  flex: none;
 }
 .account-avatar {
   display: grid;
   place-items: center;
-  width: 112px;
-  height: 112px;
+  width: 76px;
+  height: 76px;
   border-radius: 50%;
   overflow: hidden;
-  background: var(--theme-tonal-bg);
-  color: var(--theme-accent);
+  background: var(--account-accent);
+  color: #fff7f0;
+  font-size: 30px;
+  font-weight: 600;
 }
 .account-avatar img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
+.account-avatar-camera {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--fuwari-card-bg, #fffdf8);
+  box-shadow:
+    inset 0 0 0 1px var(--account-hair),
+    0 1px 2px rgba(38, 34, 28, 0.08);
+  color: var(--fuwari-fg);
+}
+.account-identity-text {
+  min-width: 0;
+}
+.account-identity-name {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.account-identity-email {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--fuwari-fg-50);
+  overflow-wrap: anywhere;
+}
+.account-uid {
+  position: absolute;
+  right: 0;
+  bottom: 10px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--account-accent) 22%, transparent);
+  pointer-events: none;
+  user-select: none;
+}
+.account-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-right: 4px;
+}
+.account-group-title {
+  font-size: 17px;
+  font-weight: 700;
+  padding: 26px 4px 6px;
+}
+.account-group-count {
+  font-size: 13px;
+  color: var(--fuwari-fg-50);
+  padding-top: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.account-domain-note {
+  margin: 10px 4px 4px;
+  font-size: 13.5px;
+  color: var(--account-accent);
+}
+.account-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 18px 4px;
+  border-bottom: 1px solid var(--account-hair);
+}
+.account-row-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--account-hair);
+  color: var(--fuwari-fg);
+}
+.account-row-icon-danger {
+  color: #b3402e;
+}
+.account-row-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding-top: 2px;
+}
+.account-row-label {
+  font-size: 15.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.account-row-value {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--fuwari-fg-50);
+  overflow-wrap: anywhere;
+}
+.account-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.account-row-feedback {
+  padding: 10px 4px 0;
+}
+.account-inline-form {
+  display: grid;
+  gap: 14px;
+  padding-top: 10px;
+  max-width: 420px;
+}
+.account-btn-danger {
+  color: #b3402e;
+}
+.account-current-badge {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--account-accent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--account-accent) 35%, transparent);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.account-sessions-note {
+  padding: 14px 4px 0;
+}
 .account-page fieldset {
   display: grid;
   gap: 20px;
   min-width: 0;
-}
-.account-email > span {
-  font-size: 14px;
-  color: var(--fuwari-fg-75);
-  font-weight: 500;
-}
-.account-email p {
-  font-size: 14px;
-  margin-top: 6px;
-  overflow-wrap: anywhere;
 }
 .account-save {
   display: flex;
@@ -63,19 +216,18 @@
     .fuwari-button,
     .fuwari-icon-button
   ):focus-visible {
-  outline: 2px solid var(--theme-accent);
+  outline: 2px solid var(--account-accent);
   outline-offset: 3px;
 }
 .account-setting {
-  border-top: 1px solid
-    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 20%, transparent));
+  border-bottom: 1px solid var(--account-hair);
 }
 .account-setting-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: 24px 20px;
+  padding: 22px 4px;
 }
 .account-setting-row h2 {
   font-size: 16px;
@@ -90,41 +242,18 @@
 .account-password-form {
   display: grid;
   gap: 18px;
-  padding: 0 20px 24px;
+  padding: 0 4px 24px;
 }
 .account-footer {
-  border-top: 1px solid
-    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 20%, transparent));
-  padding: 20px 20px 0;
+  padding: 24px 4px 0;
   display: flex;
   justify-content: center;
-}
-@media (max-width: 639px) {
-  .account-page {
-    padding: 24px var(--theme-standalone-pad-x-narrow, 24px);
-  }
-  .account-profile {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
-    padding: 0 0 24px;
-  }
-  .account-avatar {
-    width: 88px;
-    height: 88px;
-  }
-  .account-setting-row {
-    padding: 22px 0;
-    gap: 16px;
-  }
-  .account-password-form {
-    padding: 0 0 22px;
-  }
 }
 .account-devices-head {
   padding-bottom: 4px;
 }
 .account-devices {
-  padding: 8px 20px 24px;
+  padding: 8px 4px 24px;
 }
 .account-devices > p {
   color: var(--fuwari-fg-50);
@@ -149,10 +278,36 @@
   margin-top: 2px;
 }
 @media (max-width: 639px) {
+  .account-page {
+    padding: 24px var(--theme-standalone-pad-x-narrow, 20px);
+  }
+  .account-tab {
+    padding: 10px 10px;
+    font-size: 14.5px;
+  }
+  .account-avatar {
+    width: 64px;
+    height: 64px;
+    font-size: 26px;
+  }
+  .account-identity-name {
+    font-size: 19px;
+  }
+  .account-uid {
+    font-size: 13px;
+  }
+  .account-row {
+    gap: 12px;
+    padding: 16px 0;
+  }
+  .account-setting-row {
+    padding: 20px 0;
+    gap: 16px;
+  }
+  .account-password-form {
+    padding: 0 0 22px;
+  }
   .account-devices {
     padding: 8px 0 22px;
-  }
-  .account-device-row {
-    gap: 16px;
   }
 }

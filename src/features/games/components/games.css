@@ -312,3 +312,150 @@
     animation-duration: 0.001ms !important;
   }
 }
+
+/* Submit panel + my games */
+.gm-submit {
+  padding: clamp(28px, 5vw, 48px) 0 clamp(36px, 6vw, 64px);
+  border-top: 1px solid var(--gm-hair);
+  text-align: center;
+}
+.gm-submit h2 {
+  margin: 0;
+  font-size: clamp(26px, 4vw, 36px);
+  font-weight: var(--gm-w-strong);
+  letter-spacing: -0.01em;
+}
+.gm-submit-line {
+  margin: 8px 0 0;
+  color: var(--gm-ink-3);
+}
+.gm-form {
+  display: grid;
+  gap: 12px;
+  max-width: 520px;
+  margin: 24px auto 0;
+  text-align: left;
+}
+.gm-input,
+.gm-file {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--gm-surface-1);
+  box-shadow: inset 0 0 0 1px var(--gm-hair-2);
+  color: var(--gm-ink-1);
+  font: inherit;
+  font-size: 16px;
+}
+.gm-input:focus {
+  outline: none;
+  background: var(--gm-surface-2);
+  box-shadow:
+    inset 0 0 0 1px var(--gm-hair-2),
+    0 0 0 3px color-mix(in srgb, var(--gm-accent) 14%, transparent);
+}
+.gm-file {
+  display: block;
+  color: var(--gm-ink-3);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gm-submit-btn {
+  margin-top: 4px;
+  justify-self: center;
+}
+.gm-submit-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.gm-error {
+  color: #d70015;
+  font-size: 14px;
+}
+.gm-mine {
+  max-width: 520px;
+  margin: 32px auto 0;
+  text-align: left;
+}
+.gm-mine h3 {
+  font-size: 17px;
+  font-weight: var(--gm-w-semi);
+}
+.gm-mine-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--gm-hair);
+}
+.gm-mine-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.gm-status {
+  font-size: 13px;
+  color: var(--gm-ink-3);
+}
+.gm-status-approved {
+  color: #248a3d;
+}
+.gm-status-rejected,
+.gm-status-removed {
+  color: #d70015;
+}
+.gm-reason {
+  font-size: 13px;
+  color: var(--gm-ink-4);
+}
+.gm-delete {
+  flex: none;
+  border: 0;
+  background: none;
+  color: #d70015;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.gm-admin-card {
+  margin-bottom: 16px;
+}
+.gm-admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+.gm-admin-actions .gm-btn {
+  margin-top: 8px;
+}
+.gm-btn-ghost {
+  background: var(--gm-surface-3);
+  color: var(--gm-ink-1);
+}
+.gm-btn-danger {
+  background: #d70015;
+  color: #fff;
+}
+.gm-admin-stage {
+  margin-top: 16px;
+}
+
+/* Fullscreen touch: stop the phone browser stealing joystick drags
+   for brightness/volume gestures or page scroll. */
+.gm-stage,
+.gm-frame {
+  touch-action: none;
+  overscroll-behavior: none;
+}
+.gm-frame:fullscreen {
+  touch-action: none;
+  overscroll-behavior: none;
+}

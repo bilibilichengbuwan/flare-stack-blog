@@ -16,6 +16,7 @@ type AuthEmailProps = {
 } & (
   | { type: "sign-in-code"; code: string }
   | { type: "reset-password"; url: string }
+  | { type: "change-email-code"; code: string }
 );
 
 export const AuthEmail = (props: AuthEmailProps) => {
@@ -23,22 +24,30 @@ export const AuthEmail = (props: AuthEmailProps) => {
   const title =
     props.type === "sign-in-code"
       ? m.email_auth_sign_in_code_subject({}, { locale })
-      : m.email_auth_reset_password_subject({}, { locale });
+      : props.type === "change-email-code"
+        ? m.email_auth_change_email_subject({}, { locale })
+        : m.email_auth_reset_password_subject({}, { locale });
 
   return (
     <EmailLayout locale={locale} previewText={title} site={site}>
       <EmailHeading>{title}</EmailHeading>
-      {props.type === "sign-in-code" ? (
+      {props.type === "sign-in-code" || props.type === "change-email-code" ? (
         <>
           <EmailText>
-            {m.email_auth_sign_in_code_desc({}, { locale })}
+            {props.type === "sign-in-code"
+              ? m.email_auth_sign_in_code_desc({}, { locale })
+              : m.email_auth_change_email_desc({}, { locale })}
           </EmailText>
           <EmailCode>{props.code}</EmailCode>
           <EmailNote>
-            {m.email_auth_sign_in_code_expiry({}, { locale })}
+            {props.type === "sign-in-code"
+              ? m.email_auth_sign_in_code_expiry({}, { locale })
+              : m.email_auth_change_email_expiry({}, { locale })}
           </EmailNote>
           <EmailNote>
-            {m.email_auth_sign_in_code_ignore({}, { locale })}
+            {props.type === "sign-in-code"
+              ? m.email_auth_sign_in_code_ignore({}, { locale })
+              : m.email_auth_change_email_ignore({}, { locale })}
           </EmailNote>
         </>
       ) : (

@@ -105,6 +105,8 @@ export function getAuth({ db, env }: { db: DB; env: Env }) {
     BETTER_AUTH_URL,
     LOCALE,
     GITHUB_CLIENT_ID,
+    GOOGLE_CLIENT_ID,
+    GOOGLE_CLIENT_SECRET,
     GITHUB_CLIENT_SECRET,
     ALLOW_FIRST_USER_ADMIN,
   } = serverEnv(env);
@@ -116,6 +118,25 @@ export function getAuth({ db, env }: { db: DB; env: Env }) {
       github: {
         clientId: GITHUB_CLIENT_ID,
         clientSecret: GITHUB_CLIENT_SECRET,
+      },
+      // Google appears only once its OAuth client exists in the Worker
+      // secrets; until then sign-in and linking simply do not offer it.
+      ...(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
+        ? {
+            google: {
+              clientId: GOOGLE_CLIENT_ID,
+              clientSecret: GOOGLE_CLIENT_SECRET,
+            },
+          }
+        : {}),
+    },
+    account: {
+      accountLinking: {
+        enabled: true,
+        // GitHub/Google prove the inbox they carry; a User may link one
+        // whose email differs from the account email.
+        trustedProviders: ["github", "google"],
+        allowDifferentEmails: true,
       },
     },
     emailAndPassword: {

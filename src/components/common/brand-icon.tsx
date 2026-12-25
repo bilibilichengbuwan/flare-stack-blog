@@ -1,5 +1,5 @@
 import type { SVGProps } from "react";
-import { type SimpleIcon, siGithub, siX } from "simple-icons";
+import { type SimpleIcon, siGithub, siGoogle, siX } from "simple-icons";
 
 type BrandIconProps = Omit<SVGProps<SVGSVGElement>, "height" | "width"> & {
   size?: number | string;
@@ -40,4 +40,8 @@ export function GithubIcon(props: BrandIconProps) {
 
 export function XIcon(props: BrandIconProps) {
   return <SimpleBrandIcon icon={siX} {...props} />;
+}
+
+export function GoogleIcon(props: BrandIconProps) {
+  return <SimpleBrandIcon icon={siGoogle} {...props} />;
 }

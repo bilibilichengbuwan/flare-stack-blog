@@ -1255,6 +1255,46 @@
           "path": "/me/password"
         }
       }
+    },
+    "googleConfigured": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/auth/google-configured"
+        }
+      }
+    },
+    "requestEmailChange": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/me/email/change-request"
+        }
+      }
+    },
+    "confirmEmailChange": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/me/email/change-confirm"
+        }
+      }
+    },
+    "deleteAccount": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "DELETE",
+          "path": "/me/account"
+        }
+      }
     }
   }
 }

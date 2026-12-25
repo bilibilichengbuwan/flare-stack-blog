@@ -19,6 +19,9 @@ const serverEnvSchema = z.object({
   BETTER_AUTH_URL: z.url(),
   LOCALE: localeSchema.catch("zh"),
   GITHUB_CLIENT_ID: z.string(),
+  // Google sign-in; both unset = the Google button and linking stay hidden.
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
   GITHUB_CLIENT_SECRET: z.string(),
   DOMAIN: domainSchema,
   ENVIRONMENT: z.enum(["dev", "prod", "test"]).optional(),

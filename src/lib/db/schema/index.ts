@@ -13,3 +13,4 @@ export * from "./hosting.table";
 export * from "./oauth.table";
 export * from "./billing.table";
 export * from "./shop.table";
+export * from "./ssl.table";

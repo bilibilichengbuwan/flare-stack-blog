@@ -33,6 +33,7 @@ import { Route as PublicPricingRouteImport } from './routes/_public/pricing'
 import { Route as PublicPrivacyRouteImport } from './routes/_public/privacy'
 import { Route as PublicSearchRouteImport } from './routes/_public/search'
 import { Route as PublicShopRouteImport } from './routes/_public/shop'
+import { Route as PublicSslRouteImport } from './routes/_public/ssl'
 import { Route as PublicTermsRouteImport } from './routes/_public/terms'
 import { Route as PublicUnsubscribeRouteImport } from './routes/_public/unsubscribe'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
@@ -97,6 +98,7 @@ import { Route as ApiOauthRevokeRouteImport } from './routes/api.oauth.revoke'
 import { Route as ApiOauthTokenRouteImport } from './routes/api.oauth.token'
 import { Route as ApiOauthUserinfoRouteImport } from './routes/api.oauth.userinfo'
 import { Route as ApiShopSplatRouteImport } from './routes/api.shop.$'
+import { Route as ApiSslSplatRouteImport } from './routes/api.ssl.$'
 import { Route as AdminPostsEditIdRouteRouteImport } from './routes/admin/posts/edit.$id/route'
 import { Route as ApiAiChatsIdRouteImport } from './routes/api.ai.chats.$id'
 import { Route as ApiAiFilesIdRouteImport } from './routes/api.ai.files.$id'
@@ -219,6 +221,11 @@ const PublicSearchRoute = PublicSearchRouteImport.update({
 const PublicShopRoute = PublicShopRouteImport.update({
   id: '/shop',
   path: '/shop',
+  getParentRoute: () => PublicRouteRoute,
+} as any)
+const PublicSslRoute = PublicSslRouteImport.update({
+  id: '/ssl',
+  path: '/ssl',
   getParentRoute: () => PublicRouteRoute,
 } as any)
 const PublicTermsRoute = PublicTermsRouteImport.update({
@@ -545,6 +552,11 @@ const ApiShopSplatRoute = ApiShopSplatRouteImport.update({
   path: '/api/shop/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSslSplatRoute = ApiSslSplatRouteImport.update({
+  id: '/api/ssl/$',
+  path: '/api/ssl/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminPostsEditIdRouteRoute = AdminPostsEditIdRouteRouteImport.update({
   id: '/edit/$id',
   path: '/edit/$id',
@@ -602,6 +614,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PublicPrivacyRoute
   '/search': typeof PublicSearchRoute
   '/shop': typeof PublicShopRoute
+  '/ssl': typeof PublicSslRoute
   '/terms': typeof PublicTermsRoute
   '/unsubscribe': typeof PublicUnsubscribeRoute
   '/admin/$': typeof AdminSplatRoute
@@ -657,6 +670,7 @@ export interface FileRoutesByFullPath {
   '/api/oauth/token': typeof ApiOauthTokenRoute
   '/api/oauth/userinfo': typeof ApiOauthUserinfoRoute
   '/api/shop/$': typeof ApiShopSplatRoute
+  '/api/ssl/$': typeof ApiSslSplatRoute
   '/moments/': typeof PublicMomentsIndexRoute
   '/admin/access/': typeof AdminAccessIndexRoute
   '/admin/friend-links/': typeof AdminFriendLinksIndexRoute
@@ -691,6 +705,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PublicPrivacyRoute
   '/search': typeof PublicSearchRoute
   '/shop': typeof PublicShopRoute
+  '/ssl': typeof PublicSslRoute
   '/terms': typeof PublicTermsRoute
   '/unsubscribe': typeof PublicUnsubscribeRoute
   '/admin/$': typeof AdminSplatRoute
@@ -746,6 +761,7 @@ export interface FileRoutesByTo {
   '/api/oauth/token': typeof ApiOauthTokenRoute
   '/api/oauth/userinfo': typeof ApiOauthUserinfoRoute
   '/api/shop/$': typeof ApiShopSplatRoute
+  '/api/ssl/$': typeof ApiSslSplatRoute
   '/moments': typeof PublicMomentsIndexRoute
   '/admin/access': typeof AdminAccessIndexRoute
   '/admin/friend-links': typeof AdminFriendLinksIndexRoute
@@ -786,6 +802,7 @@ export interface FileRoutesById {
   '/_public/privacy': typeof PublicPrivacyRoute
   '/_public/search': typeof PublicSearchRoute
   '/_public/shop': typeof PublicShopRoute
+  '/_public/ssl': typeof PublicSslRoute
   '/_public/terms': typeof PublicTermsRoute
   '/_public/unsubscribe': typeof PublicUnsubscribeRoute
   '/admin/$': typeof AdminSplatRoute
@@ -842,6 +859,7 @@ export interface FileRoutesById {
   '/api/oauth/token': typeof ApiOauthTokenRoute
   '/api/oauth/userinfo': typeof ApiOauthUserinfoRoute
   '/api/shop/$': typeof ApiShopSplatRoute
+  '/api/ssl/$': typeof ApiSslSplatRoute
   '/_public/moments/': typeof PublicMomentsIndexRoute
   '/admin/access/': typeof AdminAccessIndexRoute
   '/admin/friend-links/': typeof AdminFriendLinksIndexRoute
@@ -882,6 +900,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/search'
     | '/shop'
+    | '/ssl'
     | '/terms'
     | '/unsubscribe'
     | '/admin/$'
@@ -937,6 +956,7 @@ export interface FileRouteTypes {
     | '/api/oauth/token'
     | '/api/oauth/userinfo'
     | '/api/shop/$'
+    | '/api/ssl/$'
     | '/moments/'
     | '/admin/access/'
     | '/admin/friend-links/'
@@ -971,6 +991,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/search'
     | '/shop'
+    | '/ssl'
     | '/terms'
     | '/unsubscribe'
     | '/admin/$'
@@ -1026,6 +1047,7 @@ export interface FileRouteTypes {
     | '/api/oauth/token'
     | '/api/oauth/userinfo'
     | '/api/shop/$'
+    | '/api/ssl/$'
     | '/moments'
     | '/admin/access'
     | '/admin/friend-links'
@@ -1065,6 +1087,7 @@ export interface FileRouteTypes {
     | '/_public/privacy'
     | '/_public/search'
     | '/_public/shop'
+    | '/_public/ssl'
     | '/_public/terms'
     | '/_public/unsubscribe'
     | '/admin/$'
@@ -1121,6 +1144,7 @@ export interface FileRouteTypes {
     | '/api/oauth/token'
     | '/api/oauth/userinfo'
     | '/api/shop/$'
+    | '/api/ssl/$'
     | '/_public/moments/'
     | '/admin/access/'
     | '/admin/friend-links/'
@@ -1171,6 +1195,7 @@ export interface RootRouteChildren {
   ApiOauthTokenRoute: typeof ApiOauthTokenRoute
   ApiOauthUserinfoRoute: typeof ApiOauthUserinfoRoute
   ApiShopSplatRoute: typeof ApiShopSplatRoute
+  ApiSslSplatRoute: typeof ApiSslSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1341,6 +1366,13 @@ declare module '@tanstack/react-router' {
       path: '/shop'
       fullPath: '/shop'
       preLoaderRoute: typeof PublicShopRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
+    '/_public/ssl': {
+      id: '/_public/ssl'
+      path: '/ssl'
+      fullPath: '/ssl'
+      preLoaderRoute: typeof PublicSslRouteImport
       parentRoute: typeof PublicRouteRoute
     }
     '/_public/terms': {
@@ -1791,6 +1823,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiShopSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ssl/$': {
+      id: '/api/ssl/$'
+      path: '/api/ssl/$'
+      fullPath: '/api/ssl/$'
+      preLoaderRoute: typeof ApiSslSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/posts/edit/$id': {
       id: '/admin/posts/edit/$id'
       path: '/edit/$id'
@@ -1883,6 +1922,7 @@ interface PublicRouteRouteChildren {
   PublicPrivacyRoute: typeof PublicPrivacyRoute
   PublicSearchRoute: typeof PublicSearchRoute
   PublicShopRoute: typeof PublicShopRoute
+  PublicSslRoute: typeof PublicSslRoute
   PublicTermsRoute: typeof PublicTermsRoute
   PublicUnsubscribeRoute: typeof PublicUnsubscribeRoute
   PublicIndexRoute: typeof PublicIndexRoute
@@ -1907,6 +1947,7 @@ const PublicRouteRouteChildren: PublicRouteRouteChildren = {
   PublicPrivacyRoute: PublicPrivacyRoute,
   PublicSearchRoute: PublicSearchRoute,
   PublicShopRoute: PublicShopRoute,
+  PublicSslRoute: PublicSslRoute,
   PublicTermsRoute: PublicTermsRoute,
   PublicUnsubscribeRoute: PublicUnsubscribeRoute,
   PublicIndexRoute: PublicIndexRoute,
@@ -2099,6 +2140,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOauthTokenRoute: ApiOauthTokenRoute,
   ApiOauthUserinfoRoute: ApiOauthUserinfoRoute,
   ApiShopSplatRoute: ApiShopSplatRoute,
+  ApiSslSplatRoute: ApiSslSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

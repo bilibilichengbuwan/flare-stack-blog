@@ -185,6 +185,17 @@ export function ProfilePage({
           </a>
         </div>
       </section>
+      <section className="account-setting">
+        <div className="account-setting-row">
+          <div>
+            <h2>{m.profile_ssl()}</h2>
+            <p>{m.profile_ssl_desc()}</p>
+          </div>
+          <a className={buttonClass({ variant: "text" })} href="/ssl">
+            {m.profile_ssl_open()}
+          </a>
+        </div>
+      </section>
       <AuthorizedDevices />
       <MyOAuthApps />
       <footer className="account-footer">

@@ -1,0 +1,493 @@
+.ssl-page {
+  padding: 32px var(--theme-panel-pad-x, 32px);
+  max-width: 860px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.ssl-heading {
+  padding-bottom: 24px;
+  border-bottom: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 20%, transparent));
+}
+
+.ssl-heading h1 {
+  position: relative;
+  font-family: var(--theme-heading-font);
+  letter-spacing: var(--theme-heading-tracking);
+  padding-left: 22px;
+  color: var(--fuwari-fg);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0;
+}
+
+.ssl-heading h1::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.18em;
+  height: 0.95em;
+  width: 5px;
+  border-radius: 4px;
+  background: var(--theme-accent);
+}
+
+.ssl-heading p {
+  color: var(--fuwari-fg-50);
+  font-size: 15px;
+  line-height: 1.7;
+  padding-left: 22px;
+  margin: 10px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.ssl-facts {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  padding: 0 0 0 22px;
+  margin: 18px 0 0;
+}
+
+.ssl-facts li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ssl-facts strong {
+  color: var(--fuwari-fg);
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ssl-facts span {
+  color: var(--fuwari-fg-50);
+  font-size: 13px;
+}
+
+.ssl-notice {
+  margin: 18px 0 0;
+  color: var(--fuwari-fg-75);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.ssl-steps {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  padding: 0;
+  margin: 26px 0 0;
+}
+
+.ssl-steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fuwari-fg-50);
+  font-size: 14.5px;
+}
+
+.ssl-steps li span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 35%, transparent));
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
+.ssl-steps li[data-active] {
+  color: var(--fuwari-fg);
+  font-weight: 600;
+}
+
+.ssl-steps li[data-active] span {
+  border-color: var(--theme-accent);
+  color: var(--theme-accent);
+}
+
+.ssl-panel {
+  margin-top: 20px;
+  border: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 20%, transparent));
+  border-radius: 14px;
+  padding: 22px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.ssl-panel h2 {
+  color: var(--fuwari-fg);
+  font-size: 18px;
+  margin: 0 0 10px;
+}
+
+.ssl-panel > p {
+  color: var(--fuwari-fg-75);
+  font-size: 15px;
+  line-height: 1.7;
+  margin: 0 0 16px;
+  overflow-wrap: anywhere;
+}
+
+.ssl-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.ssl-field > span {
+  color: var(--fuwari-fg);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ssl-field small {
+  color: var(--fuwari-fg-50);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.ssl-field textarea,
+.ssl-field select {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 30%, transparent));
+  border-radius: 10px;
+  background: transparent;
+  color: var(--fuwari-fg);
+  font-size: 15px;
+  padding: 10px 12px;
+  font-family: inherit;
+}
+
+.ssl-field textarea {
+  resize: vertical;
+  line-height: 1.6;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 14px;
+}
+
+.ssl-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.ssl-check {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  margin: 18px 0;
+  color: var(--fuwari-fg-75);
+  font-size: 14px;
+  line-height: 1.6;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.ssl-check input {
+  margin-top: 3px;
+  flex: none;
+}
+
+.ssl-error {
+  color: #c0392b;
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+
+.ssl-hint {
+  color: var(--fuwari-fg-50);
+  font-size: 14px;
+  line-height: 1.7;
+  margin: 12px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.ssl-challenge {
+  border-top: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 16%, transparent));
+  padding: 14px 0 4px;
+  margin-top: 14px;
+  min-width: 0;
+}
+
+.ssl-challenge-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.ssl-challenge-head strong {
+  color: var(--fuwari-fg);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.ssl-badge {
+  font-size: 12px;
+  color: var(--theme-accent);
+  border: 1px solid var(--theme-accent);
+  border-radius: 999px;
+  padding: 1px 9px;
+  white-space: nowrap;
+}
+
+.ssl-badge[data-warn] {
+  color: #c0392b;
+  border-color: #c0392b;
+}
+
+.ssl-copy-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+  min-width: 0;
+}
+
+.ssl-copy-label {
+  color: var(--fuwari-fg-50);
+  font-size: 13px;
+  flex: none;
+}
+
+.ssl-copy-row code {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 13px;
+  color: var(--fuwari-fg);
+  background: color-mix(in srgb, var(--fuwari-fg-50) 10%, transparent);
+  border-radius: 8px;
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.ssl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 18px;
+}
+
+.ssl-actions--small {
+  margin-top: 12px;
+  gap: 8px;
+}
+
+.ssl-meta {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ssl-meta > div {
+  display: flex;
+  gap: 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 14%, transparent));
+  min-width: 0;
+}
+
+.ssl-meta dt {
+  color: var(--fuwari-fg-50);
+  font-size: 14px;
+  flex: 0 0 84px;
+}
+
+.ssl-meta dd {
+  margin: 0;
+  color: var(--fuwari-fg);
+  font-size: 14.5px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.ssl-deploy-title {
+  color: var(--fuwari-fg);
+  font-size: 16px;
+  margin: 28px 0 12px;
+}
+
+.ssl-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ssl-tabs button {
+  border: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 25%, transparent));
+  background: none;
+  color: var(--fuwari-fg-75);
+  border-radius: 9px;
+  padding: 7px 14px;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.ssl-tabs button[data-active] {
+  border-color: var(--theme-accent);
+  color: var(--theme-accent);
+}
+
+.ssl-deploy {
+  margin-top: 14px;
+  min-width: 0;
+}
+
+.ssl-deploy pre {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--fuwari-fg);
+  background: color-mix(in srgb, var(--fuwari-fg-50) 10%, transparent);
+  border-radius: 10px;
+  padding: 14px;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ssl-deploy p {
+  color: var(--fuwari-fg-50);
+  font-size: 13.5px;
+  line-height: 1.7;
+  margin: 10px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.ssl-mine {
+  margin-top: 36px;
+}
+
+.ssl-mine h2,
+.ssl-faq h2 {
+  color: var(--fuwari-fg);
+  font-size: 18px;
+  margin: 0 0 6px;
+}
+
+.ssl-orders {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ssl-orders > li {
+  border-bottom: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 16%, transparent));
+  padding: 16px 2px;
+  min-width: 0;
+}
+
+.ssl-order-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ssl-order-main strong {
+  color: var(--fuwari-fg);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.ssl-order-meta {
+  color: var(--fuwari-fg-50);
+  font-size: 13.5px;
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.ssl-confirm {
+  color: var(--fuwari-fg-75);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+.ssl-faq {
+  margin-top: 36px;
+  border-top: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 16%, transparent));
+  padding-top: 22px;
+}
+
+.ssl-faq details {
+  border-bottom: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 12%, transparent));
+  padding: 4px 0;
+}
+
+.ssl-faq summary {
+  cursor: pointer;
+  color: var(--fuwari-fg);
+  font-size: 15px;
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+
+.ssl-faq details p {
+  color: var(--fuwari-fg-50);
+  font-size: 14px;
+  line-height: 1.75;
+  margin: 0 0 14px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .ssl-page {
+    padding: 24px 18px;
+  }
+
+  .ssl-heading h1 {
+    font-size: 26px;
+  }
+
+  .ssl-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ssl-panel {
+    padding: 18px 16px;
+  }
+
+  .ssl-copy-row {
+    flex-wrap: wrap;
+  }
+
+  .ssl-copy-row code {
+    flex-basis: calc(100% - 44px);
+  }
+}

@@ -147,6 +147,12 @@ function PublicLayout() {
       href: "/hosting",
       external: false,
     },
+    {
+      id: "ssl",
+      label: m.nav_ssl(),
+      href: "/ssl",
+      external: false,
+    },
     // The built-in shop, as a group under Free Hosting in the sidebar
     // menu (like the custom 项目集 group): the shop itself and the
     // reader's order lookup.

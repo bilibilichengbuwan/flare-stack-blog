@@ -1,92 +1,235 @@
+/*
+ * Shop admin: the Admin workbench language (admin-variables.css) — sections
+ * are AdminFormSection cards, rows are AdminFormRow, controls come from
+ * src/components/ui. This file only lays out what those don't: the stats
+ * line, the save bar, and the product/order/coupon/category lists.
+ */
 .shop-admin {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
+  min-width: 0;
+  max-width: var(--admin-form-max);
+}
+.shop-admin .admin-form-section {
+  max-width: none;
+}
+.shop-admin .admin-form-section + .admin-form-section {
+  margin-top: 0;
+}
+.shop-admin-product-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   min-width: 0;
 }
+
+.shop-admin-front-link {
+  font-size: var(--admin-text-small);
+  line-height: var(--admin-leading-small);
+  color: var(--admin-fg-2);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.shop-admin-front-link:hover {
+  color: var(--admin-fg);
+}
+
+/* One quiet line of numbers under the head, not four boxes. */
 .shop-admin-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: var(--admin-text-small);
+  line-height: var(--admin-leading-small);
+  color: var(--admin-fg-3);
 }
-.shop-admin-stat {
-  border: 1px solid var(--admin-border, #ddd);
-  border-radius: 12px;
-  padding: 12px 16px;
-  min-width: 110px;
+.shop-admin-stats b {
+  font-weight: 620;
+  color: var(--admin-fg);
 }
-.shop-admin-stat b {
-  display: block;
-  font-size: 20px;
+.shop-admin-stats span {
+  opacity: 0.5;
 }
-.shop-admin-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+
+.shop-admin-notice {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--admin-radius-control);
+  font-size: var(--admin-text-small);
+  line-height: var(--admin-leading-small);
+  overflow-wrap: anywhere;
 }
-.shop-admin-form {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
-  border: 1px solid var(--admin-border, #ddd);
-  border-radius: 12px;
-  padding: 16px;
+.shop-admin-notice[data-tone="error"] {
+  color: var(--admin-danger-text);
+  background: var(--fuwari-danger-bg);
 }
-.shop-admin-form label {
+.shop-admin-notice[data-tone="ok"] {
+  color: var(--admin-leaf-text);
+  background: var(--fuwari-success-bg);
+}
+
+.shop-admin-muted {
+  margin: 0;
+  font-size: var(--admin-text-small);
+  line-height: var(--admin-leading-small);
+  color: var(--admin-fg-3);
+  overflow-wrap: anywhere;
+}
+.shop-admin-pre {
+  white-space: pre-wrap;
+}
+.shop-admin-empty {
+  margin: 0;
+  padding: 14px 0 18px;
+  font-size: var(--admin-text-small);
+  line-height: var(--admin-leading-small);
+  color: var(--admin-fg-3);
+}
+
+/* Cover URL with its preview under it. */
+.shop-admin-cover {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 14px;
+  gap: 8px;
   min-width: 0;
 }
-.shop-admin-form .wide {
-  grid-column: 1 / -1;
+.shop-admin-cover img {
+  width: 96px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: var(--admin-radius-control);
+  box-shadow: 0 0 0 1px var(--admin-line);
 }
-.shop-admin-form input,
-.shop-admin-form select,
-.shop-admin-form textarea {
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--admin-border, #ccc);
-  background: transparent;
-  color: inherit;
-  font-size: 14px;
-  box-sizing: border-box;
-  width: 100%;
+
+/* 最少 – 最多 on one line; each field keeps a usable width on a phone. */
+.shop-admin-pair {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.shop-admin-pair > * {
+  min-width: 0;
+}
+.shop-admin-pair span {
+  flex-shrink: 0;
+  color: var(--admin-fg-3);
+}
+
+/* The product form's save row sticks to the bottom of the scroller. */
+.shop-admin-savebar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border-radius: var(--admin-radius-card);
+  background: var(--admin-surface);
+  box-shadow:
+    0 0 0 1px var(--admin-line),
+    var(--admin-shadow-raised);
+}
+
+/* Lists inside a section: hairlines between rows, no nested boxes. */
+.shop-admin-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 .shop-admin-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
   align-items: center;
-  justify-content: space-between;
-  border: 1px solid var(--admin-border, #ddd);
-  border-radius: 12px;
-  padding: 12px 16px;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--admin-line);
   min-width: 0;
 }
-.shop-admin-row .grow {
-  flex: 1 1 240px;
+.shop-admin-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 16px;
+}
+.shop-admin-row[data-block] {
+  align-items: flex-start;
+}
+.shop-admin-row-main {
+  flex: 1 1 180px;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.shop-admin-row-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: var(--admin-text-body);
+  line-height: var(--admin-leading-body);
   overflow-wrap: anywhere;
 }
-.shop-admin-muted {
-  opacity: 0.65;
-  font-size: 13px;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
+.shop-admin-row-title strong {
+  font-weight: 600;
+}
+.shop-admin-row-title [data-status="active"] {
+  color: var(--admin-leaf-text);
+  font-size: var(--admin-text-small);
+}
+.shop-admin-row-title [data-status="draft"] {
+  color: var(--admin-fg-3);
+  font-size: var(--admin-text-small);
+}
+.shop-admin-row-title [data-status="inactive"] {
+  color: var(--admin-danger-text);
+  font-size: var(--admin-text-small);
+}
+.shop-admin-thumb {
+  flex-shrink: 0;
+  width: 48px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--admin-line);
+}
+.shop-admin-thumb[data-empty] {
+  background: var(--admin-sunken);
 }
 .shop-admin-actions {
   display: flex;
   flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+/* Shipping inputs under an order, wrapping on a phone. */
+.shop-admin-ship {
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+  margin-top: 8px;
 }
-.shop-admin-error {
-  color: #d33;
-  font-size: 14px;
+.shop-admin-ship > * {
+  flex: 1 1 160px;
+  min-width: 0;
 }
-.shop-admin-ok {
-  color: #1a7f37;
-  font-size: 14px;
+
+/* Phone (Via): section padding gives the fields their width back. */
+@media (max-width: 560px) {
+  .shop-admin .admin-form-section {
+    padding-inline: 16px;
+  }
+  .shop-admin-row {
+    flex-wrap: wrap;
+  }
+  .shop-admin-actions {
+    margin-left: auto;
+  }
 }

@@ -110,7 +110,7 @@ const ZH = {
     ],
     [
       "以前在 freessl 独立站申请的证书呢？",
-      "老站 freessl.chengbuwan.com 还开着，以前的证书在那边照常下载。博客这边是新入口，证书归到博客账号下，之后申请和续期都在这里就行。",
+      "老站已经关了，以前的证书都迁到了这里，登录原账号在「我的证书」里照常下载和续期。",
     ],
   ] as Array<[string, string]>,
 };
@@ -230,7 +230,7 @@ const EN: SslCopy = {
     ],
     [
       "What about certificates from the old freessl site?",
-      "freessl.chengbuwan.com is still up and old certificates can be downloaded there as before. This page is the new entrance, tied to your blog account; apply and renew here from now on.",
+      "The old site is retired and its certificates were migrated here. Sign in with the same account and download or renew them under My certificates.",
     ],
   ],
 };

@@ -91,7 +91,18 @@ export class App extends WorkerEntrypoint<Env, AppProps> {
 }
 
 export default {
-  async fetch(request, _env, ctx) {
+  async fetch(request, env, ctx) {
+    // ACME HTTP-01 validation for blog-issued certificates.
+    const acmeMatch = new URL(request.url).pathname.match(
+      /^\/\.well-known\/acme-challenge\/([A-Za-z0-9_-]{16,})$/,
+    );
+    if (acmeMatch && request.method === "GET") {
+      const { serveAcmeHttpChallenge } =
+        await import("@/features/ssl/acme.server");
+      const challenge = await serveAcmeHttpChallenge(env, acmeMatch[1]);
+      if (challenge) return challenge;
+      return new Response("challenge not found", { status: 404 });
+    }
     // Scanner probes would each cost an SSR render, so answer them here.
     if (!isRoutedPath(new URL(request.url).pathname)) {
       return applySecurityHeaders(request, probeNotFoundResponse(request));
@@ -149,6 +160,9 @@ export default {
     await runSslMaintenance(env, (slug, token, content) =>
       originChallenge(env, slug, token, content),
     );
+    // Free SSL ACME orders: purge expired/invalid/stale records.
+    const { runAcmeCleanup } = await import("@/features/ssl/acme.server");
+    await runAcmeCleanup(env).catch(() => undefined);
     // OAuth reclaim: sync plan_suspended for apps whose owner's
     // Plus/Pro lapsed (past the 7-day grace) or downgraded.
     const { runOAuthPlanMaintenance } =

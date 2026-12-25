@@ -9,26 +9,29 @@ import {
   sslBackoffMs,
 } from "./hosting-guard.server";
 import {
+  checkAcmeOrder,
+  createAcmeOrder,
+  loadAcmeOrder,
+} from "@/features/ssl/acme.server";
+import {
   edgeOneApplyFreeCert,
   edgeOneCertState,
   edgeOneConfigured,
 } from "./hosting-edgeone.server";
 
 /**
- * Custom-domain SSL via the owner's freessl service (ACME client Worker).
- * Flow: panel generates key+CSR -> freessl order (dns-01) -> panel shows
+ * Custom-domain SSL via the blog's own ACME client (features/ssl).
+ * Flow: panel generates key+CSR -> ACME order (dns-01) -> panel shows
  * the _acme-challenge TXT record for the user to add at their DNS host
  * (issuance must NOT depend on pointing the domain at us: Cloudflare
  * does not serve Hosts that are not onboarded to a zone, so a CNAME to
  * the de5 hosting domain returns error 1001 / TLS failure) -> TXT seen
- * via DoH -> freessl check triggers CA validation -> issued cert polled
+ * via DoH -> ACME check triggers CA validation -> issued cert polled
  * back and stored here (private key AES-GCM encrypted in D1). The TLS
  * termination machine (pending) pulls domain->cert mapping through the
  * internal cert-sync endpoint; until it exists status reads "issued"
  * and the panel says HTTPS takes effect once it is connected.
  */
-
-const FREESSL_BASE = "https://freessl.chengbuwan.com";
 
 export type SslStatus =
   | "none"
@@ -191,35 +194,6 @@ export async function decryptText(env: Env, blob: string): Promise<string> {
   return new TextDecoder().decode(pt);
 }
 
-// --- freessl internal API ---
-async function freessl(
-  env: Env,
-  method: string,
-  path: string,
-  body?: unknown,
-): Promise<{ status: number; data: Record<string, unknown> }> {
-  const token = serverEnv(env).FREESSL_INTERNAL_TOKEN;
-  if (!token) return { status: 503, data: { error: "SSL 服务未配置。" } };
-  try {
-    const res = await fetch(`${FREESSL_BASE}${path}`, {
-      method,
-      headers: {
-        "content-type": "application/json",
-        "x-internal-token": token,
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(30_000),
-    });
-    const data = (await res.json().catch(() => ({}))) as Record<
-      string,
-      unknown
-    >;
-    return { status: res.status, data };
-  } catch {
-    return { status: 503, data: { error: "SSL 服务暂时连不上。" } };
-  }
-}
-
 type CertRow = typeof hostedSiteCert.$inferSelect;
 
 export function sslPayload(row: CertRow | null | undefined) {
@@ -283,7 +257,7 @@ interface SslBackoff {
 
 /**
  * CA-order failure backoff, stored per site in hosting_meta. Every
- * failed order (freessl or EdgeOne, at order time or at validation)
+ * failed order (ACME or EdgeOne, at order time or at validation)
  * pushes the next allowed attempt out (15m doubling to 24h), so a
  * user mashing retry — or the daily cron — cannot burn CA quota
  * (Let's Encrypt duplicate/failed-validation limits) in a loop.
@@ -368,7 +342,7 @@ export async function startSslIssuance(
     };
   }
   // Domains inside our EdgeOne zone: API applies + deploys the free
-  // cert with automatic validation. Other custom domains: freessl.
+  // cert with automatic validation. Other custom domains: ACME dns-01.
   if (
     edgeOneConfigured(env) &&
     (site.customDomain === "chengbuwan.xyz" ||
@@ -397,28 +371,24 @@ export async function startSslIssuance(
         };
   }
   const { csrB64, keyPem } = await createCsrAndKey(site.customDomain);
-  const order = await freessl(env, "POST", "/api/orders", {
-    domains: [site.customDomain],
-    ca: "letsencrypt",
-    method: "dns01",
-    key_type: "ec256",
-    csr_b64: csrB64,
-  });
-  const orderObj = order.data.order as { id?: string } | undefined;
-  const challenges = (order.data.challenges ?? []) as Array<{
-    name?: string;
-    value?: string;
-  }>;
-  if (
-    order.status !== 200 ||
-    !orderObj?.id ||
-    !challenges[0]?.name ||
-    !challenges[0]?.value
-  ) {
-    const message =
-      typeof order.data.error === "string"
-        ? order.data.error
-        : "SSL 下单失败，稍后再试。";
+  let created: Awaited<ReturnType<typeof createAcmeOrder>> | null = null;
+  let createError: string | null = null;
+  try {
+    created = await createAcmeOrder(env, {
+      domains: [site.customDomain],
+      ca: "letsencrypt",
+      method: "dns01",
+      keyType: "ec256",
+      csrB64,
+    });
+  } catch (error) {
+    createError =
+      error instanceof Error ? error.message : "SSL 下单失败，稍后再试。";
+  }
+  const orderObj = created?.order;
+  const challenges = created?.challenges ?? [];
+  if (!orderObj?.id || !challenges[0]?.name || !challenges[0]?.value) {
+    const message = createError ?? "SSL 下单失败，稍后再试。";
     await upsertCert(env, site.id, {
       domain: site.customDomain,
       enabled: true,
@@ -446,7 +416,7 @@ export async function startSslIssuance(
   if (!(await txtPublished(txtName, txtValue))) {
     return { ok: true, status: "pending_dns", message: PENDING_DNS_MSG };
   }
-  await freessl(env, "POST", `/api/orders/${orderObj.id}/check`);
+  await checkAcmeOrder(env, orderObj.id).catch(() => null);
   await upsertCert(env, site.id, { status: "issuing", error: null });
   return {
     ok: true,
@@ -455,7 +425,7 @@ export async function startSslIssuance(
   };
 }
 
-/** Poll freessl for one cert row; store the cert when issued. */
+/** Poll the ACME order for one cert row; store the cert when issued. */
 export async function pollSslIssuance(
   env: Env,
   cert: CertRow,
@@ -513,25 +483,16 @@ export async function pollSslIssuance(
       await upsertCert(env, cert.siteId, { status: "issuing", error: null });
     }
   }
-  const check = await freessl(
-    env,
-    "POST",
-    `/api/orders/${cert.freesslOrderId}/check`,
+  const view = await checkAcmeOrder(env, cert.freesslOrderId).catch(
+    () => null,
   );
-  const order = check.data.order as
-    | { status?: string; error?: string; expires_at?: number }
-    | undefined;
+  const order = view?.order;
   if (!order) return cert.status as SslStatus;
   if (order.status === "issued") {
-    const token = serverEnv(env).FREESSL_INTERNAL_TOKEN ?? "";
-    const res = await fetch(
-      `${FREESSL_BASE}/api/orders/${cert.freesslOrderId}/cert`,
-      {
-        headers: { "x-internal-token": token },
-        signal: AbortSignal.timeout(30_000),
-      },
-    ).catch(() => null);
-    const pem = res?.ok ? await res.text() : "";
+    const acmeRow = await loadAcmeOrder(env, cert.freesslOrderId).catch(
+      () => null,
+    );
+    const pem = acmeRow?.certChain ?? "";
     if (pem.includes("BEGIN CERTIFICATE")) {
       await upsertCert(env, cert.siteId, {
         status: "issued",

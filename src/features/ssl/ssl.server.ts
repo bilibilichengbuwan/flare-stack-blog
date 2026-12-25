@@ -5,23 +5,27 @@ import { user as userTable } from "@/lib/db/schema/auth.table";
 import { sslOrder } from "@/lib/db/schema/ssl.table";
 import { serverEnv } from "@/lib/env/server.env";
 import { isOwnerDomain } from "@/features/hosting/hosting-guard.server";
+import {
+  acmeDecryptText,
+  acmeStatus,
+  checkAcmeOrder,
+  createAcmeOrder,
+  deleteAcmeOrder,
+  getAcmeOrderView,
+  importFreesslSecrets,
+  loadAcmeOrder,
+  type AcmeCa,
+} from "./acme.server";
 
 /**
- * Free SSL (/ssl), merged from the standalone freessl site.
- *
- * Issuance stays in the freessl Worker (the ACME client with its own
- * D1); this handler is the blog-side front door. It authenticates the
- * blog session, records ownership in ssl_order, and proxies order
- * operations to freessl over the internal channel (shared secret in
- * Worker secrets, same channel hosting custom-domain SSL uses). The
- * internal channel can reach every blog-created order, so ownership is
- * always checked against ssl_order here before proxying — a user can
- * only ever see, check, download or delete their own certificates.
- * Certificate/key contents pass through to the owner only and are
- * never logged.
+ * Free SSL (/ssl). Issuance runs inside the blog Worker itself
+ * (acme.server.ts, ported from the retired freessl standalone site);
+ * this handler authenticates the blog session, records ownership in
+ * ssl_order, and drives the ACME order in ssl_acme_order. Ownership
+ * is always checked against ssl_order first — a user can only ever
+ * see, check, download or delete their own certificates.
+ * Certificate/key contents go to the owner only and are never logged.
  */
-
-const FREESSL_BASE = "https://freessl.chengbuwan.com";
 const MAX_DOMAINS = 10;
 const DAILY_ORDER_LIMIT = 10;
 const PENDING_ORDER_LIMIT = 5;
@@ -96,7 +100,7 @@ async function requireUser(
   }
 }
 
-// --- domain parsing (mirrors freessl's parseDomains) ---
+// --- domain parsing ---
 
 function isDomain(d: string): boolean {
   if (
@@ -147,63 +151,6 @@ export function sslOrderGate(counts: {
   return null;
 }
 
-// --- freessl internal API ---
-
-interface FreesslOrder {
-  id: string;
-  ca: string;
-  ca_label?: string;
-  domains: string[];
-  method: string;
-  key_type: string;
-  status: string;
-  error: string | null;
-  created_at: number;
-  issued_at: number | null;
-  expires_at: number | null;
-  has_cert: boolean;
-  has_server_key: boolean;
-}
-
-interface FreesslChallenge {
-  domain: string;
-  type: string;
-  name?: string;
-  value?: string;
-  url?: string;
-  content?: string;
-  status: string;
-  error: string | null;
-}
-
-async function freessl(
-  env: Env,
-  method: string,
-  path: string,
-  body?: unknown,
-): Promise<{ status: number; data: Record<string, unknown> }> {
-  const token = serverEnv(env).FREESSL_INTERNAL_TOKEN;
-  if (!token) return { status: 503, data: { error: "SSL 服务未配置。" } };
-  try {
-    const res = await fetch(`${FREESSL_BASE}${path}`, {
-      method,
-      headers: {
-        "content-type": "application/json",
-        "x-internal-token": token,
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(30_000),
-    });
-    const data = (await res.json().catch(() => ({}))) as Record<
-      string,
-      unknown
-    >;
-    return { status: res.status, data };
-  } catch {
-    return { status: 503, data: { error: "SSL 服务暂时连不上，稍后再试。" } };
-  }
-}
-
 type OrderRow = typeof sslOrder.$inferSelect;
 
 function orderPayload(row: OrderRow) {
@@ -229,11 +176,18 @@ function orderPayload(row: OrderRow) {
   };
 }
 
-/** Fold a freessl order state into the cached blog row. */
+/** Fold an ACME order state into the cached blog row. */
+interface RemoteOrder {
+  status: string;
+  error: string | null;
+  issued_at: number | null;
+  expires_at: number | null;
+}
+
 async function syncRow(
   env: Env,
   row: OrderRow,
-  remote: FreesslOrder,
+  remote: RemoteOrder,
 ): Promise<OrderRow> {
   const status = (
     ["pending", "processing", "issued", "invalid"].includes(remote.status)
@@ -288,9 +242,30 @@ export async function handleSsl(request: Request, env: Env): Promise<Response> {
 
   // CA availability for the form; no account data, safe unauthenticated.
   if (path === "status" && method === "GET") {
-    const res = await freessl(env, "GET", "/api/status");
-    if (res.status !== 200) return fail("SSL 服务暂时连不上，稍后再试。", 503);
-    return json({ cas: res.data.cas ?? [], limits: res.data.limits ?? null });
+    try {
+      return json(await acmeStatus(env));
+    } catch {
+      return fail("SSL 服务暂时不可用，稍后再试。", 503);
+    }
+  }
+
+  // One-time worker-to-worker secret transfer from the retired freessl
+  // Worker. Shared internal token; response carries counts only.
+  if (path === "internal-import" && method === "POST") {
+    const token = serverEnv(env).FREESSL_INTERNAL_TOKEN;
+    if (!token || request.headers.get("x-internal-token") !== token) {
+      return fail("unauthorized", 401);
+    }
+    const text = await request.text();
+    if (text.length > 1024 * 1024) return fail("请求体过大。", 413);
+    let payload: Parameters<typeof importFreesslSecrets>[1];
+    try {
+      payload = JSON.parse(text) as typeof payload;
+    } catch {
+      return fail("请求体无效。");
+    }
+    const result = await importFreesslSecrets(env, payload);
+    return json({ ok: true, ...result });
   }
 
   const user = await requireUser(request, env);
@@ -312,20 +287,15 @@ export async function handleSsl(request: Request, env: Env): Promise<Response> {
         (row.status === "pending" || row.status === "processing")
       ) {
         budget--;
-        const res = await freessl(
-          env,
-          "GET",
-          `/api/orders/${row.freesslOrderId}`,
+        const view = await getAcmeOrderView(env, row.freesslOrderId).catch(
+          () => null,
         );
-        const remote = res.data.order as FreesslOrder | undefined;
-        if (res.status === 200 && remote) {
-          refreshed.push(await syncRow(env, row, remote));
+        if (view) {
+          refreshed.push(await syncRow(env, row, view.order));
           continue;
         }
-        if (res.status === 404) {
-          refreshed.push(await markGone(env, row));
-          continue;
-        }
+        refreshed.push(await markGone(env, row));
+        continue;
       }
       refreshed.push(row);
     }
@@ -381,29 +351,29 @@ export async function handleSsl(request: Request, env: Env): Promise<Response> {
     });
     if (gate) return fail(gate, 429);
 
-    const res = await freessl(env, "POST", "/api/orders", {
-      domains,
-      ca,
-      method: verifyMethod,
-      key_type: keyType,
-      csr_b64: csrB64,
-      save_key: saveKey,
-      ...(saveKey ? { key_pem: keyPem } : {}),
-    });
-    const remote = res.data.order as FreesslOrder | undefined;
-    if (res.status !== 200 || !remote?.id) {
-      const message =
-        typeof res.data.error === "string"
-          ? res.data.error
-          : "下单失败，稍后再试。";
-      return fail(message, res.status === 429 ? 429 : 400);
+    let created: Awaited<ReturnType<typeof createAcmeOrder>>;
+    try {
+      created = await createAcmeOrder(env, {
+        domains,
+        ca: ca as AcmeCa,
+        method: verifyMethod,
+        keyType,
+        csrB64,
+        saveKey,
+        keyPem: saveKey ? keyPem : undefined,
+      });
+    } catch (error) {
+      return fail(
+        error instanceof Error ? error.message : "下单失败，稍后再试。",
+        400,
+      );
     }
     const now = new Date();
     const inserted = await db
       .insert(sslOrder)
       .values({
         ownerId: user.id,
-        freesslOrderId: remote.id,
+        freesslOrderId: created.order.id,
         domains: JSON.stringify(domains),
         ca,
         method: verifyMethod,
@@ -416,7 +386,7 @@ export async function handleSsl(request: Request, env: Env): Promise<Response> {
       .returning();
     return json({
       order: orderPayload(inserted[0]),
-      challenges: (res.data.challenges ?? []) as FreesslChallenge[],
+      challenges: created.challenges,
     });
   }
 
@@ -428,25 +398,19 @@ export async function handleSsl(request: Request, env: Env): Promise<Response> {
     if (!row) return fail("订单不存在。", 404);
 
     if (!sub && method === "GET") {
-      const res = await freessl(
-        env,
-        "GET",
-        `/api/orders/${row.freesslOrderId}`,
+      const view = await getAcmeOrderView(env, row.freesslOrderId).catch(
+        () => null,
       );
-      const remote = res.data.order as FreesslOrder | undefined;
-      if (res.status === 404) {
+      if (!view) {
         return json({
           order: orderPayload(await markGone(env, row)),
           challenges: [],
         });
       }
-      if (res.status !== 200 || !remote) {
-        return fail("SSL 服务暂时连不上，稍后再试。", 503);
-      }
-      const synced = await syncRow(env, row, remote);
+      const synced = await syncRow(env, row, view.order);
       return json({
         order: orderPayload(synced),
-        challenges: (res.data.challenges ?? []) as FreesslChallenge[],
+        challenges: view.challenges,
       });
     }
 
@@ -456,44 +420,46 @@ export async function handleSsl(request: Request, env: Env): Promise<Response> {
       const throttled =
         Date.now() - row.updatedAt.getTime() < CHECK_MIN_INTERVAL_MS &&
         (row.status === "pending" || row.status === "processing");
-      const res = throttled
-        ? await freessl(env, "GET", `/api/orders/${row.freesslOrderId}`)
-        : await freessl(env, "POST", `/api/orders/${row.freesslOrderId}/check`);
-      const remote = res.data.order as FreesslOrder | undefined;
-      if (res.status === 404) {
+      let view: Awaited<ReturnType<typeof getAcmeOrderView>>;
+      try {
+        view = throttled
+          ? await getAcmeOrderView(env, row.freesslOrderId)
+          : await checkAcmeOrder(env, row.freesslOrderId);
+      } catch (error) {
+        return fail(
+          error instanceof Error ? error.message : "验证失败，稍后再试。",
+          503,
+        );
+      }
+      if (!view) {
         return json({
           order: orderPayload(await markGone(env, row)),
           challenges: [],
         });
       }
-      if (res.status !== 200 || !remote) {
-        return fail("SSL 服务暂时连不上，稍后再试。", 503);
-      }
-      const synced = await syncRow(env, row, remote);
+      const synced = await syncRow(env, row, view.order);
       return json({
         order: orderPayload(synced),
-        challenges: (res.data.challenges ?? []) as FreesslChallenge[],
+        challenges: view.challenges,
       });
     }
 
     if ((sub === "cert" || sub === "key") && method === "GET") {
-      const token = serverEnv(env).FREESSL_INTERNAL_TOKEN;
-      if (!token) return fail("SSL 服务未配置。", 503);
-      const res = await fetch(
-        `${FREESSL_BASE}/api/orders/${row.freesslOrderId}/${sub}`,
-        {
-          headers: { "x-internal-token": token },
-          signal: AbortSignal.timeout(30_000),
-        },
-      ).catch(() => null);
-      if (!res) return fail("SSL 服务暂时连不上，稍后再试。", 503);
-      if (!res.ok) {
+      const acmeRow = await loadAcmeOrder(env, row.freesslOrderId).catch(
+        () => null,
+      );
+      let pem: string | null = null;
+      if (sub === "cert") {
+        pem = acmeRow?.certChain ?? null;
+      } else if (acmeRow?.keyEnc) {
+        pem = await acmeDecryptText(env, acmeRow.keyEnc).catch(() => null);
+      }
+      if (!pem) {
         return fail(
           sub === "cert" ? "证书尚未签发。" : "服务器未保存该订单的私钥。",
           404,
         );
       }
-      const pem = await res.text();
       const first = (orderPayload(row).domains[0] ?? "cert").replace(
         /[*.]/g,
         "",
@@ -510,7 +476,7 @@ export async function handleSsl(request: Request, env: Env): Promise<Response> {
     }
 
     if (!sub && method === "DELETE") {
-      await freessl(env, "DELETE", `/api/orders/${row.freesslOrderId}`);
+      await deleteAcmeOrder(env, row.freesslOrderId).catch(() => undefined);
       await db.delete(sslOrder).where(eq(sslOrder.id, row.id));
       return json({ ok: true });
     }

@@ -49,8 +49,15 @@ const serverEnvSchema = z.object({
   WAFFO_PRODUCT_PRO: z.string().optional(),
   WAFFO_ENVIRONMENT: z.string().optional(),
   WAFFO_STORE_ID: z.string().optional(),
-  // freessl internal automation channel (hosting custom-domain SSL).
+  // SSL internal token: encryption root for ACME state and the
+  // cert-sync / one-time freessl import channel guard.
   FREESSL_INTERNAL_TOKEN: z.string().optional(),
+  // ZeroSSL ACME credentials; unset falls back to the encrypted copy
+  // transferred from the retired freessl Worker (ssl_secret).
+  ZEROSSL_API_KEY: z.string().optional(),
+  ZEROSSL_EAB_KID: z.string().optional(),
+  ZEROSSL_EAB_HMAC_KEY: z.string().optional(),
+  ACME_CONTACT_EMAIL: z.string().optional(),
   // Tencent EdgeOne intl cert API (CAM sub-user, zone-scoped).
   TENCENT_SECRET_ID: z.string().optional(),
   TENCENT_SECRET_KEY: z.string().optional(),

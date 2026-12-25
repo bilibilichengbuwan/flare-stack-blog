@@ -172,6 +172,26 @@ export async function buildSitemapXml(env: Env) {
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://${DOMAIN}/hosting</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://${DOMAIN}/ai</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://${DOMAIN}/pricing</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://${DOMAIN}/shop</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://${DOMAIN}/privacy</loc>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>

@@ -214,7 +214,8 @@ const ZH = {
     "切换后马上生效，站点文件不用重新发布。扩展开关按所选版本显示。",
   mysqlCurrent: "数据库",
   filesTitle: "站点文件",
-  filesHint: "看站点里已发布的文件，点文件名预览。预览只读，改文件请重新发布。",
+  filesHint:
+    "点文件名预览，点「编辑」在线改代码。保存后走审核，通过自动上线，审核中旧版保持在线。",
   filesEmpty: "还没有站点，先发布一个站点再看文件。",
   filesNoFiles: "这个站点还没有文件。",
   filesLoading: "正在读取文件列表…",
@@ -228,6 +229,21 @@ const ZH = {
   previewPdfHint:
     "如果 PDF 没显示出来，换个浏览器再试，或重新发布前先在本地确认。",
   previewClose: "关闭预览",
+  fileEdit: "编辑",
+  fileDelete: "删除",
+  fileNew: "新建文件",
+  fileNewPath: "文件路径，如 about.html 或 css/site.css",
+  fileNewCreate: "创建并编辑",
+  editorSave: "保存并发布",
+  editorSaving: "审核发布中…",
+  editorCancel: "取消",
+  editorLoading: "正在加载文件…",
+  editorDirty: "未保存",
+  editorHint: "保存按 UTF-8 存储，走和上传相同的审核。",
+  editorPass: "已上线。",
+  editorPending: "已提交审核，旧版保持在线，通过后自动上线。",
+  editorReject: "审核未通过，旧版保持在线。",
+  fileDeleteConfirm: "删除这个文件？删除同样走审核，通过后生效。",
 };
 
 const EN: typeof ZH = {
@@ -451,7 +467,7 @@ const EN: typeof ZH = {
   mysqlCurrent: "Database",
   filesTitle: "Site files",
   filesHint:
-    "Files currently published on the site; click a name to preview. Preview is read-only — re-publish to change files.",
+    "Click a name to preview, Edit to change code online. Saving goes through review; the old version stays live until it passes.",
   filesEmpty: "No sites yet — publish one first, then browse its files.",
   filesNoFiles: "This site has no files yet.",
   filesLoading: "Loading file list…",
@@ -465,6 +481,21 @@ const EN: typeof ZH = {
   previewPdfHint:
     "If the PDF does not show, try another browser, or check it locally before re-publishing.",
   previewClose: "Close preview",
+  fileEdit: "Edit",
+  fileDelete: "Delete",
+  fileNew: "New file",
+  fileNewPath: "Path, e.g. about.html or css/site.css",
+  fileNewCreate: "Create & edit",
+  editorSave: "Save & publish",
+  editorSaving: "Reviewing…",
+  editorCancel: "Cancel",
+  editorLoading: "Loading file…",
+  editorDirty: "Unsaved",
+  editorHint: "Saved as UTF-8, reviewed exactly like an upload.",
+  editorPass: "Live now.",
+  editorPending: "In review — old version stays live, goes live on pass.",
+  editorReject: "Review rejected — old version stays live.",
+  fileDeleteConfirm: "Delete this file? Deletion is reviewed too.",
 };
 
 export type HostingCopy = typeof ZH;

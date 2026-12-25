@@ -4,6 +4,8 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { sessionQuery } from "@/features/auth/queries";
 import { getLocale } from "@/paraglide/runtime";
 import { hostingCopy, type HostingCopy } from "../hosting-copy";
+import { isEditablePath } from "../hosting-edit";
+import { CodeEditor } from "./hosting-editor";
 import { QrCode } from "./qr-code";
 import "./hosting.css";
 
@@ -318,6 +320,20 @@ export function HostingPage() {
   const [preview, setPreview] = useState<FilePreview | null>(null);
   const [previewLoading, setPreviewLoading] = useState("");
   const [previewError, setPreviewError] = useState("");
+  const [editor, setEditor] = useState<{
+    path: string;
+    content: string;
+    original: string;
+    isNew: boolean;
+  } | null>(null);
+  const [editorLoading, setEditorLoading] = useState("");
+  const [editorBusy, setEditorBusy] = useState(false);
+  const [editorMsg, setEditorMsg] = useState<{
+    kind: "ok" | "warn" | "error";
+    text: string;
+  } | null>(null);
+  const [newPath, setNewPath] = useState("");
+  const [showNew, setShowNew] = useState(false);
   const filesSeq = useRef(0);
   const [step, setStep] = useState(1);
   const [file, setFile] = useState<File | null>(null);
@@ -392,6 +408,8 @@ export function HostingPage() {
     setFilesError("");
     setPreview(null);
     setPreviewError("");
+    setEditor(null);
+    setEditorMsg(null);
     const res = await api<{ files: SiteFile[] }>("files", {
       method: "POST",
       body: JSON.stringify({ slug: targetSlug }),
@@ -424,6 +442,113 @@ export function HostingPage() {
       setPreview(null);
       setPreviewError(res.data.error ?? copy.loadError);
     }
+  }
+
+  async function openEditor(path: string) {
+    if (!filesSite) return;
+    setEditorLoading(path);
+    setEditorMsg(null);
+    const res = await api<{ content: string }>("file-edit", {
+      method: "POST",
+      body: JSON.stringify({ slug: filesSite.slug, path }),
+    });
+    setEditorLoading("");
+    if (res.ok) {
+      setPreview(null);
+      setEditor({
+        path,
+        content: res.data.content ?? "",
+        original: res.data.content ?? "",
+        isNew: false,
+      });
+    } else {
+      setEditorMsg({ kind: "error", text: res.data.error ?? copy.loadError });
+    }
+  }
+
+  function startNewFile() {
+    const path = newPath.trim().replace(/\\/g, "/");
+    if (!isEditablePath(path)) {
+      setEditorMsg({ kind: "error", text: copy.fileNewPath });
+      return;
+    }
+    setEditorMsg(null);
+    setPreview(null);
+    setShowNew(false);
+    setNewPath("");
+    setEditor({ path, content: "", original: "", isNew: true });
+  }
+
+  async function saveEditor() {
+    if (!filesSite || !editor) return;
+    setEditorBusy(true);
+    setEditorMsg(null);
+    const res = await api<{ verdict: string; reason?: string }>("file-save", {
+      method: "POST",
+      body: JSON.stringify({
+        slug: filesSite.slug,
+        path: editor.path,
+        content: editor.content,
+      }),
+    });
+    setEditorBusy(false);
+    if (!res.ok) {
+      setEditorMsg({ kind: "error", text: res.data.error ?? copy.loadError });
+      return;
+    }
+    const verdict = res.data.verdict;
+    setEditorMsg({
+      kind:
+        verdict === "pass" ? "ok" : verdict === "pending" ? "warn" : "error",
+      text:
+        (verdict === "pass"
+          ? copy.editorPass
+          : verdict === "pending"
+            ? copy.editorPending
+            : copy.editorReject) +
+        (res.data.reason ? ` ${res.data.reason}` : ""),
+    });
+    if (verdict === "pass") {
+      setEditor({ ...editor, original: editor.content, isNew: false });
+    }
+    void refresh();
+    if (verdict === "pass") {
+      const list = await api<{ files: SiteFile[] }>("files", {
+        method: "POST",
+        body: JSON.stringify({ slug: filesSite.slug }),
+      });
+      if (list.ok) setSiteFiles(list.data.files ?? []);
+    }
+  }
+
+  async function deleteFile(path: string) {
+    if (!filesSite) return;
+    if (!window.confirm(`${copy.fileDeleteConfirm}\n${path}`)) return;
+    setEditorBusy(true);
+    setEditorMsg(null);
+    const res = await api<{ verdict: string; reason?: string }>("file-save", {
+      method: "POST",
+      body: JSON.stringify({ slug: filesSite.slug, path, delete: true }),
+    });
+    setEditorBusy(false);
+    if (!res.ok) {
+      setEditorMsg({ kind: "error", text: res.data.error ?? copy.loadError });
+      return;
+    }
+    const verdict = res.data.verdict;
+    setEditorMsg({
+      kind:
+        verdict === "pass" ? "ok" : verdict === "pending" ? "warn" : "error",
+      text:
+        (verdict === "pass"
+          ? copy.editorPass
+          : verdict === "pending"
+            ? copy.editorPending
+            : copy.editorReject) +
+        (res.data.reason ? ` ${res.data.reason}` : ""),
+    });
+    void refresh();
+    if (verdict === "pass") void loadFiles(filesSite.slug);
   }
 
   async function copyText(text: string, key: string) {
@@ -1534,11 +1659,35 @@ export function HostingPage() {
                         <button
                           type="button"
                           className="hosting-ghost-btn"
+                          onClick={() => setShowNew((v) => !v)}
+                        >
+                          {copy.fileNew}
+                        </button>
+                        <button
+                          type="button"
+                          className="hosting-ghost-btn"
                           onClick={() => void loadFiles(filesSite.slug)}
                         >
                           {copy.filesRefresh}
                         </button>
                       </div>
+                      {showNew ? (
+                        <div className="hosting-new-file">
+                          <input
+                            value={newPath}
+                            onChange={(e) => setNewPath(e.target.value)}
+                            placeholder={copy.fileNewPath}
+                            aria-label={copy.fileNewPath}
+                          />
+                          <button
+                            type="button"
+                            className="hosting-ghost-btn"
+                            onClick={startNewFile}
+                          >
+                            {copy.fileNewCreate}
+                          </button>
+                        </div>
+                      ) : null}
                       {filesLoading ? (
                         <p className="hosting-hint">{copy.filesLoading}</p>
                       ) : filesError ? (
@@ -1553,8 +1702,11 @@ export function HostingPage() {
                             <li key={file.path}>
                               <button
                                 type="button"
+                                className="hosting-file-main"
                                 data-active={
-                                  preview?.path === file.path || undefined
+                                  preview?.path === file.path ||
+                                  editor?.path === file.path ||
+                                  undefined
                                 }
                                 onClick={() => void openPreview(file.path)}
                               >
@@ -1567,10 +1719,84 @@ export function HostingPage() {
                                     : formatBytes(file.size)}
                                 </span>
                               </button>
+                              {isEditablePath(file.path) ? (
+                                <button
+                                  type="button"
+                                  className="hosting-file-act"
+                                  disabled={editorLoading === file.path}
+                                  onClick={() => void openEditor(file.path)}
+                                >
+                                  {editorLoading === file.path
+                                    ? copy.editorLoading
+                                    : copy.fileEdit}
+                                </button>
+                              ) : null}
+                              <button
+                                type="button"
+                                className="hosting-file-act"
+                                data-kind="danger"
+                                disabled={editorBusy}
+                                onClick={() => void deleteFile(file.path)}
+                              >
+                                {copy.fileDelete}
+                              </button>
                             </li>
                           ))}
                         </ul>
                       )}
+                      {editorMsg ? (
+                        <p
+                          className="hosting-notice"
+                          data-kind={
+                            editorMsg.kind === "ok"
+                              ? "ok"
+                              : editorMsg.kind === "warn"
+                                ? "warn"
+                                : "error"
+                          }
+                        >
+                          {editorMsg.text}
+                        </p>
+                      ) : null}
+                      {editor ? (
+                        <div className="hosting-editor-wrap">
+                          <div className="hosting-preview-head">
+                            <strong>{editor.path}</strong>
+                            {editor.content !== editor.original ? (
+                              <span>{copy.editorDirty}</span>
+                            ) : null}
+                            <button
+                              type="button"
+                              onClick={() => setEditor(null)}
+                            >
+                              {copy.editorCancel}
+                            </button>
+                          </div>
+                          <CodeEditor
+                            value={editor.content}
+                            disabled={editorBusy}
+                            ariaLabel={editor.path}
+                            onChange={(content) =>
+                              setEditor({ ...editor, content })
+                            }
+                          />
+                          <div className="hosting-editor-bar">
+                            <span className="hosting-hint">
+                              {copy.editorHint}
+                            </span>
+                            <button
+                              type="button"
+                              className="hosting-editor-save"
+                              disabled={
+                                editorBusy || editor.content === editor.original
+                              }
+                              onClick={() => void saveEditor()}
+                            >
+                              {editorBusy ? copy.editorSaving : copy.editorSave}
+                            </button>
+                          </div>
+                        </div>
+                      ) : null}
                       {previewError ? (
                         <p className="hosting-notice" data-kind="error">
                           {previewError}

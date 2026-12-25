@@ -947,7 +947,7 @@
   align-items: center;
   margin: 14px 0 4px;
 }
-.hosting-files-bar .hosting-ghost-btn {
+.hosting-files-bar .hosting-ghost-btn:first-of-type {
   margin-left: auto;
 }
 .hosting-files-pick {
@@ -1086,4 +1086,169 @@
     var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 20%, transparent));
   border-radius: 10px;
   box-sizing: border-box;
+}
+
+/* Online editor */
+.hosting-file-list li {
+  display: flex;
+  align-items: stretch;
+}
+.hosting-file-list .hosting-file-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+}
+.hosting-file-list .hosting-file-act {
+  flex: none;
+  width: auto;
+  align-items: center;
+  padding: 10px 10px;
+  color: var(--theme-accent);
+  font-size: 13px;
+  min-height: 40px;
+}
+.hosting-file-list .hosting-file-act[data-kind="danger"] {
+  color: var(--fuwari-fg-50);
+}
+.hosting-new-file {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.hosting-new-file input {
+  flex: 1 1 200px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 30%, transparent));
+  background: transparent;
+  color: var(--fuwari-fg);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 13px;
+}
+.hosting-editor-wrap {
+  margin-top: 16px;
+  border: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 20%, transparent));
+  border-radius: 12px;
+  padding: 14px 16px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.hosting-editor {
+  display: flex;
+  margin-top: 12px;
+  height: min(62vh, 560px);
+  min-height: 240px;
+  border: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 18%, transparent));
+  border-radius: 10px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--fuwari-fg) 3%, transparent);
+  font-family: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.hosting-editor-gutter {
+  flex: none;
+  width: 3.2em;
+  padding: 12px 0.7em 12px 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-align: right;
+  color: var(--fuwari-fg-50);
+  user-select: none;
+}
+.hosting-editor-gutter span {
+  display: block;
+}
+.hosting-editor-main {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.hosting-editor-highlight,
+.hosting-editor-input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 12px;
+  box-sizing: border-box;
+  font: inherit;
+  line-height: inherit;
+  white-space: pre;
+  overflow: auto;
+  tab-size: 2;
+}
+.hosting-editor-highlight {
+  color: var(--fuwari-fg-75);
+  pointer-events: none;
+}
+.hosting-editor-highlight [data-kind="comment"] {
+  color: var(--fuwari-fg-50);
+  font-style: italic;
+}
+.hosting-editor-highlight [data-kind="string"] {
+  color: #3e7d4e;
+}
+.hosting-editor-highlight [data-kind="tag"] {
+  color: var(--theme-accent);
+}
+.hosting-editor-highlight [data-kind="keyword"] {
+  color: #8a5aa8;
+}
+.hosting-editor-highlight [data-kind="number"] {
+  color: #c96f2e;
+}
+.hosting-editor-input {
+  border: none;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--fuwari-fg);
+  resize: none;
+  outline: none;
+}
+.hosting-editor-input::selection {
+  background: color-mix(in srgb, var(--theme-accent) 28%, transparent);
+}
+.hosting-editor-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 12px;
+}
+.hosting-editor-bar .hosting-hint {
+  flex: 1 1 180px;
+  margin: 0;
+}
+.hosting-editor-save {
+  flex: none;
+  min-height: 40px;
+  padding: 9px 20px;
+  border: none;
+  border-radius: 10px;
+  background: var(--theme-accent);
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.hosting-editor-save:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (max-width: 480px) {
+  .hosting-editor-wrap {
+    padding: 12px 10px;
+  }
+  .hosting-editor {
+    font-size: 12.5px;
+  }
+  .hosting-editor-gutter {
+    width: 2.6em;
+  }
 }

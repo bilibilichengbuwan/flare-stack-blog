@@ -18,6 +18,7 @@ import {
 } from "./hosting-ssl.server";
 import { serverEnv } from "@/lib/env/server.env";
 import { edgeOnePurgeHost } from "./hosting-edgeone.server";
+import { applyFileEdit, parseEditablePath } from "./hosting-edit";
 import { userReviewReason } from "./hosting-review-reason";
 import {
   acquireLock,
@@ -1901,6 +1902,175 @@ async function handleFiles(
   });
 }
 
+/**
+ * Online editor load: full text of one editable file. Ownership is
+ * checked here and again at the origin; binary suffixes never open.
+ */
+async function handleFileEdit(
+  user: SessionUser,
+  env: Env,
+  request: Request,
+): Promise<Response> {
+  const parsedBody = await readJsonCapped(request, SMALL_BODY_CAP);
+  if (!parsedBody.ok) return fail(parsedBody.message, parsedBody.status);
+  const body = parsedBody.body;
+  const slug = str(body.slug).toLowerCase();
+  const row = await ownSite(user, env, slug);
+  if (!row) return fail("站点不存在。", 404);
+  const path = parseEditablePath(body.path);
+  if (!path) return fail("这个文件不支持在线编辑。");
+  const res = await originCall(
+    env,
+    "file-read",
+    { slug, ownerId: user.id, path },
+    20_000,
+  );
+  if (res.status !== 200) return originFail(res.data, res.status);
+  return json({
+    ok: true,
+    slug,
+    path,
+    size: typeof res.data.size === "number" ? res.data.size : 0,
+    content: typeof res.data.content === "string" ? res.data.content : "",
+  });
+}
+
+/**
+ * Online editor save (edit / create / delete one file). The live
+ * tree is exported from the origin, the single edit applied, and
+ * the result republished through publishLocked — the exact upload
+ * chain: same rate charge, quota reservation, keyword prescreen,
+ * model review, manual queue and cache purge. A pending/rejected
+ * verdict keeps the old version live; nothing here writes live
+ * files directly.
+ */
+async function handleFileSave(
+  user: SessionUser,
+  env: Env,
+  request: Request,
+): Promise<Response> {
+  const charge = await chargeRate(
+    `hosting-publish:${user.id}`,
+    PUBLISH_PER_HOUR,
+    "1h",
+  );
+  if (!charge.allowed) {
+    if (!charge.unavailable) {
+      return fail(
+        `发布太频繁了，每小时最多 ${PUBLISH_PER_HOUR} 次，稍后再试。`,
+        429,
+      );
+    }
+    const db0 = getDb(env);
+    const recent = await db0.query.moderationLog.findMany({
+      where: and(
+        eq(moderationLog.ownerId, user.id),
+        gte(moderationLog.createdAt, new Date(Date.now() - 3600_000)),
+      ),
+    });
+    if (recent.length >= PUBLISH_PER_HOUR) {
+      return fail(
+        `发布太频繁了，每小时最多 ${PUBLISH_PER_HOUR} 次，稍后再试。`,
+        429,
+      );
+    }
+  }
+  const benefits = await planBenefits(env, user.id);
+  const parsed = await readJsonCapped(
+    request,
+    publishBodyCap(benefits.hosting.fileBytes),
+  );
+  if (!parsed.ok) return fail(parsed.message, parsed.status);
+  const body = parsed.body;
+  const slug = str(body.slug).toLowerCase().trim();
+  const row = await ownSite(user, env, slug);
+  if (!row) return fail("站点不存在。", 404);
+  const deleting = body.delete === true;
+  // Deleting may target any published file; editing/creating only
+  // editable text paths.
+  const path = deleting
+    ? parsePreviewPath(body.path)
+    : parseEditablePath(body.path);
+  if (!path) {
+    return fail(deleting ? "文件路径不合法。" : "这个文件不支持在线编辑。");
+  }
+  const content = deleting
+    ? null
+    : typeof body.content === "string"
+      ? body.content
+      : null;
+  if (!deleting && content === null) return fail("内容为空。");
+  if (
+    content !== null &&
+    new TextEncoder().encode(content).length > benefits.hosting.fileBytes
+  ) {
+    return fail(`文件超过套餐上限（${mb(benefits.hosting.fileBytes)}）。`);
+  }
+
+  const publishId = crypto.randomUUID();
+  const userLock = `lock:publish-user:${user.id}`;
+  const slugLock = `lock:slug:${slug}`;
+  if (!(await acquireLock(env, userLock, publishId, 10 * 60_000))) {
+    return fail("上一次发布还在进行中，等它完成再发。", 409);
+  }
+  try {
+    if (!(await acquireLock(env, slugLock, publishId, 10 * 60_000))) {
+      return fail("这个站点正在发布或审核中，稍后再试。", 409);
+    }
+    try {
+      const exported = await originCall(
+        env,
+        "file-export",
+        { slug, ownerId: user.id, maxBytes: benefits.hosting.fileBytes },
+        60_000,
+      );
+      if (exported.status !== 200) {
+        return originFail(exported.data, exported.status);
+      }
+      const rawFiles = Array.isArray(exported.data.files)
+        ? exported.data.files
+        : [];
+      const current: PublishFile[] = [];
+      for (const raw of rawFiles) {
+        if (!raw || typeof raw !== "object") continue;
+        const entry = raw as { path?: unknown; contentB64?: unknown };
+        if (typeof entry.path !== "string") continue;
+        const data =
+          typeof entry.contentB64 === "string"
+            ? base64ToBytes(entry.contentB64)
+            : null;
+        if (!data) return fail("读取站点文件失败，稍后再试。", 503);
+        current.push({ path: entry.path, data });
+      }
+      const edited = applyFileEdit(current, path, content);
+      if (typeof edited === "string") return fail(edited, 404);
+      const invalid = validateFiles(edited, benefits.hosting.fileBytes);
+      if (invalid) return fail(invalid);
+      const total = edited.reduce((sum, f) => sum + f.data.length, 0);
+      const { contentHash, manifest } = await contentManifest(edited);
+      return await publishLocked({
+        user,
+        env,
+        slug,
+        primary: parsePrimaryDomain(row.primaryDomain),
+        phpVersion: parsePhpVersion(row.phpVersion) ?? DEFAULT_PHP_VERSION,
+        mysqlVersion:
+          parseMysqlVersion(row.mysqlVersion) ?? DEFAULT_MYSQL_VERSION,
+        benefits,
+        collected: edited,
+        total,
+        publishId,
+        contentHash,
+        hashByPath: new Map(manifest.map((m) => [m.path, m.sha256])),
+      });
+    } finally {
+      await releaseLock(env, slugLock, publishId);
+    }
+  } finally {
+    await releaseLock(env, userLock, publishId);
+  }
+}
+
 // ------------------------------------------------------------------ admin
 async function handleAdmin(
   user: SessionUser,
@@ -2190,6 +2360,12 @@ export async function handleHosting(
     request.method === "POST"
   ) {
     return handleFiles(user, env, request, action);
+  }
+  if (action === "file-edit" && request.method === "POST") {
+    return handleFileEdit(user, env, request);
+  }
+  if (action === "file-save" && request.method === "POST") {
+    return handleFileSave(user, env, request);
   }
   if (
     ["db-ensure", "db-reset-password"].includes(action) &&

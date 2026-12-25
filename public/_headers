@@ -3,3 +3,6 @@
 
 /audio/*
   Cache-Control: public, max-age=86400
+
+/games/*.html
+  Cache-Control: public, max-age=3600

@@ -1,0 +1,314 @@
+/*
+ * Mini-game zone (/games, /games/:slug). Same craft layer as the
+ * chengbuwan-ui page: micro-contrast surfaces, hairlines, double soft
+ * shadows, dark-mode weight step-down, one accent. The game itself
+ * lives in an iframe; its fixed HUD never fights the page layout.
+ */
+.games-page {
+  --gm-ink-1: #12161c;
+  --gm-ink-2: #39434f;
+  --gm-ink-3: #6a7480;
+  --gm-ink-4: #98a1ac;
+  --gm-surface-1: #fafbfc;
+  --gm-surface-2: #ffffff;
+  --gm-surface-3: #f0f2f5;
+  --gm-hair: rgba(18, 22, 28, 0.07);
+  --gm-hair-2: rgba(18, 22, 28, 0.11);
+  --gm-accent: #0071e3;
+  --gm-accent-ink: #0066cc;
+  --gm-btn-ink: #fbfcff;
+  --gm-w-body: 400;
+  --gm-w-med: 500;
+  --gm-w-semi: 600;
+  --gm-w-strong: 700;
+  --gm-sh-1:
+    0 1px 2px rgba(18, 22, 28, 0.04), 0 6px 16px -12px rgba(18, 22, 28, 0.16);
+  --gm-sh-2:
+    0 2px 4px rgba(18, 22, 28, 0.04), 0 18px 40px -24px rgba(18, 22, 28, 0.28);
+  --gm-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 24px var(--theme-panel-pad-x, 32px) 8px;
+  box-sizing: border-box;
+  font-family:
+    -apple-system, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei",
+    sans-serif;
+  font-size: 17px;
+  line-height: 1.6;
+  letter-spacing: 0.01em;
+  font-weight: var(--gm-w-body);
+  color: var(--gm-ink-1);
+  text-wrap: pretty;
+}
+
+.dark .games-page {
+  --gm-ink-1: #e8ebf0;
+  --gm-ink-2: #c2c8d2;
+  --gm-ink-3: #8d96a3;
+  --gm-ink-4: #6a7380;
+  --gm-surface-1: #151a21;
+  --gm-surface-2: #1a1f27;
+  --gm-surface-3: #0d1015;
+  --gm-hair: rgba(232, 235, 240, 0.08);
+  --gm-hair-2: rgba(232, 235, 240, 0.12);
+  --gm-accent: #6e9bf5;
+  --gm-accent-ink: #a8c2fb;
+  --gm-btn-ink: #0d1220;
+  --gm-w-body: 350;
+  --gm-w-med: 440;
+  --gm-w-semi: 540;
+  --gm-w-strong: 620;
+  --gm-sh-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 20px -14px rgba(0, 0, 0, 0.6);
+  --gm-sh-2:
+    0 2px 6px rgba(0, 0, 0, 0.34), 0 22px 46px -26px rgba(0, 0, 0, 0.72);
+}
+
+.games-page h1,
+.games-page h2,
+.games-page .gm-lede {
+  text-wrap: balance;
+}
+
+.gm-hero {
+  text-align: center;
+  padding: clamp(40px, 7vw, 88px) 0 clamp(36px, 5vw, 56px);
+}
+
+.gm-eyebrow {
+  margin: 0 0 14px;
+  font-size: 11px;
+  font-weight: var(--gm-w-med);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--gm-ink-3);
+}
+
+.gm-hero h1 {
+  margin: 0;
+  font-size: clamp(40px, 7vw, 72px);
+  font-weight: var(--gm-w-strong);
+  letter-spacing: -0.01em;
+  line-height: 1.08;
+}
+
+.gm-lede {
+  margin: 18px auto 0;
+  max-width: 560px;
+  font-size: clamp(17px, 2.4vw, 21px);
+  color: var(--gm-ink-3);
+}
+
+.gm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  gap: clamp(14px, 1.6vw, 22px);
+  padding-bottom: clamp(40px, 6vw, 72px);
+}
+
+.gm-card {
+  background: var(--gm-surface-1);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 0 0 1px var(--gm-hair),
+    var(--gm-sh-1);
+  overflow: hidden;
+  transition:
+    transform 0.34s var(--gm-ease),
+    box-shadow 0.34s var(--gm-ease),
+    background 0.34s var(--gm-ease);
+}
+
+.gm-card:hover {
+  transform: translateY(-3px);
+  background: var(--gm-surface-2);
+  box-shadow:
+    inset 0 0 0 1px var(--gm-hair-2),
+    var(--gm-sh-2);
+}
+
+.gm-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 9;
+  margin: 10px 10px 0;
+  border-radius: 14px;
+  text-decoration: none;
+}
+
+.gm-art span {
+  font-size: clamp(34px, 6vw, 48px);
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  color: #fff;
+  text-shadow: 3px 3px 0 rgba(21, 184, 176, 0.85);
+}
+
+.gm-card-body {
+  padding: 16px 20px 22px;
+}
+
+.gm-card-body h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: var(--gm-w-semi);
+  letter-spacing: -0.01em;
+}
+
+.gm-card-body p {
+  margin: 8px 0 0;
+  color: var(--gm-ink-2);
+}
+
+.gm-controls {
+  font-size: 13px;
+  color: var(--gm-ink-4);
+}
+
+.gm-btn {
+  display: inline-block;
+  margin-top: 18px;
+  padding: 10px 26px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--gm-accent);
+  color: var(--gm-btn-ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: var(--gm-w-med);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    filter 0.2s var(--gm-ease),
+    transform 0.12s var(--gm-ease);
+}
+
+.gm-btn:hover {
+  filter: brightness(1.08);
+}
+
+.gm-btn:active {
+  transform: scale(0.98);
+}
+
+.gm-link-more {
+  color: var(--gm-accent-ink);
+  font-size: 16px;
+  text-decoration: none;
+}
+
+.gm-link-more:hover {
+  text-decoration: underline;
+}
+
+.gm-footnote {
+  padding: 18px 0 32px;
+  border-top: 1px solid var(--gm-hair);
+  font-size: 12px;
+  color: var(--gm-ink-4);
+  text-align: center;
+}
+
+.gm-not-found {
+  text-align: center;
+  padding-top: 48px;
+}
+
+/* Game page */
+.gm-play-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: clamp(20px, 4vw, 40px) 0 18px;
+}
+
+.gm-play-head h1 {
+  margin: 0;
+  font-size: clamp(30px, 5vw, 44px);
+  font-weight: var(--gm-w-strong);
+  letter-spacing: -0.01em;
+  line-height: 1.12;
+}
+
+.gm-play-head p {
+  margin: 6px 0 0;
+  color: var(--gm-ink-3);
+}
+
+.gm-play-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.gm-play-actions .gm-btn {
+  margin-top: 0;
+}
+
+.gm-stage {
+  border-radius: 22px;
+  overflow: hidden;
+  background: #1d1738;
+  box-shadow:
+    inset 0 0 0 1px var(--gm-hair-2),
+    var(--gm-sh-2);
+}
+
+.gm-frame {
+  display: block;
+  width: 100%;
+  height: min(72vh, 640px);
+  min-height: 420px;
+  border: 0;
+}
+
+.gm-frame:fullscreen {
+  height: 100%;
+  min-height: 0;
+}
+
+.gm-play-controls {
+  margin: 14px 0 4px;
+}
+
+.gm-reveal-init {
+  opacity: 0;
+  transform: translateY(12px);
+  transition:
+    opacity 0.7s var(--gm-ease),
+    transform 0.7s var(--gm-ease);
+}
+
+.gm-reveal-init.gm-in {
+  opacity: 1;
+  transform: none;
+}
+
+@media (max-width: 720px) {
+  .games-page {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .gm-frame {
+    height: 68vh;
+    min-height: 380px;
+  }
+
+  .gm-stage {
+    border-radius: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .games-page *,
+  .games-page *::before,
+  .games-page *::after {
+    transition-duration: 0.001ms !important;
+    animation-duration: 0.001ms !important;
+  }
+}

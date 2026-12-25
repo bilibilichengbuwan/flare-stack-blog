@@ -28,6 +28,7 @@ import { Route as PublicAiRouteImport } from './routes/_public/ai'
 import { Route as PublicAigcRouteImport } from './routes/_public/aigc'
 import { Route as PublicChengbuwanUiRouteImport } from './routes/_public/chengbuwan-ui'
 import { Route as PublicFriendLinksRouteImport } from './routes/_public/friend-links'
+import { Route as PublicGamesRouteImport } from './routes/_public/games'
 import { Route as PublicHostingRouteImport } from './routes/_public/hosting'
 import { Route as PublicPostsRouteImport } from './routes/_public/posts'
 import { Route as PublicPricingRouteImport } from './routes/_public/pricing'
@@ -67,6 +68,7 @@ import { Route as PublicAuthResetPasswordRouteImport } from './routes/_public/_a
 import { Route as PublicAuthVerifyEmailRouteImport } from './routes/_public/_auth/verify-email'
 import { Route as PublicUserProfileRouteImport } from './routes/_public/_user/profile'
 import { Route as PublicUserSubmitFriendLinkRouteImport } from './routes/_public/_user/submit-friend-link'
+import { Route as PublicGamesSlugRouteImport } from './routes/_public/games_.$slug'
 import { Route as PublicHostingStatusRouteImport } from './routes/_public/hosting_.status'
 import { Route as PublicMomentsIndexRouteImport } from './routes/_public/moments/index'
 import { Route as PublicMomentsIdRouteImport } from './routes/_public/moments/$id'
@@ -198,6 +200,11 @@ const PublicChengbuwanUiRoute = PublicChengbuwanUiRouteImport.update({
 const PublicFriendLinksRoute = PublicFriendLinksRouteImport.update({
   id: '/friend-links',
   path: '/friend-links',
+  getParentRoute: () => PublicRouteRoute,
+} as any)
+const PublicGamesRoute = PublicGamesRouteImport.update({
+  id: '/games',
+  path: '/games',
   getParentRoute: () => PublicRouteRoute,
 } as any)
 const PublicHostingRoute = PublicHostingRouteImport.update({
@@ -397,6 +404,11 @@ const PublicUserSubmitFriendLinkRoute =
     path: '/submit-friend-link',
     getParentRoute: () => PublicUserRouteRoute,
   } as any)
+const PublicGamesSlugRoute = PublicGamesSlugRouteImport.update({
+  id: '/games_/$slug',
+  path: '/games/$slug',
+  getParentRoute: () => PublicRouteRoute,
+} as any)
 const PublicHostingStatusRoute = PublicHostingStatusRouteImport.update({
   id: '/hosting_/status',
   path: '/hosting/status',
@@ -621,6 +633,7 @@ export interface FileRoutesByFullPath {
   '/aigc': typeof PublicAigcRoute
   '/chengbuwan-ui': typeof PublicChengbuwanUiRoute
   '/friend-links': typeof PublicFriendLinksRoute
+  '/games': typeof PublicGamesRoute
   '/hosting': typeof PublicHostingRoute
   '/posts': typeof PublicPostsRoute
   '/pricing': typeof PublicPricingRoute
@@ -657,6 +670,7 @@ export interface FileRoutesByFullPath {
   '/verify-email': typeof PublicAuthVerifyEmailRoute
   '/profile': typeof PublicUserProfileRoute
   '/submit-friend-link': typeof PublicUserSubmitFriendLinkRoute
+  '/games/$slug': typeof PublicGamesSlugRoute
   '/hosting/status': typeof PublicHostingStatusRoute
   '/moments/$id': typeof PublicMomentsIdRoute
   '/post/$slug': typeof PublicPostSlugRoute
@@ -714,6 +728,7 @@ export interface FileRoutesByTo {
   '/aigc': typeof PublicAigcRoute
   '/chengbuwan-ui': typeof PublicChengbuwanUiRoute
   '/friend-links': typeof PublicFriendLinksRoute
+  '/games': typeof PublicGamesRoute
   '/hosting': typeof PublicHostingRoute
   '/posts': typeof PublicPostsRoute
   '/pricing': typeof PublicPricingRoute
@@ -750,6 +765,7 @@ export interface FileRoutesByTo {
   '/verify-email': typeof PublicAuthVerifyEmailRoute
   '/profile': typeof PublicUserProfileRoute
   '/submit-friend-link': typeof PublicUserSubmitFriendLinkRoute
+  '/games/$slug': typeof PublicGamesSlugRoute
   '/hosting/status': typeof PublicHostingStatusRoute
   '/moments/$id': typeof PublicMomentsIdRoute
   '/post/$slug': typeof PublicPostSlugRoute
@@ -813,6 +829,7 @@ export interface FileRoutesById {
   '/_public/aigc': typeof PublicAigcRoute
   '/_public/chengbuwan-ui': typeof PublicChengbuwanUiRoute
   '/_public/friend-links': typeof PublicFriendLinksRoute
+  '/_public/games': typeof PublicGamesRoute
   '/_public/hosting': typeof PublicHostingRoute
   '/_public/posts': typeof PublicPostsRoute
   '/_public/pricing': typeof PublicPricingRoute
@@ -850,6 +867,7 @@ export interface FileRoutesById {
   '/_public/_auth/verify-email': typeof PublicAuthVerifyEmailRoute
   '/_public/_user/profile': typeof PublicUserProfileRoute
   '/_public/_user/submit-friend-link': typeof PublicUserSubmitFriendLinkRoute
+  '/_public/games_/$slug': typeof PublicGamesSlugRoute
   '/_public/hosting_/status': typeof PublicHostingStatusRoute
   '/_public/moments/$id': typeof PublicMomentsIdRoute
   '/_public/post/$slug': typeof PublicPostSlugRoute
@@ -913,6 +931,7 @@ export interface FileRouteTypes {
     | '/aigc'
     | '/chengbuwan-ui'
     | '/friend-links'
+    | '/games'
     | '/hosting'
     | '/posts'
     | '/pricing'
@@ -949,6 +968,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/profile'
     | '/submit-friend-link'
+    | '/games/$slug'
     | '/hosting/status'
     | '/moments/$id'
     | '/post/$slug'
@@ -1006,6 +1026,7 @@ export interface FileRouteTypes {
     | '/aigc'
     | '/chengbuwan-ui'
     | '/friend-links'
+    | '/games'
     | '/hosting'
     | '/posts'
     | '/pricing'
@@ -1042,6 +1063,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/profile'
     | '/submit-friend-link'
+    | '/games/$slug'
     | '/hosting/status'
     | '/moments/$id'
     | '/post/$slug'
@@ -1104,6 +1126,7 @@ export interface FileRouteTypes {
     | '/_public/aigc'
     | '/_public/chengbuwan-ui'
     | '/_public/friend-links'
+    | '/_public/games'
     | '/_public/hosting'
     | '/_public/posts'
     | '/_public/pricing'
@@ -1141,6 +1164,7 @@ export interface FileRouteTypes {
     | '/_public/_auth/verify-email'
     | '/_public/_user/profile'
     | '/_public/_user/submit-friend-link'
+    | '/_public/games_/$slug'
     | '/_public/hosting_/status'
     | '/_public/moments/$id'
     | '/_public/post/$slug'
@@ -1355,6 +1379,13 @@ declare module '@tanstack/react-router' {
       path: '/friend-links'
       fullPath: '/friend-links'
       preLoaderRoute: typeof PublicFriendLinksRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
+    '/_public/games': {
+      id: '/_public/games'
+      path: '/games'
+      fullPath: '/games'
+      preLoaderRoute: typeof PublicGamesRouteImport
       parentRoute: typeof PublicRouteRoute
     }
     '/_public/hosting': {
@@ -1629,6 +1660,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/submit-friend-link'
       preLoaderRoute: typeof PublicUserSubmitFriendLinkRouteImport
       parentRoute: typeof PublicUserRouteRoute
+    }
+    '/_public/games_/$slug': {
+      id: '/_public/games_/$slug'
+      path: '/games/$slug'
+      fullPath: '/games/$slug'
+      preLoaderRoute: typeof PublicGamesSlugRouteImport
+      parentRoute: typeof PublicRouteRoute
     }
     '/_public/hosting_/status': {
       id: '/_public/hosting_/status'
@@ -1957,6 +1995,7 @@ interface PublicRouteRouteChildren {
   PublicAigcRoute: typeof PublicAigcRoute
   PublicChengbuwanUiRoute: typeof PublicChengbuwanUiRoute
   PublicFriendLinksRoute: typeof PublicFriendLinksRoute
+  PublicGamesRoute: typeof PublicGamesRoute
   PublicHostingRoute: typeof PublicHostingRoute
   PublicPostsRoute: typeof PublicPostsRoute
   PublicPricingRoute: typeof PublicPricingRoute
@@ -1967,6 +2006,7 @@ interface PublicRouteRouteChildren {
   PublicTermsRoute: typeof PublicTermsRoute
   PublicUnsubscribeRoute: typeof PublicUnsubscribeRoute
   PublicIndexRoute: typeof PublicIndexRoute
+  PublicGamesSlugRoute: typeof PublicGamesSlugRoute
   PublicHostingStatusRoute: typeof PublicHostingStatusRoute
   PublicMomentsIdRoute: typeof PublicMomentsIdRoute
   PublicPostSlugRoute: typeof PublicPostSlugRoute
@@ -1983,6 +2023,7 @@ const PublicRouteRouteChildren: PublicRouteRouteChildren = {
   PublicAigcRoute: PublicAigcRoute,
   PublicChengbuwanUiRoute: PublicChengbuwanUiRoute,
   PublicFriendLinksRoute: PublicFriendLinksRoute,
+  PublicGamesRoute: PublicGamesRoute,
   PublicHostingRoute: PublicHostingRoute,
   PublicPostsRoute: PublicPostsRoute,
   PublicPricingRoute: PublicPricingRoute,
@@ -1993,6 +2034,7 @@ const PublicRouteRouteChildren: PublicRouteRouteChildren = {
   PublicTermsRoute: PublicTermsRoute,
   PublicUnsubscribeRoute: PublicUnsubscribeRoute,
   PublicIndexRoute: PublicIndexRoute,
+  PublicGamesSlugRoute: PublicGamesSlugRoute,
   PublicHostingStatusRoute: PublicHostingStatusRoute,
   PublicMomentsIdRoute: PublicMomentsIdRoute,
   PublicPostSlugRoute: PublicPostSlugRoute,

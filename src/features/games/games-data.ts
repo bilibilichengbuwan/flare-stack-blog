@@ -1,0 +1,68 @@
+/**
+ * Mini-game registry for /games. Adding a game is one entry here plus
+ * its single-file HTML under public/games/. The list page, the game
+ * page and the sitemap all read from this list.
+ */
+export interface GameEntry {
+  slug: string;
+  /** Static single-file game, served from public/. */
+  file: string;
+  /** Card visual: two-stop backdrop + short mark, no image asset needed. */
+  art: { from: string; to: string; mark: string };
+  zh: { name: string; line: string; controls: string };
+  en: { name: string; line: string; controls: string };
+}
+
+export const GAMES: Array<GameEntry> = [
+  {
+    slug: "niwan",
+    file: "/games/niwan.html",
+    art: { from: "#2a1b5e", to: "#ff4fa3", mark: "霓湾" },
+    zh: {
+      name: "霓湾狂飙",
+      line: "俯视角开放世界。开车、抢车、送货，躲开警察。",
+      controls: "键盘 WASD / 方向键，手机触屏摇杆。",
+    },
+    en: {
+      name: "Neon Bay Rush",
+      line: "Top-down open world. Drive, steal cars, run deliveries, dodge the police.",
+      controls: "WASD / arrow keys, or the touch joystick on phones.",
+    },
+  },
+];
+
+export function gameBySlug(slug: string): GameEntry | undefined {
+  return GAMES.find((game) => game.slug === slug);
+}
+
+const ZH = {
+  eyebrow: "Games",
+  headline: "小游戏。点开就玩。",
+  lede: "不用下载，不用登录。浏览器里直接开。",
+  play: "开始玩",
+  back: "全部游戏",
+  fullscreen: "全屏",
+  openDirect: "单独打开",
+  notFound: "这个游戏不存在。",
+  footNote: "游戏是单文件 HTML，键盘和触屏都能玩。",
+};
+
+const EN: typeof ZH = {
+  eyebrow: "Games",
+  headline: "Mini games. Tap and play.",
+  lede: "No download, no login. Runs right in the browser.",
+  play: "Play",
+  back: "All games",
+  fullscreen: "Fullscreen",
+  openDirect: "Open directly",
+  notFound: "This game does not exist.",
+  footNote: "Each game is a single HTML file. Keyboard and touch both work.",
+};
+
+export function gamesCopy(locale: string) {
+  return locale === "en" ? EN : ZH;
+}
+
+export function gameText(game: GameEntry, locale: string) {
+  return locale === "en" ? game.en : game.zh;
+}

@@ -1,4 +1,5 @@
 import * as ConfigService from "@/features/config/service/config.service";
+import { GAMES } from "@/features/games/games-data";
 import * as MomentRepo from "@/features/moments/data/moments.data";
 import {
   getPublishedPostsForSitemapBatch,
@@ -201,6 +202,18 @@ export async function buildSitemapXml(env: Env) {
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
+  <url>
+    <loc>https://${DOMAIN}/games</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>${GAMES.map(
+    (game) => `
+  <url>
+    <loc>https://${DOMAIN}/games/${game.slug}</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
+  </url>`,
+  ).join("")}
   <url>
     <loc>https://${DOMAIN}/privacy</loc>
     <changefreq>yearly</changefreq>

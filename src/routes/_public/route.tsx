@@ -159,6 +159,12 @@ function PublicLayout() {
       href: "/chengbuwan-ui",
       external: false,
     },
+    {
+      id: "games",
+      label: m.nav_games(),
+      href: "/games",
+      external: false,
+    },
     // The built-in shop, as a group under Free Hosting in the sidebar
     // menu (like the custom 项目集 group): the shop itself and the
     // reader's order lookup.

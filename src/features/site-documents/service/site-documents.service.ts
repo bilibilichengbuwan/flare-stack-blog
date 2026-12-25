@@ -197,6 +197,11 @@ export async function buildSitemapXml(env: Env) {
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://${DOMAIN}/chengbuwan-ui</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://${DOMAIN}/privacy</loc>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>

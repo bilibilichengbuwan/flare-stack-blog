@@ -219,7 +219,7 @@ export function uiSkillCopy(locale: string): UiSkillCopy {
 }
 
 export const UI_SKILL_REPO_URL =
-  "https://github.com/bilibilichengbuwan/chengbuwan-ui";
+  "https://github.com/chengbuwan-ai/chengbuwan-ui";
 export const UI_SKILL_ZIP_URL =
-  "https://github.com/bilibilichengbuwan/chengbuwan-ui/releases/download/v1.0.0/chengbuwan-ui.zip";
+  "https://github.com/chengbuwan-ai/chengbuwan-ui/raw/main/chengbuwan-ui.zip";
 export const UI_SKILL_DEMO_URL = `${UI_SKILL_REPO_URL}/blob/main/demo.html`;

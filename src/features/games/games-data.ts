@@ -25,12 +25,12 @@ export const GAMES: Array<GameEntry> = [
     art: { from: "#2a1b5e", to: "#ff4fa3", mark: "霓湾" },
     zh: {
       name: "霓湾狂飙",
-      line: "俯视角开放世界。开车、抢车、送货，躲开警察。",
+      line: "大地图警匪追逐。抢车跑单，星越高阿sir 追得越凶。",
       controls: "键盘 WASD / 方向键，手机触屏摇杆。",
     },
     en: {
       name: "Neon Bay Rush",
-      line: "Top-down open world. Drive, steal cars, run deliveries, dodge the police.",
+      line: "Big-map police chase. Steal cars, run deliveries; more stars, more cops.",
       controls: "WASD / arrow keys, or the touch joystick on phones.",
     },
   },

@@ -1215,9 +1215,18 @@ async function publishLocked(args: PublishLockedArgs): Promise<Response> {
 
   // Paid plans pre-moderate on a cloud model (fast lane); free plans
   // and any cloud failure fall through to the origin's local model.
-  const preVerdict = benefits.fastModeration
+  // A cloud "unsure" is not a decision either: sending it as the
+  // pre-verdict used to park paid publishes in the manual queue
+  // without the local model ever seeing them (wsx, 2026-12-23, three
+  // publishes in a row). Only a cloud pass/reject short-circuits;
+  // unsure falls through to local review, and manual review only
+  // when both models cannot decide.
+  const cloudVerdict = benefits.fastModeration
     ? await cloudPreModerate(env, collected).catch(() => null)
     : null;
+  const preVerdict =
+    cloudVerdict && cloudVerdict.verdict !== "pending" ? cloudVerdict : null;
+  const cloudUnsure = cloudVerdict?.verdict === "pending" ? cloudVerdict : null;
   const res = await originCall(
     env,
     "publish",
@@ -1274,8 +1283,16 @@ async function publishLocked(args: PublishLockedArgs): Promise<Response> {
   // thresholds, providers never named to the user. Cloud pass/reject
   // is applied to the staged publish right away; still unsure (or
   // every channel down) stays in the manual queue below. Paid plans
-  // already had the cloud verdict as preVerdict, so no second call.
-  if (verdict === "pending" && !preVerdict) {
+  // already had their cloud call above (decisive verdict applied as
+  // preVerdict, unsure re-judged by the local model just now), so
+  // no second cloud call for them.
+  if (cloudUnsure) {
+    detail =
+      verdict === "pending"
+        ? `${cloudUnsure.detail}；本地复判未判定（${detail}）`
+        : `${cloudUnsure.detail}；本地复判：${detail}`;
+  }
+  if (verdict === "pending" && !preVerdict && !cloudUnsure) {
     const cloud = await cloudPreModerate(env, collected).catch(() => null);
     if (cloud && cloud.verdict !== "pending") {
       const applied = await originCall(env, "review-decision", {

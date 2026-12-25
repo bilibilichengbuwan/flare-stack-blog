@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   getSessionItem,
   getStoredItem,
+  removeStoredItem,
   setSessionItem,
   setStoredItem,
 } from "@/lib/safe-storage";
@@ -19,7 +20,10 @@ import { getLocale } from "@/paraglide/runtime";
  *   It plays YUAN's "China-E" across the whole site 1 Dec – 1 Jan and
  *   stops with the fireworks on 2 Jan. The visitor can pause it or
  *   close it; a close is remembered for that New Year so it does not
- *   nag on every visit. `?newyear=1` previews it outside the window.
+ *   nag on every visit, but a lone disc stays in the corner so the
+ *   player can always be brought back (owner, 2026-12-25: the icon
+ *   was gone with no way back). `?newyear=1` previews it outside the
+ *   window.
  *
  * Playback is the full track, self-hosted from the owner's own copy
  * (2026-12-25, replacing Apple's 90-second preview loop). Browsers
@@ -135,7 +139,26 @@ export function NewYearMusicPlayer({ preview = false }: { preview?: boolean }) {
     };
   }, [closed]);
 
-  if (closed) return null;
+  if (closed) {
+    // Closed for the season, but never gone for good: the disc alone
+    // stays as the way back in.
+    return (
+      <button
+        type="button"
+        className="ethereal-music-reopen"
+        onClick={() => {
+          stoppedByHand.current = false;
+          removeStoredItem(closedKey);
+          setClosed(false);
+        }}
+        aria-label={
+          zh ? "打开跨年音乐播放器" : "Open the New Year music player"
+        }
+      >
+        <span aria-hidden="true" />
+      </button>
+    );
+  }
 
   const close = () => {
     stoppedByHand.current = true;

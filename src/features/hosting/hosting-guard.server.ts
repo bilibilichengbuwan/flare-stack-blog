@@ -378,6 +378,23 @@ export function parsePreviewPath(value: unknown): string | null {
   return path;
 }
 
+/**
+ * Does a moderation-log detail bind its verdict to this exact
+ * content hash? Publish/manual rows record `hash=<first 16 hex>`.
+ * A human decision on identical bytes is reused on republish —
+ * models that answered unsure once answer unsure again, so without
+ * this the same approved site re-enters the manual queue forever
+ * (wsx, 2026-12-23..25). Keyword/credential prescreen still runs
+ * on the origin either way.
+ */
+export function moderationDetailCoversHash(
+  detail: string | null,
+  contentHash: string,
+): boolean {
+  if (!detail || !/^[0-9a-f]{16,}$/i.test(contentHash)) return false;
+  return detail.includes(`hash=${contentHash.slice(0, 16)}]`);
+}
+
 // ---------------------------------------------------------- ssl backoff
 /** Failure backoff for CA orders: 15m, 30m, 1h, 2h, ... capped 24h. */
 export function sslBackoffMs(fails: number): number {

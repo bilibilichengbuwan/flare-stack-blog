@@ -3,6 +3,7 @@ import {
   contentManifest,
   cooldownBlocks,
   isOwnerDomain,
+  moderationDetailCoversHash,
   parseMysqlVersion,
   parsePhpVersion,
   parsePreviewPath,
@@ -192,5 +193,29 @@ describe("preview path", () => {
     ]) {
       expect(parsePreviewPath(p), String(p)).toBeNull();
     }
+  });
+});
+
+describe("manual decision hash reuse", () => {
+  const hash = "532b1dac24275d88" + "0".repeat(48);
+  it("matches the recorded hash prefix", () => {
+    expect(
+      moderationDetailCoversHash(
+        "管理员人工审核 [publish=x hash=532b1dac24275d88]",
+        hash,
+      ),
+    ).toBe(true);
+  });
+  it("rejects other hashes and junk", () => {
+    expect(
+      moderationDetailCoversHash(
+        "管理员人工审核 [publish=x hash=78df8edd18d21cfc]",
+        hash,
+      ),
+    ).toBe(false);
+    expect(moderationDetailCoversHash("管理员人工审核", hash)).toBe(false);
+    expect(moderationDetailCoversHash("hash=532b1dac24275d88]", "short")).toBe(
+      false,
+    );
   });
 });

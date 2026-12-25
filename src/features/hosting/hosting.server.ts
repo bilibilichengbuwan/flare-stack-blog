@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, ne } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, ne } from "drizzle-orm";
 import { Unzip, UnzipInflate, UnzipPassThrough } from "fflate";
 import { getAuth } from "@/lib/auth/auth.server";
 import { getDb } from "@/lib/db";
@@ -30,6 +30,7 @@ import {
   metaDelete,
   metaGet,
   metaSet,
+  moderationDetailCoversHash,
   MYSQL_VERSION_LABEL,
   parseMysqlVersion,
   parsePhpVersion,
@@ -1221,11 +1222,41 @@ async function publishLocked(args: PublishLockedArgs): Promise<Response> {
   // publishes in a row). Only a cloud pass/reject short-circuits;
   // unsure falls through to local review, and manual review only
   // when both models cannot decide.
-  const cloudVerdict = benefits.fastModeration
-    ? await cloudPreModerate(env, collected).catch(() => null)
+  // Identical bytes a human already decided on keep that decision:
+  // unsure-prone content would otherwise re-enter the manual queue
+  // on every republish. Latest manual verdict for this hash wins;
+  // the origin keyword/credential prescreen still runs first.
+  const manualRows = await db.query.moderationLog.findMany({
+    where: and(
+      eq(moderationLog.slug, slug),
+      inArray(moderationLog.verdict, ["manual-pass", "manual-reject"]),
+    ),
+    orderBy: desc(moderationLog.createdAt),
+    limit: 20,
+  });
+  const manualRow = manualRows.find((r) =>
+    moderationDetailCoversHash(r.detail, contentHash),
+  );
+  const manualVerdict: PreVerdict | null = manualRow
+    ? manualRow.verdict === "manual-pass"
+      ? {
+          verdict: "pass",
+          category: "normal",
+          detail: "与人工审核通过版本内容相同，免重复审核",
+        }
+      : {
+          verdict: "reject",
+          category: "unsure",
+          detail: "与人工审核未通过版本内容相同",
+        }
     : null;
+  const cloudVerdict =
+    !manualVerdict && benefits.fastModeration
+      ? await cloudPreModerate(env, collected).catch(() => null)
+      : null;
   const preVerdict =
-    cloudVerdict && cloudVerdict.verdict !== "pending" ? cloudVerdict : null;
+    manualVerdict ??
+    (cloudVerdict && cloudVerdict.verdict !== "pending" ? cloudVerdict : null);
   const cloudUnsure = cloudVerdict?.verdict === "pending" ? cloudVerdict : null;
   const res = await originCall(
     env,

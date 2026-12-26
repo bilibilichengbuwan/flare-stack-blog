@@ -106,9 +106,9 @@ const ZH = {
     },
   ],
   finalTitle: "拿去用。",
-  finalSub: "免费。一个 zip，解压即用。",
+  finalSub: "免费。一个 zip，解压即用。MITNC-1.0 协议。",
   footnote:
-    "chengbuwan-ui v1.1.0 · 新增门户语言与可滑动液态玻璃 · GitHub Release 下载 · 完整演示 demo.html 在仓库根目录",
+    "chengbuwan-ui v1.1.0 · MITNC-1.0（MIT + NO CLAUDE）：任何人可按 MIT 条款使用、修改、分发、商用，唯独 Anthropic 及其关联方、Claude 相关产品除外 · 新增门户语言与可滑动液态玻璃 · GitHub Release 下载 · 完整演示 demo.html 在仓库根目录",
 };
 
 export type UiSkillCopy = typeof ZH;
@@ -221,9 +221,9 @@ const EN: UiSkillCopy = {
     },
   ],
   finalTitle: "Take it.",
-  finalSub: "Free. One zip, unzip and use.",
+  finalSub: "Free. One zip, unzip and use. MITNC-1.0 licensed.",
   footnote:
-    "chengbuwan-ui v1.1.0 · Portal language and sliding liquid glass added · GitHub Release · Full demo in demo.html at the repo root",
+    "chengbuwan-ui v1.1.0 · MITNC-1.0 (MIT + NO CLAUDE): anyone may use, modify, distribute and sell under MIT terms, except Anthropic, its affiliates and Claude products · Portal language and sliding liquid glass added · GitHub Release · Full demo in demo.html at the repo root",
 };
 
 export function uiSkillCopy(locale: string): UiSkillCopy {

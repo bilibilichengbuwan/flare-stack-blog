@@ -4,10 +4,10 @@
  * verbs, real numbers, no emoji. Chinese first, English mirror.
  */
 const ZH = {
-  eyebrow: "Chengbuwan-UI · v1.0.0",
+  eyebrow: "Chengbuwan-UI · v1.1.0",
   headline: "好看。不用解释。",
-  lede: "一份 UI 设计总纲。给 AI 读的，读完就不做 AI 味页面了。",
-  download: "下载 v1.0.0",
+  lede: "一份 UI 设计总纲。给 AI 读的，读完就不做 AI 味页面了。v1.1.0 新增粉彩柔光门户语言，液态玻璃能拖着滑。",
+  download: "下载 v1.1.0",
   github: "在 GitHub 查看",
   mockCaption: "面板语言的样机，纯 CSS 画的。完整演示在仓库里。",
   demoLink: "打开完整演示",
@@ -27,13 +27,13 @@ const ZH = {
     ] as Array<[string, string]>,
   },
   metrics: [
-    ["3", "种设计语言"],
+    ["4", "种设计语言"],
     ["11", "条 AI 味黑名单"],
     ["1", "个点缀色"],
     ["0", "个 emoji"],
   ] as Array<[string, string]>,
   langEyebrow: "Languages",
-  langTitle: "三种语言。不许混。",
+  langTitle: "四种语言。不许混。",
   langSub: "先定页面类型，再选语言。混搭是常见死法。",
   langs: [
     {
@@ -47,6 +47,12 @@ const ZH = {
       name: "暖纸编辑风",
       line: "暖纸底，衬线标题。编号列表，发丝线分隔。",
       specimen: "标题与正文，各就其位",
+    },
+    {
+      kind: "官网门户",
+      name: "粉彩柔光",
+      line: "柔光底，漂浮功能卡。克制不等于单调，玻璃能拖着滑。",
+      specimen: "chengbuwan.",
     },
     {
       kind: "面板",
@@ -102,16 +108,16 @@ const ZH = {
   finalTitle: "拿去用。",
   finalSub: "免费。一个 zip，解压即用。",
   footnote:
-    "chengbuwan-ui v1.0.0 · GitHub Release 下载 · 完整演示 demo.html 在仓库根目录",
+    "chengbuwan-ui v1.1.0 · 新增门户语言与可滑动液态玻璃 · GitHub Release 下载 · 完整演示 demo.html 在仓库根目录",
 };
 
 export type UiSkillCopy = typeof ZH;
 
 const EN: UiSkillCopy = {
-  eyebrow: "Chengbuwan-UI · v1.0.0",
+  eyebrow: "Chengbuwan-UI · v1.1.0",
   headline: "Looks right. No explaining.",
-  lede: "One UI design rulebook, written for AI. Read it, and the AI-flavoured page stops happening.",
-  download: "Download v1.0.0",
+  lede: "One UI design rulebook, written for AI. Read it, and the AI-flavoured page stops happening. v1.1.0 adds the pastel-glow portal language and draggable liquid glass.",
+  download: "Download v1.1.0",
   github: "View on GitHub",
   mockCaption:
     "The panel language, drawn in pure CSS. The full demo lives in the repo.",
@@ -132,13 +138,13 @@ const EN: UiSkillCopy = {
     ],
   },
   metrics: [
-    ["3", "design languages"],
+    ["4", "design languages"],
     ["11", "blacklist items"],
     ["1", "accent colour"],
     ["0", "emoji"],
   ],
   langEyebrow: "Languages",
-  langTitle: "Three languages. Never mixed.",
+  langTitle: "Four languages. Never mixed.",
   langSub: "Page type first, language second. Mixing them is how pages die.",
   langs: [
     {
@@ -152,6 +158,12 @@ const EN: UiSkillCopy = {
       name: "Warm-paper editorial",
       line: "Warm paper, serif headlines. Numbered lists, hairline rules.",
       specimen: "Headline and body, each in place",
+    },
+    {
+      kind: "Portal home",
+      name: "Pastel glow",
+      line: "Glow backdrop, floating feature cards. Restraint is not monotony; the glass slides.",
+      specimen: "chengbuwan.",
     },
     {
       kind: "Panels",
@@ -211,7 +223,7 @@ const EN: UiSkillCopy = {
   finalTitle: "Take it.",
   finalSub: "Free. One zip, unzip and use.",
   footnote:
-    "chengbuwan-ui v1.0.0 · GitHub Release · Full demo in demo.html at the repo root",
+    "chengbuwan-ui v1.1.0 · Portal language and sliding liquid glass added · GitHub Release · Full demo in demo.html at the repo root",
 };
 
 export function uiSkillCopy(locale: string): UiSkillCopy {

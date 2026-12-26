@@ -20,6 +20,10 @@ export const OAUTH_SCOPES = {
     title: "昵称和头像",
     desc: "读取这个账号的昵称和头像，用于显示登录状态。不包含邮箱。",
   },
+  ssl: {
+    title: "我的证书列表",
+    desc: "只读查看这个账号的免费 SSL 证书列表（域名、状态、到期时间）。不能申请、下载或删除证书。",
+  },
 } as const;
 export const ALLOWED_SCOPES = Object.keys(OAUTH_SCOPES) as Array<
   keyof typeof OAUTH_SCOPES

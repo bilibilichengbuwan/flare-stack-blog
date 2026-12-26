@@ -428,7 +428,21 @@ export async function handleSsl(request: Request, env: Env): Promise<Response> {
     }
   }
 
-  const user = await requireUser(request, env);
+  // Read-only cert list also accepts an OAuth Bearer token (scope
+  // `ssl`, official mobile client). Every write path stays session-only.
+  let user: SessionUser | Response;
+  if (path === "orders" && method === "GET") {
+    const { authenticateBearer } = await import(
+      "@/features/oauth/oauth.server"
+    );
+    const bearer = await authenticateBearer(request, env, "ssl");
+    if (bearer && "response" in bearer) return bearer.response;
+    user = bearer
+      ? { id: bearer.userId, role: null, email: "" }
+      : await requireUser(request, env);
+  } else {
+    user = await requireUser(request, env);
+  }
   if (user instanceof Response) return user;
   const db = getDb(env);
 

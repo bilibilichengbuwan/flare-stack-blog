@@ -361,6 +361,50 @@ export function SslPage() {
     if (!key) setNotice(copy.keyNotSaved);
   };
 
+  // Return-visit claim: ?claim=<token> from the freessl landing page.
+  const [claimToken, setClaimToken] = useState("");
+  const [claimOrders, setClaimOrders] = useState<SslOrder[]>([]);
+  const [claiming, setClaiming] = useState(false);
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get("claim");
+    if (token) setClaimToken(token);
+  }, []);
+  useEffect(() => {
+    if (!claimToken || !signedIn) return;
+    let cancelled = false;
+    void api<{ orders: SslOrder[] }>(
+      `claim?token=${encodeURIComponent(claimToken)}`,
+    ).then((res) => {
+      if (!cancelled && res.ok) setClaimOrders(res.data.orders ?? []);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [claimToken, signedIn]);
+  const confirmClaim = async () => {
+    setClaiming(true);
+    try {
+      const res = await api<{ claimed: SslOrder[] }>("claim/confirm", {
+        method: "POST",
+        body: JSON.stringify({ token: claimToken }),
+      });
+      if (res.ok) {
+        setNotice(copy.claimDone(res.data.claimed?.length ?? 0));
+        setClaimOrders([]);
+        setClaimToken("");
+        window.history.replaceState(null, "", window.location.pathname);
+        refreshOrders();
+      } else {
+        setNotice(res.data.error ?? copy.loadError);
+        setClaimOrders([]);
+      }
+    } catch {
+      setNotice(copy.loadError);
+    } finally {
+      setClaiming(false);
+    }
+  };
+
   const steps = [copy.step1, copy.step2, copy.step3];
   const currentDays = current ? daysLeft(current.expiresAt) : null;
 
@@ -383,16 +427,55 @@ export function SslPage() {
 
       {!sessionPending && !signedIn ? (
         <section className="ssl-panel">
-          <p>{copy.loginHint}</p>
+          <p>{claimToken ? copy.claimLoginHint : copy.loginHint}</p>
           <a
             className={buttonClass({ variant: "primary" })}
-            href="/login?redirectTo=/ssl"
+            href={
+              claimToken
+                ? `/login?redirectTo=${encodeURIComponent(`/ssl?claim=${claimToken}`)}`
+                : "/login?redirectTo=/ssl"
+            }
           >
             {copy.loginFirst}
           </a>
         </section>
       ) : (
         <>
+          {claimOrders.length ? (
+            <section className="ssl-panel">
+              <h2>{copy.claimTitle}</h2>
+              <p className="ssl-hint">{copy.claimHint}</p>
+              <ul className="ssl-orders">
+                {claimOrders.map((order) => (
+                  <li key={order.id}>
+                    <div className="ssl-order-main">
+                      <strong>{order.domains.join(", ")}</strong>
+                      <span className="ssl-badge">
+                        {statusLabel(copy, order.status)}
+                      </span>
+                    </div>
+                    <p className="ssl-order-meta">
+                      {order.caLabel} · {copy.createdAt}{" "}
+                      {formatTime(order.createdAt, locale)}
+                      {order.expiresAt
+                        ? ` · ${copy.expiresAt} ${formatTime(order.expiresAt, locale)}`
+                        : ""}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              <div className="ssl-actions">
+                <Button
+                  variant="primary"
+                  loading={claiming}
+                  onClick={() => void confirmClaim()}
+                >
+                  {claiming ? copy.claimClaiming : copy.claimConfirm}
+                </Button>
+              </div>
+            </section>
+          ) : null}
+
           <ol className="ssl-steps">
             {steps.map((label, i) => (
               <li key={label} data-active={step === i + 1 || undefined}>

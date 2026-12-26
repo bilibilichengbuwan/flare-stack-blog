@@ -94,6 +94,13 @@ const ZH = {
   confirmRemove: "确认删除",
   cancel: "取消",
   loadError: "加载失败，刷新页面再试。",
+  claimTitle: "发现你旧设备上的证书",
+  claimHint:
+    "这些证书是以前在 freessl 独立站用这台浏览器申请的。确认后会移到你的博客账号下，之后在这里下载和续期。",
+  claimConfirm: "认领到我的账号",
+  claimClaiming: "认领中…",
+  claimDone: (n: number) => `已认领 ${n} 张证书，在「我的证书」里查看。`,
+  claimLoginHint: "发现你旧设备上的证书，登录博客账号后就能认领到自己名下。",
   faqTitle: "常见问题",
   faq: [
     [
@@ -214,6 +221,15 @@ const EN: SslCopy = {
   confirmRemove: "Delete",
   cancel: "Cancel",
   loadError: "Failed to load. Refresh and try again.",
+  claimTitle: "Certificates from your old device",
+  claimHint:
+    "These were applied for on the old freessl site from this browser. Confirm to move them under your blog account for download and renewal here.",
+  claimConfirm: "Claim to my account",
+  claimClaiming: "Claiming…",
+  claimDone: (n: number) =>
+    `Claimed ${n} certificate${n === 1 ? "" : "s"}. Find them under My certificates.`,
+  claimLoginHint:
+    "Certificates from your old device were found. Sign in to claim them under your account.",
   faqTitle: "FAQ",
   faq: [
     [

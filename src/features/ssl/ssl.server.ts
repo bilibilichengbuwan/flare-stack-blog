@@ -1,8 +1,13 @@
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNull } from "drizzle-orm";
 import { getAuth } from "@/lib/auth/auth.server";
 import { getDb } from "@/lib/db";
 import { user as userTable } from "@/lib/db/schema/auth.table";
-import { sslOrder } from "@/lib/db/schema/ssl.table";
+import {
+  sslClaimToken,
+  sslDeviceClaim,
+  sslOrder,
+} from "@/lib/db/schema/ssl.table";
+import { enforceIpRateLimit } from "@/lib/http/rate-limit";
 import { serverEnv } from "@/lib/env/server.env";
 import { isOwnerDomain } from "@/features/hosting/hosting-guard.server";
 import {
@@ -235,6 +240,65 @@ async function readJsonCapped(request: Request): Promise<unknown> {
   }
 }
 
+// --- return-visit device claim (freessl era) ---
+
+/** Placeholder account holding unclaimed freessl-era certificates. */
+export const SSL_UNCLAIMED_OWNER = "ssl-unclaimed";
+const CLAIM_ORIGIN = "https://freessl.chengbuwan.com";
+const CLAIM_TOKEN_TTL_MS = 10 * 60_000;
+
+export async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(text),
+  );
+  return [...new Uint8Array(digest)]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function claimCors(): Record<string, string> {
+  return {
+    "access-control-allow-origin": CLAIM_ORIGIN,
+    "access-control-allow-methods": "POST",
+    "access-control-allow-headers": "content-type",
+    vary: "origin",
+  };
+}
+
+/** Unclaimed orders mapped to one device hash (empty when none). */
+async function claimableOrders(env: Env, deviceHash: string) {
+  const db = getDb(env);
+  const claims = await db.query.sslDeviceClaim.findMany({
+    where: eq(sslDeviceClaim.deviceHash, deviceHash),
+    columns: { orderId: true },
+  });
+  if (!claims.length) return [];
+  return db.query.sslOrder.findMany({
+    where: and(
+      inArray(
+        sslOrder.id,
+        claims.map((c) => c.orderId),
+      ),
+      eq(sslOrder.ownerId, SSL_UNCLAIMED_OWNER),
+    ),
+    orderBy: [desc(sslOrder.createdAt)],
+  });
+}
+
+async function liveClaimToken(env: Env, token: string) {
+  if (!token || token.length > 200) return null;
+  const db = getDb(env);
+  const row = await db.query.sslClaimToken.findFirst({
+    where: and(
+      eq(sslClaimToken.tokenHash, await sha256Hex(token)),
+      isNull(sslClaimToken.usedAt),
+      gt(sslClaimToken.expiresAt, new Date()),
+    ),
+  });
+  return row ?? null;
+}
+
 export async function handleSsl(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname.replace(/^\/api\/ssl\/?/, "");
@@ -309,9 +373,112 @@ export async function handleSsl(request: Request, env: Env): Promise<Response> {
     }
   }
 
+  // Return-visit claim, step 1: the freessl.chengbuwan.com landing
+  // page POSTs the old browser device id (body only, never URL).
+  // A hit on an unclaimed certificate mints a 10-minute single-use
+  // token; a miss returns the same shape with token null, so the
+  // response never reveals whether a device id exists.
+  if (path === "claim-device" && method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: claimCors() });
+  }
+  if (path === "claim-device" && method === "POST") {
+    const cors = claimCors();
+    const empty = () =>
+      Response.json(
+        { token: null },
+        { headers: { "cache-control": "no-store", ...cors } },
+      );
+    if (request.headers.get("origin") !== CLAIM_ORIGIN) return empty();
+    const limited = await enforceIpRateLimit(request, {
+      capacity: 10,
+      interval: "1h",
+      key: "ssl-claim-device",
+    }).catch(() => null);
+    if (limited) return empty();
+    const body = (await readJsonCapped(request)) as Record<
+      string,
+      unknown
+    > | null;
+    const deviceId = str(body?.device_id).trim();
+    if (!deviceId || deviceId.length > 200) return empty();
+    try {
+      const deviceHash = await sha256Hex(deviceId);
+      const orders = await claimableOrders(env, deviceHash);
+      if (!orders.length) return empty();
+      const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
+      const token = btoa(String.fromCharCode(...tokenBytes))
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/, "");
+      const now = new Date();
+      await getDb(env)
+        .insert(sslClaimToken)
+        .values({
+          tokenHash: await sha256Hex(token),
+          deviceHash,
+          expiresAt: new Date(now.getTime() + CLAIM_TOKEN_TTL_MS),
+          createdAt: now,
+        });
+      return Response.json(
+        { token },
+        { headers: { "cache-control": "no-store", ...cors } },
+      );
+    } catch {
+      return empty();
+    }
+  }
+
   const user = await requireUser(request, env);
   if (user instanceof Response) return user;
   const db = getDb(env);
+
+  // Return-visit claim, step 2: signed-in peek + confirm. The token
+  // only proves the old device; ownership moves solely on confirm.
+  if (path === "claim" && method === "GET") {
+    const row = await liveClaimToken(env, url.searchParams.get("token") ?? "");
+    if (!row) return json({ orders: [] });
+    const orders = await claimableOrders(env, row.deviceHash);
+    return json({ orders: orders.map(orderPayload) });
+  }
+  if (path === "claim/confirm" && method === "POST") {
+    const body = (await readJsonCapped(request)) as Record<
+      string,
+      unknown
+    > | null;
+    const row = await liveClaimToken(env, str(body?.token));
+    if (!row) return fail("认领链接已失效，请从旧站链接重新进入。", 410);
+    // Burn the token first: single use even if the move below races.
+    const burned = await db
+      .update(sslClaimToken)
+      .set({ usedAt: new Date() })
+      .where(
+        and(
+          eq(sslClaimToken.tokenHash, row.tokenHash),
+          isNull(sslClaimToken.usedAt),
+        ),
+      )
+      .returning({ tokenHash: sslClaimToken.tokenHash });
+    if (!burned.length) {
+      return fail("认领链接已失效，请从旧站链接重新进入。", 410);
+    }
+    const orders = await claimableOrders(env, row.deviceHash);
+    if (orders.length) {
+      const ids = orders.map((o) => o.id);
+      await db
+        .update(sslOrder)
+        .set({ ownerId: user.id, updatedAt: new Date() })
+        .where(
+          and(
+            inArray(sslOrder.id, ids),
+            eq(sslOrder.ownerId, SSL_UNCLAIMED_OWNER),
+          ),
+        );
+      await db
+        .delete(sslDeviceClaim)
+        .where(inArray(sslDeviceClaim.orderId, ids));
+    }
+    return json({ claimed: orders.map(orderPayload) });
+  }
 
   if (path === "orders" && method === "GET") {
     const rows = await db.query.sslOrder.findMany({

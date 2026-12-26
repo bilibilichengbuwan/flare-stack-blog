@@ -1,4 +1,10 @@
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import {
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+} from "drizzle-orm/sqlite-core";
 import { user } from "./auth.table";
 
 /**
@@ -81,11 +87,41 @@ export const sslAcmeOrder = sqliteTable(
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },
-  (table) => [index("ssl_acme_order_status_idx").on(table.status, table.createdAt)],
+  (table) => [
+    index("ssl_acme_order_status_idx").on(table.status, table.createdAt),
+  ],
 );
 
 export const sslSecret = sqliteTable("ssl_secret", {
   key: text("key").primaryKey(),
   valueEnc: text("value_enc").notNull(),
   updatedAt: integer("updated_at").notNull(),
+});
+
+/**
+ * Return-visit claim for unclaimed freessl-era certificates. The old
+ * site keyed orders by a browser device id (localStorage
+ * cbw_device_id on freessl.chengbuwan.com); only its SHA-256 hash is
+ * stored here, mapped to the ssl_order rows still parked under the
+ * ssl-unclaimed placeholder. Claim tokens are hashed too, single-use
+ * and short-lived. Plaintext device ids never touch the database.
+ */
+export const sslDeviceClaim = sqliteTable(
+  "ssl_device_claim",
+  {
+    deviceHash: text("device_hash").notNull(),
+    orderId: integer("order_id")
+      .notNull()
+      .references(() => sslOrder.id, { onDelete: "cascade" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.deviceHash, table.orderId] })],
+);
+
+export const sslClaimToken = sqliteTable("ssl_claim_token", {
+  tokenHash: text("token_hash").primaryKey(),
+  deviceHash: text("device_hash").notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  usedAt: integer("used_at", { mode: "timestamp_ms" }),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 });

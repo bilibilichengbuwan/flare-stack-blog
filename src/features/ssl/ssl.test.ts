@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseSslDomains, sslOrderGate } from "./ssl.server";
+import { parseSslDomains, sha256Hex, sslOrderGate } from "./ssl.server";
 
 describe("parseSslDomains", () => {
   it("normalizes case, scheme, path and trailing dot", () => {
@@ -37,5 +37,13 @@ describe("sslOrderGate", () => {
   it("blocks at the daily and pending limits", () => {
     expect(sslOrderGate({ last24h: 10, pending: 0 })).toContain("上限");
     expect(sslOrderGate({ last24h: 5, pending: 5 })).toContain("待验证");
+  });
+});
+
+describe("sha256Hex", () => {
+  it("matches the known SHA-256 vector", async () => {
+    await expect(sha256Hex("abc")).resolves.toBe(
+      "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+    );
   });
 });

@@ -36,9 +36,6 @@ const serverEnvSchema = z.object({
   NVIDIA_API_KEY: z.string().optional(),
   // Google AI Studio (Gemini) free-tier key for /ai; unset = pending.
   GOOGLE_AI_API_KEY: z.string().optional(),
-  // HF token for the self-developed cbw tier ZeroGPU quota; unset =
-  // anonymous shared pool (much smaller daily limit).
-  HF_TOKEN: z.string().optional(),
   AI_STORE_TOKEN: z.string().optional(),
   // Waffo Pancake payments (/pricing). All unset = payment not open,
   // purchase buttons stay "coming soon". Product IDs are one-time

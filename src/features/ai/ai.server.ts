@@ -18,11 +18,7 @@ import {
   DEFAULT_IMAGE_MODEL_ID,
   type AiModel,
 } from "./ai-models";
-import {
-  AI_IMAGE_FALLBACK,
-  AI_TIER_ROUTES,
-  CBW_SPACE_URL,
-} from "./ai-models.server";
+import { AI_IMAGE_FALLBACK, AI_TIER_ROUTES } from "./ai-models.server";
 import {
   PACKAGE_SYSTEM,
   packageLooksIncomplete,
@@ -325,69 +321,6 @@ async function openAiChat(
         ? data.choices[0].finish_reason
         : undefined,
   };
-}
-
-/**
- * Self-developed cbw-1-vl-8b on its public ZeroGPU Space (Gradio queue
- * API: POST /gradio_api/call/chat, then read the SSE result). Cold
- * start plus queueing is slow and the daily GPU quota is small, so
- * this tier is opt-in only. HF_TOKEN (Worker secret) spends the
- * owner's free-account quota; without it the anonymous pool applies.
- * Any failure throws and masks to the bare 429 like other channels.
- */
-async function hfChat(
-  messages: ChatMessage[],
-  model: string,
-  apiKey?: string,
-  options: ChatCallOptions = {},
-): Promise<{
-  reply: string;
-  model: string;
-  usage?: number;
-  finishReason?: string;
-}> {
-  const deadline = Date.now() + (options.timeoutMs ?? 180_000);
-  const headers: Record<string, string> = {
-    "content-type": "application/json",
-    ...(apiKey ? { "x-hf-authorization": `Bearer ${apiKey}` } : {}),
-  };
-  const join = await fetch(`${CBW_SPACE_URL}/gradio_api/call/chat`, {
-    method: "POST",
-    signal: AbortSignal.timeout(Math.max(1_000, deadline - Date.now())),
-    headers,
-    body: JSON.stringify({ data: [JSON.stringify(messages), null] }),
-  });
-  if (!join.ok) throw new Error(`hf space http ${join.status}`);
-  const joined = (await join.json()) as { event_id?: unknown };
-  if (typeof joined.event_id !== "string" || !joined.event_id) {
-    throw new Error("hf space no event id");
-  }
-  const stream = await fetch(
-    `${CBW_SPACE_URL}/gradio_api/call/chat/${joined.event_id}`,
-    {
-      signal: AbortSignal.timeout(Math.max(1_000, deadline - Date.now())),
-      headers: apiKey ? { "x-hf-authorization": `Bearer ${apiKey}` } : {},
-    },
-  );
-  if (!stream.ok || !stream.body) {
-    throw new Error(`hf space stream http ${stream.status}`);
-  }
-  const text = await stream.text();
-  let event = "";
-  for (const line of text.split("\n")) {
-    if (line.startsWith("event:")) event = line.slice(6).trim();
-    if (!line.startsWith("data:")) continue;
-    const payload = line.slice(5).trim();
-    if (event === "error") throw new Error("hf space error event");
-    if (event !== "complete") continue;
-    const data = JSON.parse(payload) as unknown;
-    const reply = Array.isArray(data) ? data[0] : undefined;
-    if (typeof reply !== "string" || !reply.trim()) {
-      throw new Error("hf space empty reply");
-    }
-    return { reply, model };
-  }
-  throw new Error("hf space no complete event");
 }
 
 /**
@@ -842,7 +775,6 @@ export async function handleAiChat(
       m.status === "available" &&
       !!route &&
       (route.provider === "kilo" ||
-        route.provider === "hf" ||
         (route.provider === "google" && envVars.GOOGLE_AI_API_KEY) ||
         (route.provider === "nvidia" && envVars.NVIDIA_API_KEY))
     );
@@ -864,12 +796,9 @@ export async function handleAiChat(
     "tier-code",
   ];
   const seenRoutes = new Set<string>();
-  // Self-developed tier answers alone: silently swapping in another
-  // model would mislabel the reply, and its slow Space must never
-  // join other tiers' failover. Failure masks to the bare 429.
   const candidates: AiModel[] = [
     ...(usable(picked) ? [picked] : []),
-    ...(picked.tier === "cbw" ? [] : failoverOrder)
+    ...failoverOrder
       .map((id) => AI_MODELS.find((m) => m.id === id))
       .filter((m): m is AiModel => !!m && m.id !== picked.id && !!usable(m)),
   ]
@@ -897,13 +826,6 @@ export async function handleAiChat(
     ...messages,
   ];
   if (candidates.length === 0) return upstream429();
-  // Self-developed tier gets the same Waffo pre-scan as image prompts,
-  // before any quota is reserved; refusal charges nothing.
-  if (picked.tier === "cbw") {
-    const refusal = await scanImagePrompt(env, lastUser?.content ?? "");
-    if (refusal) return refusal;
-  }
-  const pickedMaxTokens = picked.tier === "cbw" ? 512 : CHAT_LIMITS.maxTokens;
   // Reserve the estimated upper bound of the first call (input +
   // maxTokens) and a concurrency slot before generating anything.
   // Continuations/failover extend the hold; settling refunds the
@@ -913,7 +835,7 @@ export async function handleAiChat(
   const reserve = await reserveQuota(userId, context, {
     amount: estimateChatReserve(
       messagesText(upstreamMessages),
-      pickedMaxTokens,
+      CHAT_LIMITS.maxTokens,
     ),
     kind: "chat",
     maxConcurrent: CHAT_MAX_CONCURRENT,
@@ -960,35 +882,27 @@ export async function handleAiChat(
       // channel hands over fast instead of freezing "thinking" for
       // two minutes per tier.
       const timeoutMs =
-        candidate.id === picked.id
-          ? picked.tier === "cbw"
-            ? 180_000
-            : packageMode
-              ? 120_000
-              : 90_000
-          : 40_000;
+        candidate.id === picked.id ? (packageMode ? 120_000 : 90_000) : 40_000;
       const callTier = (msgs: ChatMessage[]) =>
         !route
           ? Promise.resolve(null)
-          : route.provider === "hf"
-            ? hfChat(msgs, route.model, envVars.HF_TOKEN, { timeoutMs })
-            : route.provider === "kilo"
-              ? openAiChat(KILO_CHAT_URL, route.model, msgs, undefined, {
-                  timeoutMs,
-                })
-              : route.provider === "google" && envVars.GOOGLE_AI_API_KEY
-                ? openAiChat(
-                    GOOGLE_CHAT_URL,
-                    route.model,
-                    msgs,
-                    envVars.GOOGLE_AI_API_KEY,
-                    { timeoutMs },
-                  )
-                : route.provider === "nvidia" && envVars.NVIDIA_API_KEY
-                  ? nvidiaChat(envVars.NVIDIA_API_KEY, msgs, route.model, {
-                      timeoutMs,
-                    }).then((r) => ({ ...r, model: route.model }))
-                  : Promise.resolve(null);
+          : route.provider === "kilo"
+            ? openAiChat(KILO_CHAT_URL, route.model, msgs, undefined, {
+                timeoutMs,
+              })
+            : route.provider === "google" && envVars.GOOGLE_AI_API_KEY
+              ? openAiChat(
+                  GOOGLE_CHAT_URL,
+                  route.model,
+                  msgs,
+                  envVars.GOOGLE_AI_API_KEY,
+                  { timeoutMs },
+                )
+              : route.provider === "nvidia" && envVars.NVIDIA_API_KEY
+                ? nvidiaChat(envVars.NVIDIA_API_KEY, msgs, route.model, {
+                    timeoutMs,
+                  }).then((r) => ({ ...r, model: route.model }))
+                : Promise.resolve(null);
       const result = await callTier(upstreamMessages);
       if (!result) {
         consumed += failCharge(Date.now() - attemptStarted);

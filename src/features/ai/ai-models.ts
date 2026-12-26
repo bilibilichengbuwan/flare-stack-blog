@@ -37,7 +37,6 @@ const tier = (
 
 export const AI_MODELS: AiModel[] = [
   tier("standard", "chat", "标准", "Standard"),
-  tier("cbw", "chat", "cbw-1-vl-8b 自研", "cbw-1-vl-8b"),
   tier("omni", "chat", "多模态", "Omni"),
   tier("vision", "chat", "视觉", "Vision"),
   tier("code", "chat", "代码", "Code"),

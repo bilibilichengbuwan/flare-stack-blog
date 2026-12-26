@@ -4,7 +4,7 @@ import { createTestContext, seedUser } from "tests/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { hashPassword } from "better-auth/crypto";
 import { getAuth } from "@/lib/auth/auth.server";
-import { account, user } from "@/lib/db/schema";
+import { account, session, user } from "@/lib/db/schema";
 import { handleAuthRequest } from "@/lib/http/handle-auth-request";
 import * as AuthService from "@/features/auth/service/auth.service";
 
@@ -437,5 +437,45 @@ describe("admin plugin HTTP endpoints", () => {
       },
     });
     expect(created.user.email).toBe("internal@example.com");
+  });
+});
+
+describe("list-sessions", () => {
+  it("lists devices for a session older than a day", async () => {
+    const context = createTestContext();
+    const otp = await sendCode("devices@example.com", "203.0.113.40");
+    const signIn = await handleAuthRequest(
+      new Request("http://localhost:3000/api/auth/sign-in/email-otp", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "cf-connecting-ip": "203.0.113.40",
+        },
+        body: JSON.stringify({ email: "devices@example.com", otp }),
+      }),
+      env,
+    );
+    expect(signIn.status).toBe(200);
+    const cookie = (signIn.headers.get("set-cookie") ?? "")
+      .split(";")
+      .find((part) => part.includes("better-auth.session_token="))
+      ?.trim();
+    expect(cookie).toBeTruthy();
+
+    // Age the session past Better Auth's default 24h freshAge: the
+    // account page's 登录设备 tab must still load for a returning reader.
+    await context.db
+      .update(session)
+      .set({ createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000) });
+
+    const res = await handleAuthRequest(
+      new Request("http://localhost:3000/api/auth/list-sessions", {
+        headers: { cookie: cookie! },
+      }),
+      env,
+    );
+    expect(res.status).toBe(200);
+    const rows = (await res.json()) as unknown[];
+    expect(rows).toHaveLength(1);
   });
 });

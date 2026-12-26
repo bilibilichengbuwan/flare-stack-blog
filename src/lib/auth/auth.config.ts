@@ -9,6 +9,13 @@ export function createAuthConfig() {
       // them a new Sign-in Code on most visits.
       expiresIn: 60 * 60 * 24 * 30,
       updateAge: 60 * 60 * 24,
+      // Better Auth's default freshAge (24h) makes /list-sessions refuse
+      // any session older than a day with SESSION_NOT_FRESH, so the
+      // account page's 登录设备 tab could never load for a returning
+      // reader on a month-long session. Listing (and revoking) one's own
+      // sessions is the remedy for a suspect session, not a risk to gate
+      // behind a fresh sign-in.
+      freshAge: 0,
       storeSessionInDatabase: true,
       cookieCache: {
         enabled: true,

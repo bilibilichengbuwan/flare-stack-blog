@@ -1910,5 +1910,7 @@
   "portal_wall_ssl_text": "申请、续期、下载，一处搞定。",
   "portal_wall_game_title": "阿sir 全城出动。",
   "portal_wall_game_text": "能跑多远，看你本事。",
-  "portal_wall_shop_text": "Windows 桌面美化教程，自动发货。"
+  "portal_wall_shop_text": "Windows 桌面美化教程，自动发货。",
+  "status_title": "服务运行状态",
+  "status_desc": "chengbuwan blog 各服务实时运行状态"
 }

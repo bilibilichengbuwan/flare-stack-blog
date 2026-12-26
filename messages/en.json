@@ -1939,5 +1939,7 @@
   "portal_wall_ssl_text": "Apply, renew, download in one place.",
   "portal_wall_game_title": "Every cop in the city is out.",
   "portal_wall_game_text": "How far you get is up to you.",
-  "portal_wall_shop_text": "Windows desktop styling guide, auto-delivered."
+  "portal_wall_shop_text": "Windows desktop styling guide, auto-delivered.",
+  "status_title": "Service status",
+  "status_desc": "Live status of chengbuwan blog services"
 }

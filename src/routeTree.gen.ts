@@ -37,6 +37,7 @@ import { Route as PublicPrivacyRouteImport } from './routes/_public/privacy'
 import { Route as PublicSearchRouteImport } from './routes/_public/search'
 import { Route as PublicShopRouteImport } from './routes/_public/shop'
 import { Route as PublicSslRouteImport } from './routes/_public/ssl'
+import { Route as PublicStatusRouteImport } from './routes/_public/status'
 import { Route as PublicTermsRouteImport } from './routes/_public/terms'
 import { Route as PublicToolsRouteImport } from './routes/_public/tools'
 import { Route as PublicUnsubscribeRouteImport } from './routes/_public/unsubscribe'
@@ -58,6 +59,7 @@ import { Route as AdminTaxonomyRouteImport } from './routes/admin/taxonomy'
 import { Route as ApiSplatRouteImport } from './routes/api.$'
 import { Route as ApiAuthRouteImport } from './routes/api.auth'
 import { Route as ApiSendRouteImport } from './routes/api.send'
+import { Route as ApiStatusRouteImport } from './routes/api.status'
 import { Route as ImagesSplatRouteImport } from './routes/images.$'
 import { Route as MomentsAtomDotxmlRouteImport } from './routes/moments.atom[.]xml'
 import { Route as MomentsFeedDotjsonRouteImport } from './routes/moments.feed[.]json'
@@ -253,6 +255,11 @@ const PublicSslRoute = PublicSslRouteImport.update({
   path: '/ssl',
   getParentRoute: () => PublicRouteRoute,
 } as any)
+const PublicStatusRoute = PublicStatusRouteImport.update({
+  id: '/status',
+  path: '/status',
+  getParentRoute: () => PublicRouteRoute,
+} as any)
 const PublicTermsRoute = PublicTermsRouteImport.update({
   id: '/terms',
   path: '/terms',
@@ -356,6 +363,11 @@ const ApiAuthRoute = ApiAuthRouteImport.update({
 const ApiSendRoute = ApiSendRouteImport.update({
   id: '/api/send',
   path: '/api/send',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiStatusRoute = ApiStatusRouteImport.update({
+  id: '/api/status',
+  path: '/api/status',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ImagesSplatRoute = ImagesSplatRouteImport.update({
@@ -678,6 +690,7 @@ export interface FileRoutesByFullPath {
   '/search': typeof PublicSearchRoute
   '/shop': typeof PublicShopRoute
   '/ssl': typeof PublicSslRoute
+  '/status': typeof PublicStatusRoute
   '/terms': typeof PublicTermsRoute
   '/tools': typeof PublicToolsRoute
   '/unsubscribe': typeof PublicUnsubscribeRoute
@@ -695,6 +708,7 @@ export interface FileRoutesByFullPath {
   '/api/$': typeof ApiSplatRoute
   '/api/auth': typeof ApiAuthRouteWithChildren
   '/api/send': typeof ApiSendRoute
+  '/api/status': typeof ApiStatusRoute
   '/images/$': typeof ImagesSplatRoute
   '/moments/atom.xml': typeof MomentsAtomDotxmlRoute
   '/moments/feed.json': typeof MomentsFeedDotjsonRoute
@@ -779,6 +793,7 @@ export interface FileRoutesByTo {
   '/search': typeof PublicSearchRoute
   '/shop': typeof PublicShopRoute
   '/ssl': typeof PublicSslRoute
+  '/status': typeof PublicStatusRoute
   '/terms': typeof PublicTermsRoute
   '/tools': typeof PublicToolsRoute
   '/unsubscribe': typeof PublicUnsubscribeRoute
@@ -796,6 +811,7 @@ export interface FileRoutesByTo {
   '/api/$': typeof ApiSplatRoute
   '/api/auth': typeof ApiAuthRouteWithChildren
   '/api/send': typeof ApiSendRoute
+  '/api/status': typeof ApiStatusRoute
   '/images/$': typeof ImagesSplatRoute
   '/moments/atom.xml': typeof MomentsAtomDotxmlRoute
   '/moments/feed.json': typeof MomentsFeedDotjsonRoute
@@ -886,6 +902,7 @@ export interface FileRoutesById {
   '/_public/search': typeof PublicSearchRoute
   '/_public/shop': typeof PublicShopRoute
   '/_public/ssl': typeof PublicSslRoute
+  '/_public/status': typeof PublicStatusRoute
   '/_public/terms': typeof PublicTermsRoute
   '/_public/tools': typeof PublicToolsRoute
   '/_public/unsubscribe': typeof PublicUnsubscribeRoute
@@ -903,6 +920,7 @@ export interface FileRoutesById {
   '/api/$': typeof ApiSplatRoute
   '/api/auth': typeof ApiAuthRouteWithChildren
   '/api/send': typeof ApiSendRoute
+  '/api/status': typeof ApiStatusRoute
   '/images/$': typeof ImagesSplatRoute
   '/moments/atom.xml': typeof MomentsAtomDotxmlRoute
   '/moments/feed.json': typeof MomentsFeedDotjsonRoute
@@ -994,6 +1012,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/shop'
     | '/ssl'
+    | '/status'
     | '/terms'
     | '/tools'
     | '/unsubscribe'
@@ -1011,6 +1030,7 @@ export interface FileRouteTypes {
     | '/api/$'
     | '/api/auth'
     | '/api/send'
+    | '/api/status'
     | '/images/$'
     | '/moments/atom.xml'
     | '/moments/feed.json'
@@ -1095,6 +1115,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/shop'
     | '/ssl'
+    | '/status'
     | '/terms'
     | '/tools'
     | '/unsubscribe'
@@ -1112,6 +1133,7 @@ export interface FileRouteTypes {
     | '/api/$'
     | '/api/auth'
     | '/api/send'
+    | '/api/status'
     | '/images/$'
     | '/moments/atom.xml'
     | '/moments/feed.json'
@@ -1201,6 +1223,7 @@ export interface FileRouteTypes {
     | '/_public/search'
     | '/_public/shop'
     | '/_public/ssl'
+    | '/_public/status'
     | '/_public/terms'
     | '/_public/tools'
     | '/_public/unsubscribe'
@@ -1218,6 +1241,7 @@ export interface FileRouteTypes {
     | '/api/$'
     | '/api/auth'
     | '/api/send'
+    | '/api/status'
     | '/images/$'
     | '/moments/atom.xml'
     | '/moments/feed.json'
@@ -1294,6 +1318,7 @@ export interface RootRouteChildren {
   ApiSplatRoute: typeof ApiSplatRoute
   ApiAuthRoute: typeof ApiAuthRouteWithChildren
   ApiSendRoute: typeof ApiSendRoute
+  ApiStatusRoute: typeof ApiStatusRoute
   ImagesSplatRoute: typeof ImagesSplatRoute
   MomentsAtomDotxmlRoute: typeof MomentsAtomDotxmlRoute
   MomentsFeedDotjsonRoute: typeof MomentsFeedDotjsonRoute
@@ -1518,6 +1543,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PublicSslRouteImport
       parentRoute: typeof PublicRouteRoute
     }
+    '/_public/status': {
+      id: '/_public/status'
+      path: '/status'
+      fullPath: '/status'
+      preLoaderRoute: typeof PublicStatusRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
     '/_public/terms': {
       id: '/_public/terms'
       path: '/terms'
@@ -1663,6 +1695,13 @@ declare module '@tanstack/react-router' {
       path: '/api/send'
       fullPath: '/api/send'
       preLoaderRoute: typeof ApiSendRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/status': {
+      id: '/api/status'
+      path: '/api/status'
+      fullPath: '/api/status'
+      preLoaderRoute: typeof ApiStatusRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/images/$': {
@@ -2120,6 +2159,7 @@ interface PublicRouteRouteChildren {
   PublicSearchRoute: typeof PublicSearchRoute
   PublicShopRoute: typeof PublicShopRoute
   PublicSslRoute: typeof PublicSslRoute
+  PublicStatusRoute: typeof PublicStatusRoute
   PublicTermsRoute: typeof PublicTermsRoute
   PublicToolsRoute: typeof PublicToolsRoute
   PublicUnsubscribeRoute: typeof PublicUnsubscribeRoute
@@ -2151,6 +2191,7 @@ const PublicRouteRouteChildren: PublicRouteRouteChildren = {
   PublicSearchRoute: PublicSearchRoute,
   PublicShopRoute: PublicShopRoute,
   PublicSslRoute: PublicSslRoute,
+  PublicStatusRoute: PublicStatusRoute,
   PublicTermsRoute: PublicTermsRoute,
   PublicToolsRoute: PublicToolsRoute,
   PublicUnsubscribeRoute: PublicUnsubscribeRoute,
@@ -2327,6 +2368,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSplatRoute: ApiSplatRoute,
   ApiAuthRoute: ApiAuthRouteWithChildren,
   ApiSendRoute: ApiSendRoute,
+  ApiStatusRoute: ApiStatusRoute,
   ImagesSplatRoute: ImagesSplatRoute,
   MomentsAtomDotxmlRoute: MomentsAtomDotxmlRoute,
   MomentsFeedDotjsonRoute: MomentsFeedDotjsonRoute,

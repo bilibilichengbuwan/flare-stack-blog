@@ -1,0 +1,21 @@
+.st-page{max-width:880px;margin:0 auto;padding:48px 20px 96px;box-sizing:border-box}
+.st-hero{text-align:left;margin-bottom:36px}
+.st-eyebrow{font-size:11px;letter-spacing:.22em;color:#b06a4a;font-weight:700;margin:0 0 10px}
+.st-hero h1{font-size:clamp(36px,7vw,56px);font-weight:800;letter-spacing:-.02em;line-height:1.08;margin:0}
+.st-orange{color:#ff5a2a}
+.st-sub{font-size:18px;color:var(--muted,#6e6e73);margin:14px 0 4px}
+.st-time{font-size:13px;color:var(--muted,#6e6e73);margin:0;font-variant-numeric:tabular-nums}
+.st-group{margin-top:32px}
+.st-group h2{font-size:15px;font-weight:700;margin:0 0 12px}
+.st-list{background:var(--surface,#fff);border-radius:18px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.07),0 6px 16px -12px rgba(18,22,28,.16);overflow:hidden}
+.st-row{display:flex;align-items:center;gap:12px;padding:15px 18px;min-height:40px;box-sizing:border-box}
+.st-row+.st-row{box-shadow:inset 0 1px 0 rgba(0,0,0,.06)}
+.st-dot{width:10px;height:10px;border-radius:50%;flex:none}
+.st-dot.on{background:#34c759;box-shadow:0 0 0 4px rgba(52,199,89,.16)}
+.st-dot.off{background:#ff3b30;box-shadow:0 0 0 4px rgba(255,59,48,.16)}
+.st-name{flex:1;font-size:16px;font-weight:600;min-width:0}
+.st-lat{font-size:13px;color:var(--muted,#6e6e73);font-variant-numeric:tabular-nums}
+.st-badge{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;flex:none}
+.st-badge.on{background:#e6f7ec;color:#1d7a3a}
+.st-badge.off{background:#ffe9e7;color:#c1271b}
+@media(max-width:480px){.st-page{padding:32px 14px 80px}.st-row{padding:13px 14px;gap:9px}.st-name{font-size:15px}}

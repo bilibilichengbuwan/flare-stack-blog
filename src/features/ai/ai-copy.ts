@@ -217,48 +217,64 @@ export function drawCopy(locale: string) {
         {
           tag: "Scene",
           title: "Lighthouse at dusk",
+
+          image: "/images/draw-ideas/lighthouse.webp",
           prompt:
             "A lighthouse on a rocky shore at dusk, waves below, warm light in the windows",
         },
         {
           tag: "Scene",
           title: "Rainy old street",
+
+          image: "/images/draw-ideas/rainy-street.webp",
           prompt:
             "An old street in the rain at night, reflections on wet stone, one umbrella passing",
         },
         {
           tag: "Animal",
           title: "Cat by the window",
+
+          image: "/images/draw-ideas/window-cat.webp",
           prompt:
             "An orange cat sitting by a window watching rain, cozy room, soft light",
         },
         {
           tag: "Landscape",
           title: "Sea of clouds",
+
+          image: "/images/draw-ideas/cloud-sea.webp",
           prompt:
             "Mountain peaks above a sea of clouds at sunrise, pine trees in silhouette",
         },
         {
           tag: "City",
           title: "Neon alley",
+
+          image: "/images/draw-ideas/neon-alley.webp",
           prompt:
             "A narrow neon-lit alley in a future city, steam rising, people with umbrellas",
         },
         {
           tag: "Food",
           title: "Ramen stall",
+
+          image: "/images/draw-ideas/ramen-stall.webp",
           prompt:
             "A small ramen stall at night, steam over the bowls, warm lantern light",
         },
         {
           tag: "Space",
           title: "Small planet",
+
+          image: "/images/draw-ideas/small-planet.webp",
           prompt:
             "A tiny planet with a house and one tree, stars and a ring around it",
         },
         {
           tag: "Season",
           title: "First snow",
+
+          image: "/images/draw-ideas/first-snow.webp",
           prompt:
             "First snow over a quiet village, smoke from chimneys, footprints in the snow",
         },
@@ -318,41 +334,57 @@ export function drawCopy(locale: string) {
       {
         tag: "场景",
         title: "黄昏灯塔",
+
+        image: "/images/draw-ideas/lighthouse.webp",
         prompt: "黄昏海边的灯塔，礁石和海浪，窗户透出暖光",
       },
       {
         tag: "场景",
         title: "雨夜老街",
+
+        image: "/images/draw-ideas/rainy-street.webp",
         prompt: "雨夜的老街，湿石板反光，一个人撑伞走过",
       },
       {
         tag: "动物",
         title: "窗边的猫",
+
+        image: "/images/draw-ideas/window-cat.webp",
         prompt: "橘猫坐在窗边看雨，屋里暖光，很安静",
       },
       {
         tag: "风景",
         title: "云海日出",
+
+        image: "/images/draw-ideas/cloud-sea.webp",
         prompt: "日出时云海之上的山峰，松树剪影",
       },
       {
         tag: "城市",
         title: "霓虹小巷",
+
+        image: "/images/draw-ideas/neon-alley.webp",
         prompt: "未来城市的霓虹小巷，蒸汽升起，行人撑伞",
       },
       {
         tag: "美食",
         title: "深夜拉面摊",
+
+        image: "/images/draw-ideas/ramen-stall.webp",
         prompt: "深夜拉面摊，碗上冒着热气，灯笼暖光",
       },
       {
         tag: "太空",
         title: "小星球",
+
+        image: "/images/draw-ideas/small-planet.webp",
         prompt: "一颗小星球，上面一栋房子一棵树，周围星星和光环",
       },
       {
         tag: "季节",
         title: "初雪村庄",
+
+        image: "/images/draw-ideas/first-snow.webp",
         prompt: "初雪落在安静的村庄，烟囱冒烟，雪地有脚印",
       },
     ],

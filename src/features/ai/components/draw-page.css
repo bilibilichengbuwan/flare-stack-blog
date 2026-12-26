@@ -122,19 +122,10 @@
 .draw-idea-art {
   display: block;
   width: 100%;
+  height: auto;
   aspect-ratio: 3 / 4;
-}
-.draw-idea[data-tone="0"] .draw-idea-art {
-  background: linear-gradient(160deg, #f6c177 0%, #e88ca0 55%, #7d6ba8 100%);
-}
-.draw-idea[data-tone="1"] .draw-idea-art {
-  background: linear-gradient(160deg, #a8c5b8 0%, #5b8a72 60%, #2e4a3e 100%);
-}
-.draw-idea[data-tone="2"] .draw-idea-art {
-  background: linear-gradient(160deg, #f9d976 0%, #f39f5a 60%, #c96f2e 100%);
-}
-.draw-idea[data-tone="3"] .draw-idea-art {
-  background: linear-gradient(160deg, #b8c7e8 0%, #7d9cc4 60%, #3e5a80 100%);
+  object-fit: cover;
+  background: var(--draw-line);
 }
 .draw-idea-tag {
   padding: 10px 12px 0;

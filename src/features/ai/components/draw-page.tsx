@@ -254,7 +254,14 @@ export function DrawPage() {
                     data-tone={i}
                     onClick={() => setPrompt(idea.prompt)}
                   >
-                    <span className="draw-idea-art" aria-hidden="true" />
+                    <img
+                      className="draw-idea-art"
+                      src={idea.image}
+                      alt=""
+                      width={600}
+                      height={800}
+                      loading="lazy"
+                    />
                     <span className="draw-idea-tag">{idea.tag}</span>
                     <span className="draw-idea-title">{idea.title}</span>
                   </button>

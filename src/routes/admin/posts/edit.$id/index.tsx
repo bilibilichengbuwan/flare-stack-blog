@@ -80,6 +80,7 @@ function EditPost() {
     serverToday: post.serverToday,
     coverMediaId: post.coverMediaId,
     cover: post.cover,
+    pinnedAt: post.pinnedAt,
     saveToken: post.saveToken,
   };
 

@@ -78,6 +78,7 @@ const INITIAL: PostEditorProps["initialData"] = {
   serverToday: "2026-10-05",
   coverMediaId: null,
   cover: null,
+  pinnedAt: null,
   saveToken: "token-1",
 };
 

@@ -177,7 +177,9 @@
   background: var(--admin-press);
 }
 @media (hover: hover) {
-  .post-act.fuwari-icon-button {
+  /* The "…" menu holds pin/unpin: keep it visible, touch WebViews that
+     report hover have no hover to reveal it. */
+  .post-act.fuwari-icon-button:not(.post-more) {
     opacity: 0;
   }
   .post-row:hover .post-act.fuwari-icon-button,

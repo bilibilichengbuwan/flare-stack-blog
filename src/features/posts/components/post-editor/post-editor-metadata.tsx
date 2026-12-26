@@ -4,6 +4,7 @@ import TextareaAutosize from "react-textarea-autosize";
 import DatePicker from "@/components/ui/date-picker";
 import { FormField } from "@/components/ui/form-field";
 import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
 import { CategorySelect } from "@/features/categories/components/category-select";
 import { pickedPublishDate } from "@/features/posts/utils/date";
 import {
@@ -23,6 +24,9 @@ interface PostEditorMetadataProps {
   slugTaken: boolean;
   onPostChange: (updates: Partial<PostEditorData>) => void;
   onGenerateSlug: () => void;
+  pinned: boolean;
+  pinPending: boolean;
+  onTogglePin: (pinned: boolean) => void;
 }
 
 export function PostEditorMetadata({
@@ -31,6 +35,9 @@ export function PostEditorMetadata({
   slugTaken,
   onPostChange,
   onGenerateSlug,
+  pinned,
+  pinPending,
+  onTogglePin,
 }: PostEditorMetadataProps) {
   const slugError = !isValidPostSlug(post.slug ?? "")
     ? isReservedPostSlug((post.slug ?? "").trim())
@@ -45,6 +52,14 @@ export function PostEditorMetadata({
         <PostEditorCover
           cover={post.cover}
           onChange={(next) => onPostChange(next)}
+        />
+
+        <Switch
+          checked={pinned}
+          loading={pinPending}
+          disabled={pinPending}
+          label={m.admin_posts_action_pin()}
+          onCheckedChange={onTogglePin}
         />
 
         <FormField label={m.editor_meta_category()}>

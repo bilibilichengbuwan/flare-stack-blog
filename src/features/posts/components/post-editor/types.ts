@@ -47,6 +47,7 @@ export type PostEditorSave = (
 export interface PostEditorProps {
   initialData: PostEditorData & {
     id: number;
+    pinnedAt: Date | null;
     saveToken: string;
     publicSnapshotContentJson?: JSONContent | null;
   };

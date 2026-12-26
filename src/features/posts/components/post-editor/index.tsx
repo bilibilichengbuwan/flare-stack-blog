@@ -19,7 +19,7 @@ import {
 } from "@/features/posts/utils/post-fields";
 import { withoutControlCharacters } from "@/lib/unicode-text";
 import { m } from "@/paraglide/messages";
-import { useDeletePost } from "../post-manager/hooks";
+import { useDeletePost, useTogglePostPin } from "../post-manager/hooks";
 import { postStateOf } from "../post-state";
 import { readPostListLocation } from "../post-manager/list-position";
 import { useAutoSave, usePostActions, usePostChanges } from "./hooks";
@@ -229,6 +229,8 @@ export function PostEditor({
     });
   }, [flush, initialData.id, navigate, queryClient]);
 
+  const pinMutation = useTogglePostPin();
+  const [pinned, setPinned] = useState(Boolean(initialData.pinnedAt));
   const metadata = (
     <PostEditorMetadata
       post={post}
@@ -236,6 +238,19 @@ export function PostEditor({
       slugTaken={saveError === SLUG_TAKEN_ERROR}
       onPostChange={handlePostChange}
       onGenerateSlug={handleGenerateSlug}
+      pinned={pinned}
+      pinPending={pinMutation.isPending}
+      onTogglePin={(next) => {
+        setPinned(next);
+        pinMutation.mutate(
+          {
+            id: initialData.id,
+            pinnedAt: pinned ? new Date() : null,
+            status: post.hasPublicSnapshot ? "published" : "draft",
+          },
+          { onError: () => setPinned(!next) },
+        );
+      }}
     />
   );
 

@@ -134,7 +134,24 @@ function PublicLayout() {
           },
         ]
       : []),
-    { id: "ai", label: m.nav_ai(), href: "/ai", external: false },
+    {
+      id: "ai",
+      label: m.nav_ai(),
+      children: [
+        {
+          id: "ai-chat",
+          label: m.nav_ai_chat(),
+          href: "/ai",
+          external: false,
+        },
+        {
+          id: "ai-draw",
+          label: m.nav_ai_draw(),
+          href: "/draw",
+          external: false,
+        },
+      ],
+    },
     {
       id: "pricing",
       label: m.nav_pricing(),

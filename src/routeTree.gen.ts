@@ -28,6 +28,7 @@ import { Route as PublicAiRouteImport } from './routes/_public/ai'
 import { Route as PublicAigcRouteImport } from './routes/_public/aigc'
 import { Route as PublicBlogRouteImport } from './routes/_public/blog'
 import { Route as PublicChengbuwanUiRouteImport } from './routes/_public/chengbuwan-ui'
+import { Route as PublicDrawRouteImport } from './routes/_public/draw'
 import { Route as PublicFriendLinksRouteImport } from './routes/_public/friend-links'
 import { Route as PublicGamesRouteImport } from './routes/_public/games'
 import { Route as PublicHostingRouteImport } from './routes/_public/hosting'
@@ -208,6 +209,11 @@ const PublicBlogRoute = PublicBlogRouteImport.update({
 const PublicChengbuwanUiRoute = PublicChengbuwanUiRouteImport.update({
   id: '/chengbuwan-ui',
   path: '/chengbuwan-ui',
+  getParentRoute: () => PublicRouteRoute,
+} as any)
+const PublicDrawRoute = PublicDrawRouteImport.update({
+  id: '/draw',
+  path: '/draw',
   getParentRoute: () => PublicRouteRoute,
 } as any)
 const PublicFriendLinksRoute = PublicFriendLinksRouteImport.update({
@@ -681,6 +687,7 @@ export interface FileRoutesByFullPath {
   '/aigc': typeof PublicAigcRoute
   '/blog': typeof PublicBlogRoute
   '/chengbuwan-ui': typeof PublicChengbuwanUiRoute
+  '/draw': typeof PublicDrawRoute
   '/friend-links': typeof PublicFriendLinksRoute
   '/games': typeof PublicGamesRoute
   '/hosting': typeof PublicHostingRoute
@@ -784,6 +791,7 @@ export interface FileRoutesByTo {
   '/aigc': typeof PublicAigcRoute
   '/blog': typeof PublicBlogRoute
   '/chengbuwan-ui': typeof PublicChengbuwanUiRoute
+  '/draw': typeof PublicDrawRoute
   '/friend-links': typeof PublicFriendLinksRoute
   '/games': typeof PublicGamesRoute
   '/hosting': typeof PublicHostingRoute
@@ -893,6 +901,7 @@ export interface FileRoutesById {
   '/_public/aigc': typeof PublicAigcRoute
   '/_public/blog': typeof PublicBlogRoute
   '/_public/chengbuwan-ui': typeof PublicChengbuwanUiRoute
+  '/_public/draw': typeof PublicDrawRoute
   '/_public/friend-links': typeof PublicFriendLinksRoute
   '/_public/games': typeof PublicGamesRoute
   '/_public/hosting': typeof PublicHostingRoute
@@ -1003,6 +1012,7 @@ export interface FileRouteTypes {
     | '/aigc'
     | '/blog'
     | '/chengbuwan-ui'
+    | '/draw'
     | '/friend-links'
     | '/games'
     | '/hosting'
@@ -1106,6 +1116,7 @@ export interface FileRouteTypes {
     | '/aigc'
     | '/blog'
     | '/chengbuwan-ui'
+    | '/draw'
     | '/friend-links'
     | '/games'
     | '/hosting'
@@ -1214,6 +1225,7 @@ export interface FileRouteTypes {
     | '/_public/aigc'
     | '/_public/blog'
     | '/_public/chengbuwan-ui'
+    | '/_public/draw'
     | '/_public/friend-links'
     | '/_public/games'
     | '/_public/hosting'
@@ -1478,6 +1490,13 @@ declare module '@tanstack/react-router' {
       path: '/chengbuwan-ui'
       fullPath: '/chengbuwan-ui'
       preLoaderRoute: typeof PublicChengbuwanUiRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
+    '/_public/draw': {
+      id: '/_public/draw'
+      path: '/draw'
+      fullPath: '/draw'
+      preLoaderRoute: typeof PublicDrawRouteImport
       parentRoute: typeof PublicRouteRoute
     }
     '/_public/friend-links': {
@@ -2150,6 +2169,7 @@ interface PublicRouteRouteChildren {
   PublicAigcRoute: typeof PublicAigcRoute
   PublicBlogRoute: typeof PublicBlogRoute
   PublicChengbuwanUiRoute: typeof PublicChengbuwanUiRoute
+  PublicDrawRoute: typeof PublicDrawRoute
   PublicFriendLinksRoute: typeof PublicFriendLinksRoute
   PublicGamesRoute: typeof PublicGamesRoute
   PublicHostingRoute: typeof PublicHostingRoute
@@ -2182,6 +2202,7 @@ const PublicRouteRouteChildren: PublicRouteRouteChildren = {
   PublicAigcRoute: PublicAigcRoute,
   PublicBlogRoute: PublicBlogRoute,
   PublicChengbuwanUiRoute: PublicChengbuwanUiRoute,
+  PublicDrawRoute: PublicDrawRoute,
   PublicFriendLinksRoute: PublicFriendLinksRoute,
   PublicGamesRoute: PublicGamesRoute,
   PublicHostingRoute: PublicHostingRoute,

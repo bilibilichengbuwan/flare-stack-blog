@@ -4,10 +4,13 @@ export function aiCopy(locale: string) {
     return {
       title: "Free AI",
       intro:
-        "Chat and image generation, free for signed-in users. Pick a tier; replies show the tier that answered.",
+        "Chat, free for signed-in users. Pick a tier; replies show the tier that answered. Image generation lives on the Draw page.",
       chatTab: "Chat",
       imageTab: "Image",
-      chatPlaceholder: "Ask something…",
+      chatPlaceholder: "Send a message…",
+      chatGreeting: "Hi! What shall we talk about?",
+      pickModel: "Pick a model",
+      copyReply: "Copy",
       send: "Send",
       clear: "Clear",
       thinking: "Thinking…",
@@ -58,8 +61,7 @@ export function aiCopy(locale: string) {
       switchedNote: "Switched to an available tier automatically",
       filesNote: "Package expires in 5 hours",
       quotaLeft: "left",
-      loginRequired:
-        "Sign in to use chat and image generation. The model plaza stays public.",
+      loginRequired: "Sign in to use chat. The model plaza stays public.",
       loginCta: "Sign in (email code or GitHub)",
       trainWarning: "Prompts may be used for training",
       compressedNote:
@@ -72,10 +74,13 @@ export function aiCopy(locale: string) {
   return {
     title: "免费 AI",
     intro:
-      "在线对话和生图，登录后免费使用。选一个档位就行，回复下面标实际用的档位，忙不过来会自动降级。",
+      "在线对话，登录后免费使用。选一个档位就行，回复下面标实际用的档位，忙不过来会自动降级。画图在「AI 画图」页。",
     chatTab: "对话",
     imageTab: "生图",
-    chatPlaceholder: "问点什么…",
+    chatPlaceholder: "发消息…",
+    chatGreeting: "嗨！今天想聊些什么？",
+    pickModel: "选择模型",
+    copyReply: "复制",
     send: "发送",
     clear: "清空",
     thinking: "想一想…",
@@ -124,12 +129,232 @@ export function aiCopy(locale: string) {
     switchedNote: "已自动切换到可用档位",
     filesNote: "文件包 5 小时后过期",
     quotaLeft: "剩余",
-    loginRequired: "登录后才能用对话和生图，模型广场可以先逛。",
+    loginRequired: "登录后才能用对话，模型广场可以先逛。",
     loginCta: "去登录（邮箱验证码或 GitHub）",
     trainWarning: "提示词可能用于训练",
     compressedNote: "历史里存的是压缩图，要原图请在生成后直接下载。",
     termsLink: "服务条款",
     aigcLink: "AIGC 使用规范（底层模型）",
     privacyLink: "隐私政策",
+  };
+}
+
+/** Copy for the /draw page (image generation, split out of /ai). */
+export function drawCopy(locale: string) {
+  if (locale === "en") {
+    return {
+      title: "AI Draw",
+      greetingMorning: "Morning — what shall we draw?",
+      greetingAfternoon: "Afternoon — what shall we draw?",
+      greetingEvening: "Evening — what shall we draw?",
+      greetingHint: "Describe a person or a scene, or pick an idea below.",
+      placeholder: "Describe anything you want to draw…",
+      generate: "Generate",
+      generating: "Generating…",
+      polish: "Polish prompt",
+      polishing: "Polishing…",
+      download: "Download",
+      modelLabel: "Model",
+      sizeLabel: "Size",
+      styleLabel: "Style",
+      styleNone: "No style",
+      ideasLabel: "Ideas",
+      shuffle: "Shuffle",
+      tabGenerate: "Generate",
+      tabMine: "Mine",
+      tabGallery: "Gallery",
+      mineEmpty: "Nothing here yet. Generate your first image.",
+      galleryEmpty: "No images yet.",
+      reuse: "Reuse prompt",
+      remove: "Delete",
+      clearAll: "Clear all",
+      view: "View",
+      loginRequired:
+        "Sign in to draw. Each image costs 5,000 tokens of the free quota.",
+      loginCta: "Sign in (email code or GitHub)",
+      imagePending: "Image generation is unavailable right now.",
+      croppedNote: "Returned square; cropped to the chosen ratio.",
+      compressedNote:
+        "Saved copy is compressed; download the fresh image for full size.",
+      historyNote: "Images are kept in this browser only.",
+      quotaToday: "Free quota left",
+      limits:
+        "Free quota (rolling windows, counted together): 30,000 tokens / 5 hours, 100,000 / day, 300,000 / week. Each image 5,000.",
+      termsLink: "Terms of Service",
+      aigcLink: "AIGC Usage Policy (underlying models)",
+      privacyLink: "Privacy Policy",
+      styles: [
+        { id: "anime", label: "Anime", suffix: "anime style, clean line art" },
+        {
+          id: "realistic",
+          label: "Realistic",
+          suffix: "photorealistic, natural light",
+        },
+        {
+          id: "watercolor",
+          label: "Watercolor",
+          suffix: "watercolor painting, soft washes",
+        },
+        {
+          id: "pixel",
+          label: "Pixel art",
+          suffix: "pixel art, retro game sprite",
+        },
+        {
+          id: "landscape",
+          label: "Landscape",
+          suffix: "landscape, wide composition",
+        },
+        { id: "cyber", label: "Cyberpunk", suffix: "cyberpunk, neon night" },
+        { id: "ink", label: "Ink wash", suffix: "Chinese ink wash painting" },
+        {
+          id: "poster",
+          label: "Poster",
+          suffix: "minimal poster design, bold shapes",
+        },
+      ],
+      ideas: [
+        {
+          tag: "Scene",
+          title: "Lighthouse at dusk",
+          prompt:
+            "A lighthouse on a rocky shore at dusk, waves below, warm light in the windows",
+        },
+        {
+          tag: "Scene",
+          title: "Rainy old street",
+          prompt:
+            "An old street in the rain at night, reflections on wet stone, one umbrella passing",
+        },
+        {
+          tag: "Animal",
+          title: "Cat by the window",
+          prompt:
+            "An orange cat sitting by a window watching rain, cozy room, soft light",
+        },
+        {
+          tag: "Landscape",
+          title: "Sea of clouds",
+          prompt:
+            "Mountain peaks above a sea of clouds at sunrise, pine trees in silhouette",
+        },
+        {
+          tag: "City",
+          title: "Neon alley",
+          prompt:
+            "A narrow neon-lit alley in a future city, steam rising, people with umbrellas",
+        },
+        {
+          tag: "Food",
+          title: "Ramen stall",
+          prompt:
+            "A small ramen stall at night, steam over the bowls, warm lantern light",
+        },
+        {
+          tag: "Space",
+          title: "Small planet",
+          prompt:
+            "A tiny planet with a house and one tree, stars and a ring around it",
+        },
+        {
+          tag: "Season",
+          title: "First snow",
+          prompt:
+            "First snow over a quiet village, smoke from chimneys, footprints in the snow",
+        },
+      ],
+    };
+  }
+  return {
+    title: "AI 画图",
+    greetingMorning: "早上好，今天想画点什么？",
+    greetingAfternoon: "下午好，今天想画点什么？",
+    greetingEvening: "晚上好，今天想画点什么？",
+    greetingHint: "描述你想画的人物或场景，也可以从下方挑一个灵感。",
+    placeholder: "在这说你想画的任何东西…",
+    generate: "生成",
+    generating: "生成中…",
+    polish: "润色描述",
+    polishing: "润色中…",
+    download: "下载图片",
+    modelLabel: "模型",
+    sizeLabel: "尺寸",
+    styleLabel: "画风",
+    styleNone: "不加画风",
+    ideasLabel: "灵感",
+    shuffle: "换一批",
+    tabGenerate: "生成",
+    tabMine: "我的",
+    tabGallery: "画廊",
+    mineEmpty: "还没有图。先生成第一张。",
+    galleryEmpty: "画廊还空着。",
+    reuse: "复用描述",
+    remove: "删除",
+    clearAll: "清空全部",
+    view: "查看",
+    loginRequired: "登录后才能画图，每张扣免费额度 5,000 token。",
+    loginCta: "去登录（邮箱验证码或 GitHub）",
+    imagePending: "生图暂时用不了。",
+    croppedNote: "返回的是方图，已按所选比例裁切。",
+    compressedNote: "历史里存的是压缩图，要原图请在生成后直接下载。",
+    historyNote: "图片只存在这台设备的浏览器里。",
+    quotaToday: "免费额度剩余",
+    limits:
+      "免费额度（滚动窗口，同时计）：5 小时 30,000、一天 100,000、一周 300,000 token。生图每张扣 5,000。",
+    termsLink: "服务条款",
+    aigcLink: "AIGC 使用规范（底层模型）",
+    privacyLink: "隐私政策",
+    styles: [
+      { id: "anime", label: "二次元", suffix: "二次元画风，线条干净" },
+      { id: "realistic", label: "写实", suffix: "写实摄影，自然光" },
+      { id: "watercolor", label: "水彩", suffix: "水彩画，晕染柔和" },
+      { id: "pixel", label: "像素", suffix: "像素画，复古游戏风" },
+      { id: "landscape", label: "风景", suffix: "风景画，宽幅构图" },
+      { id: "cyber", label: "赛博朋克", suffix: "赛博朋克，霓虹夜色" },
+      { id: "ink", label: "水墨", suffix: "中国水墨画" },
+      { id: "poster", label: "海报", suffix: "极简海报风，色块大胆" },
+    ],
+    ideas: [
+      {
+        tag: "场景",
+        title: "黄昏灯塔",
+        prompt: "黄昏海边的灯塔，礁石和海浪，窗户透出暖光",
+      },
+      {
+        tag: "场景",
+        title: "雨夜老街",
+        prompt: "雨夜的老街，湿石板反光，一个人撑伞走过",
+      },
+      {
+        tag: "动物",
+        title: "窗边的猫",
+        prompt: "橘猫坐在窗边看雨，屋里暖光，很安静",
+      },
+      {
+        tag: "风景",
+        title: "云海日出",
+        prompt: "日出时云海之上的山峰，松树剪影",
+      },
+      {
+        tag: "城市",
+        title: "霓虹小巷",
+        prompt: "未来城市的霓虹小巷，蒸汽升起，行人撑伞",
+      },
+      {
+        tag: "美食",
+        title: "深夜拉面摊",
+        prompt: "深夜拉面摊，碗上冒着热气，灯笼暖光",
+      },
+      {
+        tag: "太空",
+        title: "小星球",
+        prompt: "一颗小星球，上面一栋房子一棵树，周围星星和光环",
+      },
+      {
+        tag: "季节",
+        title: "初雪村庄",
+        prompt: "初雪落在安静的村庄，烟囱冒烟，雪地有脚印",
+      },
+    ],
   };
 }

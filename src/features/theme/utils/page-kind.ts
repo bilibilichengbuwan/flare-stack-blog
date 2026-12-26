@@ -22,6 +22,9 @@ export function resolvePageKind({
   if (hasRouteError || isAuthRoute || FOCUSED_PATHS.has(pathname)) {
     return "focused";
   }
-  if (pathname === "/") return "home";
+  // The portal front page shows only its own content; the blog section
+  // at /blog keeps the old home layout (hero, ticker, cards).
+  if (pathname === "/") return "focused";
+  if (pathname === "/blog") return "home";
   return pathname.startsWith(POST_PATH_PREFIX) ? "post" : "inner";
 }

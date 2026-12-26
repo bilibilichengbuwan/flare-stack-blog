@@ -102,7 +102,7 @@ function PublicLayout() {
   // One restrained footer ad, only on the home and post-list pages.
   const showFooterAd = useLocation({
     select: (location) =>
-      location.pathname === "/" || location.pathname === "/posts",
+      location.pathname === "/blog" || location.pathname === "/posts",
   });
   const exitPreview = useCallback(
     () =>
@@ -123,7 +123,7 @@ function PublicLayout() {
 
   const navOptions: Array<NavOption> = [
     { id: "home", label: m.nav_home(), href: "/", external: false },
-    { id: "posts", label: m.nav_posts(), href: "/posts", external: false },
+    { id: "blog", label: m.nav_blog(), href: "/blog", external: false },
     ...(showMoments
       ? [
           {

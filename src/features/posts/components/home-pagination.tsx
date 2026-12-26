@@ -25,7 +25,7 @@ export function HomePagination({
   page,
   totalPages,
 }: {
-  to?: "/" | "/moments";
+  to?: "/" | "/blog" | "/moments";
   page: number;
   totalPages: number;
 }) {

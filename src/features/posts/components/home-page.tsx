@@ -79,7 +79,7 @@ export function HomePage({
           </div>
         ))}
       </div>
-      <HomePagination page={page} totalPages={totalPages} />
+      <HomePagination to="/blog" page={page} totalPages={totalPages} />
     </div>
   );
 }

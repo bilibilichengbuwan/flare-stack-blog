@@ -1,0 +1,266 @@
+/* 「Ethereal」's hero: the banner from edge to edge, tall on the home page
+   with the site's introduction over it, a low band elsewhere, dissolving
+   into the page ground at its foot. The gauge has the banner's height, so
+   the first screen is measured without the banner's own transition. */
+
+.ethereal-hero-gauge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--ethereal-banner-h);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.ethereal-hero {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--ethereal-banner-h);
+  overflow: hidden;
+}
+.ethereal-hero-banner {
+  position: absolute;
+  inset: 0;
+}
+.ethereal-hero-banner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* The foot of the banner dissolves into the ground the body stands on, so
+   the cards that rise over it meet no hard edge. */
+.ethereal-hero-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      to bottom,
+      oklch(var(--ethereal-ink) / 0.18),
+      transparent 30%
+    ),
+    linear-gradient(to bottom, transparent 55%, var(--theme-ground) 98%);
+}
+.ethereal-shell[data-home="true"] .ethereal-hero-shade {
+  background:
+    linear-gradient(
+      to bottom,
+      oklch(var(--ethereal-ink) / 0.22),
+      oklch(var(--ethereal-ink) / 0.08) 45%,
+      transparent 70%
+    ),
+    linear-gradient(to bottom, transparent 72%, var(--theme-ground) 99%);
+}
+
+/* The introduction: the title, the tagline typed out under it, and the
+   social links, centred in the lower half of the home page's first
+   screen. It is gone, not hidden, once the home page is left. */
+.ethereal-intro {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 5rem var(--ethereal-page-inset) 6rem;
+  text-align: center;
+  color: white;
+}
+.ethereal-intro-title {
+  max-width: 60rem;
+  font-size: clamp(2.25rem, 1.5rem + 4.5vw, 4rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-shadow: 0 2px 24px oklch(var(--ethereal-ink) / 0.45);
+}
+.ethereal-intro-tagline {
+  position: relative;
+  margin-top: 1rem;
+  max-width: 44rem;
+  font-size: clamp(1rem, 0.9rem + 0.8vw, 1.375rem);
+  line-height: 1.6;
+  text-shadow: 0 1px 16px oklch(var(--ethereal-ink) / 0.5);
+}
+/* The tagline is typed a character at a time (hero.tsx), in reading
+   order across however many lines it wraps to. An invisible copy of
+   the whole line holds its height while it types, and a caret walks
+   the typed edge, then keeps blinking at its end. */
+.ethereal-typewriter {
+  display: inline-grid;
+  text-align: center;
+}
+.ethereal-typewriter-sizer,
+.ethereal-typewriter-line {
+  grid-area: 1 / 1;
+}
+.ethereal-typewriter-sizer {
+  visibility: hidden;
+  white-space: pre-wrap;
+}
+.ethereal-typewriter-line::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 0.15em;
+  vertical-align: -0.12em;
+  background-color: currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ethereal-typewriter-line::after {
+    animation: ethereal-caret 1.06s steps(1, end) infinite;
+  }
+  .ethereal-hero-banner img {
+    animation: ethereal-drift 24s ease-in-out infinite alternate;
+  }
+}
+@keyframes ethereal-caret {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes ethereal-drift {
+  from {
+    transform: scale(1.02);
+  }
+  to {
+    transform: scale(1.09) translateY(-1.5%);
+  }
+}
+
+.ethereal-intro-socials {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.75rem;
+}
+.ethereal-intro-socials a {
+  border-radius: 999px;
+  background-color: oklch(0.56 0.03 var(--fuwari-hue) / 0.4);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
+  color: white;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.ethereal-intro-socials a:hover {
+  background-color: oklch(0.64 0.03 var(--fuwari-hue) / 0.5);
+  color: white;
+}
+
+/* A temporary New Year line (new-year.tsx): one quiet sentence under
+   the social links, a hairline either side. It hides itself after
+   15 Jan 2027; delete these rules with the component to remove it. */
+.ethereal-new-year {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  max-width: 100%;
+  font-size: 0.8125rem;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  color: oklch(0.92 0.045 75);
+  text-shadow: 0 1px 12px oklch(var(--ethereal-ink) / 0.55);
+}
+.ethereal-new-year span {
+  width: 2.25rem;
+  height: 1px;
+  background-color: currentColor;
+  opacity: 0.55;
+}
+.ethereal-shell[data-wallpaper="off"] .ethereal-new-year {
+  color: oklch(0.62 0.09 65);
+  text-shadow: none;
+}
+
+.ethereal-cue {
+  position: absolute;
+  bottom: calc(var(--ethereal-overlap) + 1.25rem);
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background-color: oklch(0.56 0.03 var(--fuwari-hue) / 0.4);
+  color: white;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.ethereal-cue:hover {
+  background-color: oklch(0.64 0.03 var(--fuwari-hue) / 0.5);
+  color: white;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ethereal-cue svg {
+    animation: ethereal-cue-bob 2.2s ease-in-out infinite;
+  }
+}
+@keyframes ethereal-cue-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(3px);
+  }
+}
+
+/* The introduction rises in, line by line. */
+@media (prefers-reduced-motion: no-preference) {
+  .ethereal-rise {
+    animation: ethereal-rise 700ms var(--ethereal-ease-out) both;
+    animation-delay: calc(var(--ethereal-step, 0) * 120ms);
+  }
+}
+@keyframes ethereal-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* With the wallpaper off the home page keeps its introduction, on the
+   ground and in the page's own ink, under the navbar. */
+.ethereal-shell[data-wallpaper="off"] .ethereal-hero {
+  position: relative;
+  height: auto;
+  padding-top: 6.5rem;
+}
+.ethereal-shell[data-wallpaper="off"] .ethereal-intro {
+  position: relative;
+  inset: auto;
+  padding: 1rem var(--ethereal-page-inset) 0.5rem;
+  color: var(--fuwari-fg);
+}
+.ethereal-shell[data-wallpaper="off"] .ethereal-intro-title,
+.ethereal-shell[data-wallpaper="off"] .ethereal-intro-tagline {
+  text-shadow: none;
+}
+.ethereal-shell[data-wallpaper="off"] .ethereal-intro-socials a {
+  background-color: var(--theme-tonal-bg);
+  color: var(--theme-tonal-fg);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.ethereal-shell[data-wallpaper="off"] .ethereal-cue {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ethereal-hero {
+    transition: height var(--ethereal-resize) var(--ethereal-ease);
+  }
+  .ethereal-shell[data-instant="true"] .ethereal-hero {
+    transition: none;
+  }
+}

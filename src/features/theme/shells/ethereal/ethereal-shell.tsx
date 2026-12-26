@@ -1,4 +1,9 @@
-import { ScriptOnce, useRouter, useRouteContext } from "@tanstack/react-router";
+import {
+  ScriptOnce,
+  useLocation,
+  useRouter,
+  useRouteContext,
+} from "@tanstack/react-router";
 import {
   useCallback,
   useEffect,
@@ -78,6 +83,10 @@ function EtherealShell({
   floatingActions,
 }: ThemeShellProps) {
   const { siteConfig } = useRouteContext({ from: "__root__" });
+  // The portal front page brings its own hero; the shell only frames it.
+  const isPortal = useLocation({
+    select: (location) => location.pathname === "/",
+  });
   const wallpaper = isWallpaper(options.wallpaper)
     ? options.wallpaper
     : DEFAULT_WALLPAPER;
@@ -107,9 +116,13 @@ function EtherealShell({
     clock !== null &&
     new URLSearchParams(window.location.search).get("newyear") === "1";
   const newYearHome =
-    clock !== null && pageKind === "home" && isNewYearSeason(clock);
+    clock !== null &&
+    (pageKind === "home" || isPortal) &&
+    isNewYearSeason(clock);
   const fireworksHome =
-    clock !== null && pageKind === "home" && isFireworksSeason(clock);
+    clock !== null &&
+    (pageKind === "home" || isPortal) &&
+    isFireworksSeason(clock);
   const musicPlayer =
     clock !== null && (preview || isNewYearMusicSeason(clock));
 
@@ -181,6 +194,7 @@ function EtherealShell({
         data-home={pageKind === "home"}
         data-new-year={newYearHome || undefined}
         data-focused={pageKind === "focused" || undefined}
+        data-portal={isPortal || undefined}
         data-instant={traversing}
       >
         <Navbar
@@ -263,7 +277,7 @@ function EtherealShell({
         <MobileDock />
         {style.sakura ? <Sakura /> : null}
         {musicPlayer ? <NewYearMusicPlayer preview={preview} /> : null}
-        {fireworksHome || (preview && pageKind === "home") ? (
+        {fireworksHome || (preview && (pageKind === "home" || isPortal)) ? (
           <Fireworks />
         ) : null}
       </div>

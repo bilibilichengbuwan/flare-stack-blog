@@ -823,3 +823,25 @@
     display: none;
   }
 }
+
+/* The portal front page (`/`): its own hero replaces the banner, the
+   body runs full width, and the site footer stands down for the
+   portal's browser band. The dock and navbar stay. */
+.ethereal-shell[data-portal="true"] {
+  --ethereal-banner-h: 0px;
+}
+.ethereal-shell[data-portal="true"] .ethereal-hero {
+  display: none;
+}
+.ethereal-shell[data-portal="true"] .ethereal-body {
+  margin-top: 3.75rem;
+  padding-inline: 0;
+  padding-bottom: 0;
+  gap: 0;
+}
+.ethereal-shell[data-portal="true"] .ethereal-grid {
+  display: block;
+}
+.ethereal-shell[data-portal="true"] .ethereal-footer {
+  display: none;
+}

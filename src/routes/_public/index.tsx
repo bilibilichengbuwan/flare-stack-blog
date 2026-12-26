@@ -1,14 +1,8 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { getHomeBackgroundPreloadImages } from "@/components/layout/preload-images";
 import { siteDomainQuery } from "@/features/config/queries";
-import { latestMomentsQuery } from "@/features/moments/queries";
-import {
-  HomePage,
-  POPULAR_POSTS_LIMIT,
-} from "@/features/posts/components/home-page";
-import { HomePageSkeleton } from "@/features/posts/components/home-page-skeleton";
-import { popularPostsQuery, homePostsQuery } from "@/features/posts/queries";
+import { PortalHome } from "@/features/portal/portal-home";
+import { homePostsQuery } from "@/features/posts/queries";
 import { pageSearchSchema } from "@/lib/public-search";
 import {
   buildCanonicalUrl,
@@ -16,31 +10,23 @@ import {
   canonicalLink,
 } from "@/lib/seo";
 
+/**
+ * The portal front page. The blog list that used to live here moved to
+ * `/blog`; old `/?page=N` links redirect there so nothing 404s.
+ */
 export const Route = createFileRoute("/_public/")({
   validateSearch: pageSearchSchema,
-  loaderDeps: ({ search }) => ({ page: search.page ?? 1 }),
-  loader: async ({ context, deps }) => {
-    const [posts, domain] = await Promise.all([
-      context.queryClient.ensureQueryData(homePostsQuery(deps.page)),
-      context.queryClient.ensureQueryData(siteDomainQuery),
-      context.queryClient.ensureQueryData(
-        popularPostsQuery(POPULAR_POSTS_LIMIT),
-      ),
-      context.queryClient.ensureQueryData(latestMomentsQuery),
-    ]);
-
-    if (posts.page !== deps.page) {
-      throw redirect({
-        to: "/",
-        search: { page: posts.page === 1 ? undefined : posts.page },
-        replace: true,
-      });
+  loader: async ({ context, location }) => {
+    const page = (location.search as { page?: number }).page;
+    if (page && page > 1) {
+      throw redirect({ to: "/blog", search: { page }, replace: true });
     }
+    const [, domain] = await Promise.all([
+      context.queryClient.ensureQueryData(homePostsQuery(1)),
+      context.queryClient.ensureQueryData(siteDomainQuery),
+    ]);
     return {
-      canonicalHref: buildCanonicalUrl(domain, "/", {
-        page: posts.page === 1 ? undefined : String(posts.page),
-      }),
-      preloadImages: getHomeBackgroundPreloadImages(context.siteConfig),
+      canonicalHref: buildCanonicalUrl(domain, "/"),
       siteName: context.siteConfig.title,
       siteDescription: context.siteConfig.description,
       domain,
@@ -60,31 +46,12 @@ export const Route = createFileRoute("/_public/")({
             },
           ]
         : [],
-    links: [
-      canonicalLink(loaderData?.canonicalHref ?? "/"),
-      ...(loaderData?.preloadImages ?? []).map((href) => ({
-        rel: "preload" as const,
-        as: "image",
-        href,
-      })),
-    ],
+    links: [canonicalLink(loaderData?.canonicalHref ?? "/")],
   }),
-  pendingComponent: HomePageSkeleton,
-  component: HomeRoute,
+  component: PortalRoute,
 });
 
-function HomeRoute() {
-  const { page = 1 } = Route.useSearch();
-  const { data } = useSuspenseQuery(homePostsQuery(page));
-  const { data: popularPosts } = useSuspenseQuery(
-    popularPostsQuery(POPULAR_POSTS_LIMIT),
-  );
-  return (
-    <HomePage
-      posts={data.items}
-      popularPosts={popularPosts}
-      page={data.page}
-      totalPages={data.totalPages}
-    />
-  );
+function PortalRoute() {
+  const { data } = useSuspenseQuery(homePostsQuery(1));
+  return <PortalHome posts={data.items} />;
 }

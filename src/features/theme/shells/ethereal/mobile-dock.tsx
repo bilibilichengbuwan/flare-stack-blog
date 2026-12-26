@@ -32,11 +32,13 @@ const ITEMS: DockItem[] = [
     standsFor: (pathname) => pathname === "/",
   },
   {
-    to: "/posts",
-    label: () => m.categories_title(),
+    to: "/blog",
+    label: () => m.nav_blog(),
     icon: LayoutGrid,
     standsFor: (pathname) =>
-      pathname === "/posts" || pathname.startsWith("/post/"),
+      pathname === "/blog" ||
+      pathname === "/posts" ||
+      pathname.startsWith("/post/"),
   },
   {
     to: "/moments",

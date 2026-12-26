@@ -4,12 +4,16 @@
  * Channels are NVIDIA, Google and Kilo only.
  */
 export interface AiTierRoute {
-  provider: "nvidia" | "google" | "kilo";
+  provider: "nvidia" | "google" | "kilo" | "hf";
   model: string;
 }
 
 export const AI_TIER_ROUTES: Record<string, AiTierRoute> = {
   "tier-standard": { provider: "nvidia", model: "qwen/qwen4-35b-a3b" },
+  // Owner self-developed model on a public ZeroGPU Space; slow cold
+  // start and a small daily GPU quota, so it is opt-in only and never
+  // joins the default failover chain.
+  "tier-cbw": { provider: "hf", model: "chengbuwan/cbw-1-vl-8b" },
   "tier-omni": {
     provider: "nvidia",
     model: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
@@ -42,3 +46,6 @@ export const AI_IMAGE_FALLBACK = {
   provider: "google" as const,
   model: "gemini-2.5-flash-image",
 };
+
+/** Public ZeroGPU Space serving tier-cbw (Gradio `chat` endpoint). */
+export const CBW_SPACE_URL = "https://chengbuwan-cbw-1-vl-8b.hf.space";

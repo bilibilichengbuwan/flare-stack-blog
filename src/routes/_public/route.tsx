@@ -165,6 +165,12 @@ function PublicLayout() {
       href: "/games",
       external: false,
     },
+    {
+      id: "tools",
+      label: m.nav_tools(),
+      href: "/tools",
+      external: false,
+    },
     // The built-in shop, as a group under Free Hosting in the sidebar
     // menu (like the custom 项目集 group): the shop itself and the
     // reader's order lookup.

@@ -100,6 +100,7 @@ const ENTRIES: Array<ExploreCard> = [
 ];
 
 const TOOLS: Array<{ to: string; label: () => string; hint: string }> = [
+  { to: "/tools", label: () => m.nav_tools(), hint: "/tools" },
   { to: "/ssl", label: () => m.nav_ssl(), hint: "/ssl" },
   {
     to: "/chengbuwan-ui",

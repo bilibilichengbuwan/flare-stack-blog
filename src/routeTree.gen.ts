@@ -38,6 +38,7 @@ import { Route as PublicSearchRouteImport } from './routes/_public/search'
 import { Route as PublicShopRouteImport } from './routes/_public/shop'
 import { Route as PublicSslRouteImport } from './routes/_public/ssl'
 import { Route as PublicTermsRouteImport } from './routes/_public/terms'
+import { Route as PublicToolsRouteImport } from './routes/_public/tools'
 import { Route as PublicUnsubscribeRouteImport } from './routes/_public/unsubscribe'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminSplatRouteImport } from './routes/admin/$'
@@ -77,6 +78,7 @@ import { Route as PublicMomentsIdRouteImport } from './routes/_public/moments/$i
 import { Route as PublicPostSlugRouteImport } from './routes/_public/post/$slug'
 import { Route as PublicShopSlugRouteImport } from './routes/_public/shop_.$slug'
 import { Route as PublicShopOrdersRouteImport } from './routes/_public/shop_.orders'
+import { Route as PublicToolsSlugRouteImport } from './routes/_public/tools_.$slug'
 import { Route as AdminAccessIndexRouteImport } from './routes/admin/access/index'
 import { Route as AdminAccessAgentSkillRouteImport } from './routes/admin/access/agent-skill'
 import { Route as AdminAccessApiKeysRouteImport } from './routes/admin/access/api-keys'
@@ -254,6 +256,11 @@ const PublicSslRoute = PublicSslRouteImport.update({
 const PublicTermsRoute = PublicTermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => PublicRouteRoute,
+} as any)
+const PublicToolsRoute = PublicToolsRouteImport.update({
+  id: '/tools',
+  path: '/tools',
   getParentRoute: () => PublicRouteRoute,
 } as any)
 const PublicUnsubscribeRoute = PublicUnsubscribeRouteImport.update({
@@ -451,6 +458,11 @@ const PublicShopSlugRoute = PublicShopSlugRouteImport.update({
 const PublicShopOrdersRoute = PublicShopOrdersRouteImport.update({
   id: '/shop_/orders',
   path: '/shop/orders',
+  getParentRoute: () => PublicRouteRoute,
+} as any)
+const PublicToolsSlugRoute = PublicToolsSlugRouteImport.update({
+  id: '/tools_/$slug',
+  path: '/tools/$slug',
   getParentRoute: () => PublicRouteRoute,
 } as any)
 const AdminAccessIndexRoute = AdminAccessIndexRouteImport.update({
@@ -667,6 +679,7 @@ export interface FileRoutesByFullPath {
   '/shop': typeof PublicShopRoute
   '/ssl': typeof PublicSslRoute
   '/terms': typeof PublicTermsRoute
+  '/tools': typeof PublicToolsRoute
   '/unsubscribe': typeof PublicUnsubscribeRoute
   '/admin/$': typeof AdminSplatRoute
   '/admin/ai-users': typeof AdminAiUsersRoute
@@ -702,6 +715,7 @@ export interface FileRoutesByFullPath {
   '/post/$slug': typeof PublicPostSlugRoute
   '/shop/$slug': typeof PublicShopSlugRoute
   '/shop/orders': typeof PublicShopOrdersRoute
+  '/tools/$slug': typeof PublicToolsSlugRoute
   '/admin/access/agent-skill': typeof AdminAccessAgentSkillRoute
   '/admin/access/api-keys': typeof AdminAccessApiKeysRoute
   '/admin/settings/maintenance': typeof AdminSettingsMaintenanceRoute
@@ -766,6 +780,7 @@ export interface FileRoutesByTo {
   '/shop': typeof PublicShopRoute
   '/ssl': typeof PublicSslRoute
   '/terms': typeof PublicTermsRoute
+  '/tools': typeof PublicToolsRoute
   '/unsubscribe': typeof PublicUnsubscribeRoute
   '/admin/$': typeof AdminSplatRoute
   '/admin/ai-users': typeof AdminAiUsersRoute
@@ -801,6 +816,7 @@ export interface FileRoutesByTo {
   '/post/$slug': typeof PublicPostSlugRoute
   '/shop/$slug': typeof PublicShopSlugRoute
   '/shop/orders': typeof PublicShopOrdersRoute
+  '/tools/$slug': typeof PublicToolsSlugRoute
   '/admin/access/agent-skill': typeof AdminAccessAgentSkillRoute
   '/admin/access/api-keys': typeof AdminAccessApiKeysRoute
   '/admin/settings/maintenance': typeof AdminSettingsMaintenanceRoute
@@ -871,6 +887,7 @@ export interface FileRoutesById {
   '/_public/shop': typeof PublicShopRoute
   '/_public/ssl': typeof PublicSslRoute
   '/_public/terms': typeof PublicTermsRoute
+  '/_public/tools': typeof PublicToolsRoute
   '/_public/unsubscribe': typeof PublicUnsubscribeRoute
   '/admin/$': typeof AdminSplatRoute
   '/admin/ai-users': typeof AdminAiUsersRoute
@@ -907,6 +924,7 @@ export interface FileRoutesById {
   '/_public/post/$slug': typeof PublicPostSlugRoute
   '/_public/shop_/$slug': typeof PublicShopSlugRoute
   '/_public/shop_/orders': typeof PublicShopOrdersRoute
+  '/_public/tools_/$slug': typeof PublicToolsSlugRoute
   '/admin/access/agent-skill': typeof AdminAccessAgentSkillRoute
   '/admin/access/api-keys': typeof AdminAccessApiKeysRoute
   '/admin/settings/maintenance': typeof AdminSettingsMaintenanceRoute
@@ -977,6 +995,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/ssl'
     | '/terms'
+    | '/tools'
     | '/unsubscribe'
     | '/admin/$'
     | '/admin/ai-users'
@@ -1012,6 +1031,7 @@ export interface FileRouteTypes {
     | '/post/$slug'
     | '/shop/$slug'
     | '/shop/orders'
+    | '/tools/$slug'
     | '/admin/access/agent-skill'
     | '/admin/access/api-keys'
     | '/admin/settings/maintenance'
@@ -1076,6 +1096,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/ssl'
     | '/terms'
+    | '/tools'
     | '/unsubscribe'
     | '/admin/$'
     | '/admin/ai-users'
@@ -1111,6 +1132,7 @@ export interface FileRouteTypes {
     | '/post/$slug'
     | '/shop/$slug'
     | '/shop/orders'
+    | '/tools/$slug'
     | '/admin/access/agent-skill'
     | '/admin/access/api-keys'
     | '/admin/settings/maintenance'
@@ -1180,6 +1202,7 @@ export interface FileRouteTypes {
     | '/_public/shop'
     | '/_public/ssl'
     | '/_public/terms'
+    | '/_public/tools'
     | '/_public/unsubscribe'
     | '/admin/$'
     | '/admin/ai-users'
@@ -1216,6 +1239,7 @@ export interface FileRouteTypes {
     | '/_public/post/$slug'
     | '/_public/shop_/$slug'
     | '/_public/shop_/orders'
+    | '/_public/tools_/$slug'
     | '/admin/access/agent-skill'
     | '/admin/access/api-keys'
     | '/admin/settings/maintenance'
@@ -1501,6 +1525,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PublicTermsRouteImport
       parentRoute: typeof PublicRouteRoute
     }
+    '/_public/tools': {
+      id: '/_public/tools'
+      path: '/tools'
+      fullPath: '/tools'
+      preLoaderRoute: typeof PublicToolsRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
     '/_public/unsubscribe': {
       id: '/_public/unsubscribe'
       path: '/unsubscribe'
@@ -1772,6 +1803,13 @@ declare module '@tanstack/react-router' {
       path: '/shop/orders'
       fullPath: '/shop/orders'
       preLoaderRoute: typeof PublicShopOrdersRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
+    '/_public/tools_/$slug': {
+      id: '/_public/tools_/$slug'
+      path: '/tools/$slug'
+      fullPath: '/tools/$slug'
+      preLoaderRoute: typeof PublicToolsSlugRouteImport
       parentRoute: typeof PublicRouteRoute
     }
     '/admin/access/': {
@@ -2083,6 +2121,7 @@ interface PublicRouteRouteChildren {
   PublicShopRoute: typeof PublicShopRoute
   PublicSslRoute: typeof PublicSslRoute
   PublicTermsRoute: typeof PublicTermsRoute
+  PublicToolsRoute: typeof PublicToolsRoute
   PublicUnsubscribeRoute: typeof PublicUnsubscribeRoute
   PublicIndexRoute: typeof PublicIndexRoute
   PublicGamesSlugRoute: typeof PublicGamesSlugRoute
@@ -2091,6 +2130,7 @@ interface PublicRouteRouteChildren {
   PublicPostSlugRoute: typeof PublicPostSlugRoute
   PublicShopSlugRoute: typeof PublicShopSlugRoute
   PublicShopOrdersRoute: typeof PublicShopOrdersRoute
+  PublicToolsSlugRoute: typeof PublicToolsSlugRoute
   PublicMomentsIndexRoute: typeof PublicMomentsIndexRoute
 }
 
@@ -2112,6 +2152,7 @@ const PublicRouteRouteChildren: PublicRouteRouteChildren = {
   PublicShopRoute: PublicShopRoute,
   PublicSslRoute: PublicSslRoute,
   PublicTermsRoute: PublicTermsRoute,
+  PublicToolsRoute: PublicToolsRoute,
   PublicUnsubscribeRoute: PublicUnsubscribeRoute,
   PublicIndexRoute: PublicIndexRoute,
   PublicGamesSlugRoute: PublicGamesSlugRoute,
@@ -2120,6 +2161,7 @@ const PublicRouteRouteChildren: PublicRouteRouteChildren = {
   PublicPostSlugRoute: PublicPostSlugRoute,
   PublicShopSlugRoute: PublicShopSlugRoute,
   PublicShopOrdersRoute: PublicShopOrdersRoute,
+  PublicToolsSlugRoute: PublicToolsSlugRoute,
   PublicMomentsIndexRoute: PublicMomentsIndexRoute,
 }
 

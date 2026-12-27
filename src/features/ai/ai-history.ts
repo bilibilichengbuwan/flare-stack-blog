@@ -1,4 +1,7 @@
 import { getStoredItem, setStoredItem } from "@/lib/safe-storage";
+import type { AiStep } from "./ai-steps";
+
+export type { AiStep };
 
 /**
  * Local-only history for the /ai page. Nothing leaves the browser: chat
@@ -23,6 +26,8 @@ export interface ChatTurn {
   model?: string;
   /** Code-tier zip package written on the Europe store, if any. */
   package?: ChatPackage;
+  /** Process timeline (thinking / tool calls), collapsible in history. */
+  steps?: AiStep[];
 }
 
 export interface ChatSession {

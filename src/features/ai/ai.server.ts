@@ -33,9 +33,11 @@ import {
   executeAiTool,
   parseToolCall,
   signPendingTool,
+  summarizeToolResult,
   toolResultText,
   verifyPendingTool,
 } from "./ai-tools.server";
+import { extractReasoning, type AiStep } from "./ai-steps";
 import {
   PACKAGE_SYSTEM,
   packageLooksIncomplete,
@@ -272,7 +274,12 @@ async function nvidiaChat(
   messages: ChatMessage[],
   model: string = NVIDIA_CHAT_MODEL,
   options: ChatCallOptions = {},
-): Promise<{ reply: string; usage?: number; finishReason?: string }> {
+): Promise<{
+  reply: string;
+  usage?: number;
+  finishReason?: string;
+  reasoning?: string;
+}> {
   const response = await fetch(NVIDIA_CHAT_URL, {
     method: "POST",
     // A full HTML page at 8192 tokens takes well over 20s to generate.
@@ -292,7 +299,7 @@ async function nvidiaChat(
   if (!response.ok) throw new Error(`nvidia http ${response.status}`);
   const data = (await response.json()) as {
     choices?: Array<{
-      message?: { content?: unknown };
+      message?: { content?: unknown } & Record<string, unknown>;
       finish_reason?: unknown;
     }>;
     usage?: { total_tokens?: unknown };
@@ -303,6 +310,7 @@ async function nvidiaChat(
   }
   return {
     reply: text,
+    reasoning: extractReasoning(data.choices?.[0]?.message, text),
     usage:
       typeof data.usage?.total_tokens === "number"
         ? data.usage.total_tokens
@@ -330,6 +338,7 @@ async function cbwChat(
   model: string;
   usage?: number;
   finishReason?: string;
+  reasoning?: string;
 }> {
   const token = serverEnv(env).AI_STORE_TOKEN;
   const db = getDb(env);
@@ -354,7 +363,7 @@ async function cbwChat(
   if (!response.ok) throw new Error(`cbw http ${response.status}`);
   const data = (await response.json()) as {
     choices?: Array<{
-      message?: { content?: unknown };
+      message?: { content?: unknown } & Record<string, unknown>;
       finish_reason?: unknown;
     }>;
     usage?: { total_tokens?: unknown };
@@ -365,6 +374,7 @@ async function cbwChat(
   }
   return {
     reply: text,
+    reasoning: extractReasoning(data.choices?.[0]?.message, text),
     model: "cbw-1-0.6b",
     usage:
       typeof data.usage?.total_tokens === "number"
@@ -398,6 +408,7 @@ async function openAiChat(
   model: string;
   usage?: number;
   finishReason?: string;
+  reasoning?: string;
 }> {
   const response = await fetch(url, {
     method: "POST",
@@ -418,7 +429,7 @@ async function openAiChat(
   const data = (await response.json()) as {
     model?: unknown;
     choices?: Array<{
-      message?: { content?: unknown };
+      message?: { content?: unknown } & Record<string, unknown>;
       finish_reason?: unknown;
     }>;
     usage?: { total_tokens?: unknown };
@@ -429,6 +440,7 @@ async function openAiChat(
   }
   return {
     reply: text,
+    reasoning: extractReasoning(data.choices?.[0]?.message, text),
     model: typeof data.model === "string" && data.model ? data.model : model,
     usage:
       typeof data.usage?.total_tokens === "number"
@@ -1092,7 +1104,7 @@ export async function handleAiChat(
   const peek = (await request
     .clone()
     .json()
-    .catch(() => null)) as { confirmTool?: unknown } | null;
+    .catch(() => null)) as { confirmTool?: unknown; stream?: unknown } | null;
   if (peek && typeof peek.confirmTool === "string") {
     const limited = await enforceRateLimit({
       capacity: 10,
@@ -1109,6 +1121,65 @@ export async function handleAiChat(
         ? `已执行：${describeToolCall(call)}\n\n${detail}`
         : `执行失败：${describeToolCall(call)}\n\n${detail}`,
       toolExecuted: call.name,
+      steps: [
+        {
+          kind: "tool",
+          label: `正在调用工具 ${call.name}`,
+          detail: describeToolCall(call),
+        },
+        {
+          kind: "tool_result",
+          label: result.ok
+            ? `工具 ${call.name} 执行完成`
+            : `工具 ${call.name} 执行失败`,
+          detail: summarizeToolResult(result),
+          ok: result.ok,
+        },
+      ] satisfies AiStep[],
+    });
+  }
+  // /ai page process timeline: stream stage events (thinking, real
+  // upstream reasoning when sent, tool calls/results, pending confirm)
+  // as SSE, then one final event carrying the normal JSON payload.
+  // The public /v1 API never takes this path.
+  if (peek?.stream === true) {
+    const { readable, writable } = new TransformStream<
+      Uint8Array,
+      Uint8Array
+    >();
+    const writer = writable.getWriter();
+    const encoder = new TextEncoder();
+    const send = (event: unknown) =>
+      writer
+        .write(encoder.encode(`data: ${JSON.stringify(event)}\n\n`))
+        .catch(() => {});
+    void (async () => {
+      try {
+        const res = await runAiChat(
+          request,
+          env,
+          userId,
+          false,
+          0,
+          [],
+          (step) => void send({ type: "step", step }),
+        );
+        const data = (await res
+          .json()
+          .catch(() => ({ error: "429" }))) as unknown;
+        await send({ type: "final", status: res.status, data });
+      } catch {
+        await send({ type: "final", status: 429, data: { error: "429" } });
+      } finally {
+        await writer.close().catch(() => {});
+      }
+    })();
+    return new Response(readable, {
+      headers: {
+        "content-type": "text/event-stream; charset=utf-8",
+        "cache-control": "no-store",
+        "x-accel-buffering": "no",
+      },
     });
   }
   return runAiChat(request, env, userId, false);
@@ -1126,7 +1197,13 @@ async function runAiChat(
   openAi: boolean,
   toolRound = 0,
   toolsUsed: string[] = [],
+  emit?: (step: AiStep) => void,
+  steps: AiStep[] = [],
 ): Promise<Response> {
+  const pushStep = (step: AiStep) => {
+    steps.push(step);
+    emit?.(step);
+  };
   // Minute limit keys by user id first: rotating IPs must not reset
   // it. The per-IP cap is a generous secondary brake on multi-account
   // bursts from one address.
@@ -1301,6 +1378,15 @@ async function runAiChat(
   let consumed = 0;
   let quotaBlocked = false;
   let attempts = 0;
+  if (!openAi) {
+    pushStep({
+      kind: "thinking",
+      label:
+        toolRound > 0
+          ? "根据工具结果继续思考"
+          : `思考中 · ${picked.tierLabel.zh}`,
+    });
+  }
   for (const candidate of candidates) {
     attempts++;
     // A free candidate (cbw reached by failover) charges nothing for
@@ -1328,6 +1414,12 @@ async function runAiChat(
       }
     }
     const attemptStarted = Date.now();
+    if (!openAi && attempts > 1) {
+      pushStep({
+        kind: "failover",
+        label: `上一个模型没回，切换到 ${candidate.tierLabel.zh} 重试`,
+      });
+    }
     try {
       const route = AI_TIER_ROUTES[candidate.id];
       // Per-attempt timeout: the picked tier gets room to generate
@@ -1346,40 +1438,47 @@ async function runAiChat(
                 temperature: reqTemperature,
               })
             : route.provider === "kilo" || route.provider === "blockrun"
-            ? openAiChat(
-                route.provider === "kilo" ? KILO_CHAT_URL : BLOCKRUN_CHAT_URL,
-                route.model,
-                msgs,
-                undefined,
-                {
-                  timeoutMs,
-                  maxTokens: reqMaxTokens,
-                  temperature: reqTemperature,
-                },
-              )
-            : route.provider === "google" && envVars.GOOGLE_AI_API_KEY
               ? openAiChat(
-                  GOOGLE_CHAT_URL,
+                  route.provider === "kilo" ? KILO_CHAT_URL : BLOCKRUN_CHAT_URL,
                   route.model,
                   msgs,
-                  envVars.GOOGLE_AI_API_KEY,
+                  undefined,
                   {
                     timeoutMs,
                     maxTokens: reqMaxTokens,
                     temperature: reqTemperature,
                   },
                 )
-              : route.provider === "nvidia" && envVars.NVIDIA_API_KEY
-                ? nvidiaChat(envVars.NVIDIA_API_KEY, msgs, route.model, {
-                    timeoutMs,
-                    maxTokens: reqMaxTokens,
-                    temperature: reqTemperature,
-                  }).then((r) => ({ ...r, model: route.model }))
-                : Promise.resolve(null);
+              : route.provider === "google" && envVars.GOOGLE_AI_API_KEY
+                ? openAiChat(
+                    GOOGLE_CHAT_URL,
+                    route.model,
+                    msgs,
+                    envVars.GOOGLE_AI_API_KEY,
+                    {
+                      timeoutMs,
+                      maxTokens: reqMaxTokens,
+                      temperature: reqTemperature,
+                    },
+                  )
+                : route.provider === "nvidia" && envVars.NVIDIA_API_KEY
+                  ? nvidiaChat(envVars.NVIDIA_API_KEY, msgs, route.model, {
+                      timeoutMs,
+                      maxTokens: reqMaxTokens,
+                      temperature: reqTemperature,
+                    }).then((r) => ({ ...r, model: route.model }))
+                  : Promise.resolve(null);
       const result = await callTier(upstreamMessages);
       if (!result) {
         if (!freeTier) consumed += failCharge(Date.now() - attemptStarted);
         continue;
+      }
+      if (!openAi && result.reasoning) {
+        pushStep({
+          kind: "reasoning",
+          label: "思考过程",
+          detail: result.reasoning,
+        });
       }
       let text = stripThink(result.reply);
       if (!text) {
@@ -1434,8 +1533,18 @@ async function runAiChat(
           break;
         }
         const continuationStarted = Date.now();
+        if (!openAi) {
+          pushStep({ kind: "generating", label: "回复没写完，继续生成" });
+        }
         try {
           const more = await callTier(continuationInput);
+          if (!openAi && more?.reasoning) {
+            pushStep({
+              kind: "reasoning",
+              label: "思考过程",
+              detail: more.reasoning,
+            });
+          }
           const added = more ? stripThink(more.reply) : "";
           if (!more || !added) {
             if (!freeTier)
@@ -1453,7 +1562,8 @@ async function runAiChat(
         } catch (error) {
           // A failed continuation still burned upstream time/tokens;
           // settle its minimum instead of giving it away free.
-          if (!freeTier) charged += failCharge(Date.now() - continuationStarted);
+          if (!freeTier)
+            charged += failCharge(Date.now() - continuationStarted);
           console.log(
             `ai chat continuation failed tier=${candidate.tier} err=${
               error instanceof Error ? error.message : "unknown"
@@ -1477,10 +1587,14 @@ async function runAiChat(
       // recurse with the result; write tools become a signed pending
       // confirmation for the user to tap. Each round settles its own
       // quota reservation.
-      const toolCall =
-        !openAi && !packageMode ? parseToolCall(text) : null;
+      const toolCall = !openAi && !packageMode ? parseToolCall(text) : null;
       if (toolCall) {
         const def = aiToolByName(toolCall.name)!;
+        pushStep({
+          kind: "tool",
+          label: `正在调用工具 ${toolCall.name}`,
+          detail: describeToolCall(toolCall),
+        });
         const settledTool = await settle(charged);
         const toolWindows =
           settledTool?.windows ?? (await peekQuota(userId, context)) ?? [];
@@ -1490,9 +1604,15 @@ async function runAiChat(
           context,
         );
         if (def.write) {
+          pushStep({
+            kind: "pending",
+            label: "等待你确认后执行",
+            detail: describeToolCall(toolCall),
+          });
           return json({
             reply: `需要你确认后我再执行：${describeToolCall(toolCall)}`,
             tier: candidate.tier,
+            steps,
             pendingTool: {
               token: await signPendingTool(env, userId, toolCall),
               name: toolCall.name,
@@ -1504,6 +1624,14 @@ async function runAiChat(
         }
         if (toolRound < 3) {
           const result = await executeAiTool(request, env, userId, toolCall);
+          pushStep({
+            kind: "tool_result",
+            label: result.ok
+              ? `工具 ${toolCall.name} 已返回`
+              : `工具 ${toolCall.name} 执行失败`,
+            detail: summarizeToolResult(result),
+            ok: result.ok,
+          });
           console.log(
             `ai tool ${toolCall.name} ok=${result.ok} round=${toolRound + 1}`,
           );
@@ -1529,13 +1657,17 @@ async function runAiChat(
             false,
             toolRound + 1,
             [...toolsUsed, toolCall.name],
+            emit,
+            steps,
           );
           return next;
         }
-        reply = text.replace(/```tool[\s\S]*?```/g, "").trim() ||
+        reply =
+          text.replace(/```tool[\s\S]*?```/g, "").trim() ||
           "工具调用次数用完了，换个说法再问。";
       }
       if (packageMode) {
+        pushStep({ kind: "generating", label: "正在打包生成的文件" });
         const parsed = parsePackage(text);
         if (parsed.files.length > 0) {
           try {
@@ -1612,6 +1744,7 @@ async function runAiChat(
       return json({
         reply,
         tier: candidate.tier,
+        ...(steps.length ? { steps } : {}),
         // Light hint for the page; no model/channel names leak.
         switched: candidate.id !== picked.id,
         ...(incomplete ? { incomplete: true } : {}),

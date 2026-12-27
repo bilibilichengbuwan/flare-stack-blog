@@ -1051,3 +1051,147 @@
     outline: 1px solid Highlight;
   }
 }
+
+/* Process timeline (thinking / tool calls), Codex-style, quiet. */
+.ai-process {
+  margin-bottom: 10px;
+  min-width: 0;
+}
+
+.ai-process > summary {
+  width: fit-content;
+  min-height: 32px;
+  padding: 4px 2px;
+  color: var(--ai-muted);
+  font-size: 13px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.ai-process > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ai-process > summary::before {
+  content: "›";
+  display: inline-block;
+  margin-right: 6px;
+  transition: transform 0.25s var(--ai-spring);
+}
+
+.ai-process[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.ai-process-live {
+  margin-bottom: 20px;
+  min-width: 0;
+}
+
+.ai-steps {
+  margin: 4px 0 8px;
+  padding: 0 0 0 5px;
+  list-style: none;
+  min-width: 0;
+}
+
+.ai-step {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  padding: 3px 0 3px 0;
+  min-width: 0;
+}
+
+.ai-step::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 16px;
+  bottom: -4px;
+  width: 1px;
+  background: var(--ai-line);
+}
+
+.ai-step:last-child::before {
+  display: none;
+}
+
+.ai-step-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--ai-edge);
+  box-shadow: inset 0 1px 1px var(--ai-glint);
+}
+
+.ai-step[data-kind="tool"] .ai-step-dot,
+.ai-step[data-kind="pending"] .ai-step-dot {
+  background: var(--ai-sun);
+}
+
+.ai-step[data-kind="tool_result"] .ai-step-dot {
+  background: #488b88;
+}
+
+.ai-steps[data-live] .ai-step:last-child .ai-step-dot {
+  animation: ai-step-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes ai-step-pulse {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-steps[data-live] .ai-step:last-child .ai-step-dot {
+    animation: none;
+  }
+}
+
+.ai-step-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.ai-step-label {
+  display: block;
+  color: var(--ai-muted);
+  font-size: 13.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.ai-step-detail {
+  display: block;
+  color: var(--ai-muted);
+  font:
+    12px/1.6 ui-monospace,
+    monospace;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ai-step-reasoning summary {
+  width: fit-content;
+  min-height: 28px;
+  padding: 2px 0;
+  color: var(--ai-muted);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.ai-step-reasoning p {
+  margin: 2px 0 6px;
+  padding-left: 10px;
+  border-left: 1px solid var(--ai-line);
+  color: var(--ai-muted);
+  font-size: 13.5px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

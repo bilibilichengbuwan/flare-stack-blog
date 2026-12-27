@@ -4,6 +4,7 @@ import {
   describeToolCall,
   parseToolCall,
   sanitizeForModel,
+  summarizeToolResult,
 } from "./ai-tools.server";
 
 describe("ai tools", () => {
@@ -11,7 +12,9 @@ describe("ai tools", () => {
     expect(
       parseToolCall('```tool\n{"name":"get_post","args":{"slug":"x"}}\n```'),
     ).toEqual({ name: "get_post", args: { slug: "x" } });
-    expect(parseToolCall('```tool\n{"name":"rm_rf","args":{}}\n```')).toBeNull();
+    expect(
+      parseToolCall('```tool\n{"name":"rm_rf","args":{}}\n```'),
+    ).toBeNull();
     expect(parseToolCall("普通回复")).toBeNull();
   });
 
@@ -30,7 +33,9 @@ describe("ai tools", () => {
     ]) {
       expect(names).toContain(n);
     }
-    expect(AI_TOOLS.find((t) => t.name === "write_site_file")?.write).toBe(true);
+    expect(AI_TOOLS.find((t) => t.name === "write_site_file")?.write).toBe(
+      true,
+    );
     expect(AI_TOOLS.find((t) => t.name === "get_post")?.write).toBe(false);
   });
 
@@ -48,5 +53,23 @@ describe("ai tools", () => {
     });
     expect(desc).toContain("index.html");
     expect(desc).not.toContain("SECRET-CONTENT");
+  });
+
+  it("summarizes tool results without secrets or file bodies", () => {
+    const summary = summarizeToolResult({
+      ok: true,
+      data: {
+        sites: [{ slug: "a" }, { slug: "b" }],
+        content: "x".repeat(500),
+        password: "hunter2",
+      },
+    });
+    expect(summary).toContain("a");
+    expect(summary).toContain("500 字符");
+    expect(summary).not.toContain("hunter2");
+    expect(summary).not.toContain("xxxx");
+    expect(
+      describeToolCall({ name: "get_post", args: { slug: "hello" } }),
+    ).toContain("slug=hello");
   });
 });

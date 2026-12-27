@@ -11,6 +11,7 @@ import {
   type ChatSession,
   type ChatTurn,
 } from "../ai-history";
+import { parseAiSteps, type AiStep } from "../ai-steps";
 import {
   AI_IMAGE_TOKEN_COST,
   AI_MODELS,
@@ -61,6 +62,80 @@ async function postJson(
     throw new AiError(showMessage && message ? message : "429");
   }
   return data;
+}
+
+/**
+ * Chat with process timeline: the server streams stage events
+ * (thinking / reasoning / tool calls) as SSE, then one final event
+ * with the normal payload. Falls back to plain JSON if the response
+ * is not an event stream (older deploy, proxy buffering).
+ */
+async function postChatStream(
+  body: unknown,
+  onStep: (step: AiStep) => void,
+): Promise<Record<string, unknown>> {
+  const response = await fetch("/api/ai/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ...(body as object), stream: true }),
+  });
+  const type = response.headers.get("content-type") ?? "";
+  if (!response.body || !type.includes("text/event-stream")) {
+    const data = (await response.json().catch(() => ({}))) as Record<
+      string,
+      unknown
+    >;
+    if (!response.ok) {
+      const message = typeof data.error === "string" ? data.error : "";
+      const show = data.code === "QUOTA_EXCEEDED" || response.status < 429;
+      throw new AiError(show && message ? message : "429");
+    }
+    return data;
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let final: { status: number; data: Record<string, unknown> } | null = null;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let cut = buffer.indexOf("\n\n");
+    while (cut >= 0) {
+      const block = buffer.slice(0, cut);
+      buffer = buffer.slice(cut + 2);
+      const line = block.split("\n").find((l) => l.startsWith("data:"));
+      if (line) {
+        try {
+          const event = JSON.parse(line.slice(5)) as {
+            type?: string;
+            step?: unknown;
+            status?: number;
+            data?: Record<string, unknown>;
+          };
+          if (event.type === "step") {
+            for (const step of parseAiSteps([event.step])) onStep(step);
+          } else if (event.type === "final") {
+            final = {
+              status: event.status ?? 200,
+              data: event.data ?? {},
+            };
+          }
+        } catch {
+          // Partial/garbled event: skip, final payload still decides.
+        }
+      }
+      cut = buffer.indexOf("\n\n");
+    }
+  }
+  if (!final) throw new AiError("429");
+  if (final.status >= 400) {
+    const message =
+      typeof final.data.error === "string" ? final.data.error : "";
+    const show = final.data.code === "QUOTA_EXCEEDED" || final.status < 429;
+    throw new AiError(show && message ? message : "429");
+  }
+  return final.data;
 }
 
 function newId(): string {
@@ -143,6 +218,68 @@ function ReplyText({ content }: { content: string }) {
   return <>{blocks}</>;
 }
 
+type AiCopy = ReturnType<typeof aiCopy>;
+
+/** Server step labels are Chinese; map the stage word for English UI. */
+function stepLabel(step: AiStep, copy: AiCopy, lang: string): string {
+  if (lang === "zh") return step.label;
+  switch (step.kind) {
+    case "thinking": {
+      const model = step.label.split("·")[1]?.trim();
+      return model ? `${copy.stepThinking} · ${model}` : copy.stepThinking;
+    }
+    case "reasoning":
+      return copy.reasoning;
+    case "pending":
+      return copy.stepPending;
+    case "generating":
+      return copy.stepGenerating;
+    case "failover":
+      return copy.stepFailover;
+    default:
+      return step.label;
+  }
+}
+
+/** Codex-style process timeline: stage dots, tool lines, reasoning. */
+function StepTimeline({
+  steps,
+  copy,
+  lang,
+  live,
+}: {
+  steps: AiStep[];
+  copy: AiCopy;
+  lang: string;
+  live?: boolean;
+}) {
+  return (
+    <ol className="ai-steps" data-live={live || undefined}>
+      {steps.map((step, i) => (
+        <li key={i} className="ai-step" data-kind={step.kind}>
+          <span className="ai-step-dot" aria-hidden="true" />
+          <span className="ai-step-body">
+            <span className="ai-step-label">
+              {stepLabel(step, copy, lang)}
+              {step.kind === "tool_result" && step.ok === false ? " ✕" : ""}
+            </span>
+            {step.detail ? (
+              step.kind === "reasoning" ? (
+                <details className="ai-step-reasoning">
+                  <summary>{copy.reasoning}</summary>
+                  <p>{step.detail}</p>
+                </details>
+              ) : (
+                <span className="ai-step-detail">{step.detail}</span>
+              )
+            ) : null}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /** /ai: chat, model picker, history and model plaza. */
 export function AiPage() {
   const { headingAccent } = useThemeRecipe();
@@ -176,7 +313,9 @@ export function AiPage() {
   const [pendingTool, setPendingTool] = useState<{
     token: string;
     description: string;
+    steps: AiStep[];
   } | null>(null);
+  const [liveSteps, setLiveSteps] = useState<AiStep[]>([]);
   const logRef = useRef<HTMLDivElement>(null);
 
   const [quota, setQuota] = useState<Quota>(null);
@@ -262,13 +401,23 @@ export function AiPage() {
     setDraft("");
     setChatError("");
     setChatBusy(true);
+    setLiveSteps([]);
     scrollLog();
+    const streamed: AiStep[] = [];
     try {
-      const data = await postJson("/api/ai/chat", {
-        model: chatModelId,
-        messages: next.map(({ role, content }) => ({ role, content })),
-      });
+      const data = await postChatStream(
+        {
+          model: chatModelId,
+          messages: next.map(({ role, content }) => ({ role, content })),
+        },
+        (step) => {
+          streamed.push(step);
+          setLiveSteps([...streamed]);
+          scrollLog();
+        },
+      );
       const pkg = parseChatPackage(data.package);
+      const steps = parseAiSteps(data.steps);
       const done: ChatTurn[] = [
         ...next,
         {
@@ -276,6 +425,7 @@ export function AiPage() {
           content: typeof data.reply === "string" ? data.reply : "",
           model: typeof data.tier === "string" ? data.tier : undefined,
           ...(pkg ? { package: pkg } : {}),
+          ...(steps.length ? { steps } : {}),
         },
       ];
       applyQuota(data);
@@ -288,6 +438,7 @@ export function AiPage() {
               token: pt.token,
               description:
                 typeof pt.description === "string" ? pt.description : "",
+              steps: parseAiSteps(data.steps),
             }
           : null,
       );
@@ -299,6 +450,7 @@ export function AiPage() {
       persistSession(next, chatModelId);
     } finally {
       setChatBusy(false);
+      setLiveSteps([]);
       scrollLog();
     }
   };
@@ -306,16 +458,19 @@ export function AiPage() {
   const confirmPendingTool = async () => {
     if (!pendingTool || chatBusy) return;
     const token = pendingTool.token;
+    setLiveSteps(pendingTool.steps);
     setPendingTool(null);
     setChatBusy(true);
     setChatError("");
     try {
       const data = await postJson("/api/ai/chat", { confirmTool: token });
+      const steps = parseAiSteps(data.steps);
       const done: ChatTurn[] = [
         ...turns,
         {
           role: "assistant",
           content: typeof data.reply === "string" ? data.reply : "",
+          ...(steps.length ? { steps } : {}),
         },
       ];
       setTurns(done);
@@ -324,6 +479,7 @@ export function AiPage() {
       setChatError(errorText(error));
     } finally {
       setChatBusy(false);
+      setLiveSteps([]);
       scrollLog();
     }
   };
@@ -439,6 +595,18 @@ export function AiPage() {
                       : [];
                   return (
                     <div key={index} className="ai-turn" data-role={turn.role}>
+                      {turn.role === "assistant" && turn.steps?.length ? (
+                        <details className="ai-process">
+                          <summary>
+                            {copy.processTitle} · {turn.steps.length}
+                          </summary>
+                          <StepTimeline
+                            steps={turn.steps}
+                            copy={copy}
+                            lang={lang}
+                          />
+                        </details>
+                      ) : null}
                       {turn.role === "assistant" ? (
                         <ReplyText content={turn.content} />
                       ) : (
@@ -540,11 +708,26 @@ export function AiPage() {
                   );
                 })}
             {chatBusy ? (
-              <p className="ai-empty">
-                {copy.thinking}
-                {chatElapsed > 0 ? ` ${chatElapsed}s` : ""}
-                {chatElapsed >= 60 ? ` ${copy.thinkingSlow}` : ""}
-              </p>
+              liveSteps.length ? (
+                <div className="ai-process-live">
+                  <StepTimeline
+                    steps={liveSteps}
+                    copy={copy}
+                    lang={lang}
+                    live
+                  />
+                  <p className="ai-empty">
+                    {chatElapsed > 0 ? `${chatElapsed}s` : ""}
+                    {chatElapsed >= 60 ? ` ${copy.thinkingSlow}` : ""}
+                  </p>
+                </div>
+              ) : (
+                <p className="ai-empty">
+                  {copy.thinking}
+                  {chatElapsed > 0 ? ` ${chatElapsed}s` : ""}
+                  {chatElapsed >= 60 ? ` ${copy.thinkingSlow}` : ""}
+                </p>
+              )
             ) : null}
           </div>
           {chatError ? (
@@ -557,6 +740,13 @@ export function AiPage() {
               <span className="ai-package-head">
                 <span className="ai-package-name">待确认操作</span>
               </span>
+              {pendingTool.steps.length ? (
+                <StepTimeline
+                  steps={pendingTool.steps}
+                  copy={copy}
+                  lang={lang}
+                />
+              ) : null}
               <p>{pendingTool.description}</p>
               <span className="ai-download-row">
                 <button
@@ -810,9 +1000,9 @@ export function AiPage() {
                           ? lang === "en"
                             ? "By usage · 30k/5h, 100k/day, 300k/week"
                             : "按用量扣 · 5 小时 3 万 / 天 10 万 / 周 30 万"
-                        : lang === "en"
-                          ? `${AI_IMAGE_TOKEN_COST.toLocaleString()} tokens each`
-                          : `每张扣 ${AI_IMAGE_TOKEN_COST.toLocaleString()} token`}
+                          : lang === "en"
+                            ? `${AI_IMAGE_TOKEN_COST.toLocaleString()} tokens each`
+                            : `每张扣 ${AI_IMAGE_TOKEN_COST.toLocaleString()} token`}
                     </span>
                   </div>
                   <button

@@ -168,9 +168,45 @@ export function describeToolCall(call: ToolCall): string {
       return "生成一把新的 AI API Key";
     case "revoke_ai_key":
       return "吊销一把 AI API Key";
-    default:
-      return call.name;
+    default: {
+      // Read tools: name plus a short arg summary for the process
+      // timeline. Only locator args, never content or secrets.
+      const parts = ["slug", "path", "id", "domain", "query", "name"]
+        .map((k) => (str(a[k]) ? `${k}=${str(a[k]).slice(0, 60)}` : ""))
+        .filter(Boolean);
+      return parts.length ? `${call.name}（${parts.join("，")}）` : call.name;
+    }
   }
+}
+
+/**
+ * One-line, secret-free summary of a tool result for the process
+ * timeline: counts and shape, never file bodies or credentials.
+ * Reuses sanitizeForModel, then collapses long strings to lengths.
+ */
+export function summarizeToolResult(result: ToolResult): string {
+  const data = sanitizeForModel(result.data);
+  const shrink = (value: unknown, depth: number): unknown => {
+    if (typeof value === "string") {
+      return value.length > 80 ? `〈${value.length} 字符〉` : value;
+    }
+    if (Array.isArray(value)) {
+      return depth >= 2
+        ? `〈${value.length} 项〉`
+        : value.slice(0, 3).map((v) => shrink(v, depth + 1));
+    }
+    if (value && typeof value === "object") {
+      if (depth >= 3) return "〈…〉";
+      const out: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(value).slice(0, 8)) {
+        out[k] = shrink(v, depth + 1);
+      }
+      return out;
+    }
+    return value;
+  };
+  const text = JSON.stringify(shrink(data, 0)) ?? "";
+  return text.length > 240 ? `${text.slice(0, 240)}…` : text;
 }
 
 // ------------------------------------------------------- pending confirm

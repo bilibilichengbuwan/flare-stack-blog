@@ -41,6 +41,7 @@ export const AI_MODELS: AiModel[] = [
   tier("vision", "chat", "视觉", "Vision"),
   tier("code", "chat", "代码", "Code"),
   tier("fast", "chat", "快速", "Fast", { trainWarning: true }),
+  tier("ultra", "chat", "强力", "Ultra", { trainWarning: true }),
   tier("long", "chat", "长文", "Long context", { trainWarning: true }),
   tier("reasoning", "chat", "推理", "Reasoning", { trainWarning: true }),
   tier("balanced", "chat", "均衡", "Balanced"),

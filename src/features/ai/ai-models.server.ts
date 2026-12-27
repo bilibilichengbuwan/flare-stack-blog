@@ -1,10 +1,10 @@
 /**
  * Server-only tier -> provider/model mapping. Never import from client
  * code: real model names and channels must not reach the browser.
- * Channels are NVIDIA, Google, Kilo and Cloudflare Workers AI only.
+ * Channels are NVIDIA, Google, Kilo, BlockRun and Cloudflare Workers AI only.
  */
 export interface AiTierRoute {
-  provider: "nvidia" | "google" | "kilo" | "cloudflare";
+  provider: "nvidia" | "google" | "kilo" | "blockrun" | "cloudflare";
   model: string;
 }
 
@@ -24,6 +24,13 @@ export const AI_TIER_ROUTES: Record<string, AiTierRoute> = {
   // package-mode prompt in ~29s, so code rides it until Laguna recovers.
   "tier-code": { provider: "nvidia", model: "qwen/qwen4-35b-a3b" },
   "tier-fast": { provider: "kilo", model: "kilo-auto/free" },
+  // BlockRun keyless free tier (no account/card, verified 2026-12-27
+  // from RitOnchain/awesome-free-ai-apis): asks for the 550B, a smaller
+  // free model may answer when saturated. trainWarning on the tier.
+  "tier-ultra": {
+    provider: "blockrun",
+    model: "nvidia/nemotron-3-ultra-550b",
+  },
   "tier-long": { provider: "kilo", model: "upstage/solar-mini-4-5-free" },
   "tier-reasoning": {
     provider: "kilo",

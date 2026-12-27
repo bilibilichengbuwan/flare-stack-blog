@@ -29,7 +29,7 @@ import {
 /**
  * Free AI for visitors: chat + image generation.
  *
- * Channels are NVIDIA, Google, Kilo and Cloudflare Workers AI only. Kilo
+ * Channels are NVIDIA, Google, Kilo, BlockRun and Cloudflare Workers AI only. Kilo and BlockRun
  * free models run keyless today; NVIDIA (`NVIDIA_API_KEY`) and Google
  * (`GOOGLE_AI_API_KEY`) join when their secrets are set, and Workers AI
  * image generation calls a separate Cloudflare account's daily free
@@ -266,6 +266,7 @@ async function nvidiaChat(
 }
 
 const KILO_CHAT_URL = "https://ai-gateway.kilo.ai/api/v1/chat/completions";
+const BLOCKRUN_CHAT_URL = "https://blockrun.ai/api/v1/chat/completions";
 const GOOGLE_CHAT_URL =
   "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
 
@@ -780,6 +781,7 @@ export async function handleAiChat(
       m.status === "available" &&
       !!route &&
       (route.provider === "kilo" ||
+        route.provider === "blockrun" ||
         (route.provider === "google" && envVars.GOOGLE_AI_API_KEY) ||
         (route.provider === "nvidia" && envVars.NVIDIA_API_KEY))
     );
@@ -792,6 +794,7 @@ export async function handleAiChat(
   const failoverOrder = [
     "tier-standard",
     "tier-fast",
+    "tier-ultra",
     "tier-lite",
     "tier-balanced",
     "tier-long",
@@ -891,10 +894,14 @@ export async function handleAiChat(
       const callTier = (msgs: ChatMessage[]) =>
         !route
           ? Promise.resolve(null)
-          : route.provider === "kilo"
-            ? openAiChat(KILO_CHAT_URL, route.model, msgs, undefined, {
-                timeoutMs,
-              })
+          : route.provider === "kilo" || route.provider === "blockrun"
+            ? openAiChat(
+                route.provider === "kilo" ? KILO_CHAT_URL : BLOCKRUN_CHAT_URL,
+                route.model,
+                msgs,
+                undefined,
+                { timeoutMs },
+              )
             : route.provider === "google" && envVars.GOOGLE_AI_API_KEY
               ? openAiChat(
                   GOOGLE_CHAT_URL,

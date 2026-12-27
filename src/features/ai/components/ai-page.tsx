@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { sessionQuery } from "@/features/auth/queries";
 import { useThemeRecipe } from "@/features/theme/components/theme-recipe";
 import { getLocale } from "@/paraglide/runtime";
@@ -13,7 +12,6 @@ import {
   type ChatTurn,
 } from "../ai-history";
 import {
-  AI_PLANS,
   AI_IMAGE_TOKEN_COST,
   AI_MODELS,
   aiTierLabel,
@@ -21,6 +19,13 @@ import {
   DEFAULT_CHAT_MODEL_ID,
   type AiModel,
 } from "../ai-models";
+import {
+  Icon,
+  Landscape,
+  StudioFooter,
+  StudioHeader,
+  type Quota,
+} from "./studio";
 import "./ai-page.css";
 
 type Tab = "chat" | "plaza";
@@ -113,7 +118,32 @@ function formatTime(ts: number, locale: string): string {
   });
 }
 
-/** /ai: free chat + image generation, model picker, local history, plaza. */
+/** Only format complete fences. Copying and downloads use the original reply. */
+function ReplyText({ content }: { content: string }) {
+  const blocks = [];
+  let offset = 0;
+  const fence = /^```([^`\r\n]*)\r?\n([\s\S]*?)^```[ \t]*\r?$/gm;
+  for (const match of content.matchAll(fence)) {
+    const text = content.slice(offset, match.index).replace(/(\r?\n)+$/, "");
+    if (text) blocks.push(<p key={offset}>{text}</p>);
+    const label = match[1].trim();
+    blocks.push(
+      <figure key={match.index} className="ai-code">
+        {label ? <figcaption>{label}</figcaption> : null}
+        <pre>
+          <code>{match[2]}</code>
+        </pre>
+      </figure>,
+    );
+    offset = match.index + match[0].length;
+  }
+  if (!offset) return <p>{content}</p>;
+  const remaining = content.slice(offset).replace(/^(\r?\n)+/, "");
+  if (remaining) blocks.push(<p key={offset}>{remaining}</p>);
+  return <>{blocks}</>;
+}
+
+/** /ai: chat, model picker, history and model plaza. */
 export function AiPage() {
   const { headingAccent } = useThemeRecipe();
   const locale = getLocale();
@@ -145,16 +175,8 @@ export function AiPage() {
   const [chatError, setChatError] = useState("");
   const logRef = useRef<HTMLDivElement>(null);
 
-  const [quota, setQuota] = useState<{
-    plan: string;
-    windows: Array<{
-      name: string;
-      limit: number;
-      used: number;
-      remaining: number;
-      resetAt: number | null;
-    }>;
-  } | null>(null);
+  const [quota, setQuota] = useState<Quota>(null);
+  const modelButtonRef = useRef<HTMLButtonElement>(null);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [plazaQuery, setPlazaQuery] = useState("");
   const [plazaKind, setPlazaKind] = useState<"all" | "chat" | "image">("all");
@@ -328,149 +350,154 @@ export function AiPage() {
     return m.tierLabel[lang].toLowerCase().includes(q);
   });
 
+  const needsLogin = !signedIn && !sessionPending;
+  const welcome = (
+    <div className="ai-greeting">
+      <Landscape />
+      <h2>{copy.chatGreeting}</h2>
+      <p>{copy.intro}</p>
+    </div>
+  );
+
   return (
-    <section className="ai-page fuwari-card-base fuwari-card-panel fuwari-content-enter">
-      <header
-        className="ai-heading"
-        data-accent={headingAccent === "off" ? "off" : undefined}
-      >
-        <h1>{copy.title}</h1>
-        <p>{copy.intro}</p>
-      </header>
+    <section className="ai-page fuwari-content-enter">
+      <StudioHeader<Tab>
+        title={copy.title}
+        accent={headingAccent !== "off"}
+        tabs={[
+          ["chat", copy.chatTab],
+          ["plaza", copy.plazaTab],
+        ]}
+        current={tab}
+        onChange={setTab}
+      />
 
-      <div className="ai-tabs" role="tablist">
-        {(
-          [
-            ["chat", copy.chatTab],
-            ["plaza", copy.plazaTab],
-          ] as Array<[Tab, string]>
-        ).map(([id, label]) => (
-          <Button
-            key={id}
-            variant={tab === id ? "primary" : "regular"}
-            size="sm"
-            role="tab"
-            aria-selected={tab === id}
-            onClick={() => setTab(id)}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
-
-      {!signedIn && !sessionPending && tab !== "plaza" ? (
-        <div className="ai-panel ai-login-gate">
+      {needsLogin && tab !== "plaza" ? (
+        <div className="ai-login-gate">
+          {welcome}
           <p className="ai-empty">{copy.loginRequired}</p>
-          <a className="ai-download" href="/login?redirectTo=/ai">
+          <a className="ai-primary" href="/login?redirectTo=/ai">
             {copy.loginCta}
+            <Icon name="right" />
           </a>
         </div>
       ) : tab === "chat" ? (
-        <div className="ai-panel ai-chat-panel">
-          <div className="ai-log" ref={logRef} aria-live="polite">
-            {turns.length === 0 ? (
-              <div className="ai-greeting">
-                <span className="ai-greeting-mark" aria-hidden="true">
-                  chengbuwan<span>.</span>
-                </span>
-                <p>{copy.chatGreeting}</p>
-              </div>
-            ) : (
-              turns.map((turn, index) => (
-                <div key={index} className="ai-turn" data-role={turn.role}>
-                  <p>{turn.content}</p>
-                  {turn.model && !turn.model.includes("/") ? (
-                    <span className="ai-model">
-                      {aiTierLabel(turn.model, lang)}
-                    </span>
-                  ) : null}
-                  {turn.role === "assistant" ? (
-                    <span className="ai-turn-ops">
-                      <button
-                        type="button"
-                        className="ai-link-btn"
-                        onClick={() =>
-                          void navigator.clipboard
-                            ?.writeText(turn.content)
-                            .catch(() => {})
-                        }
-                      >
-                        {copy.copyReply}
-                      </button>
-                    </span>
-                  ) : null}
-                  {turn.role === "assistant" && turn.package ? (
-                    <span className="ai-package-card">
-                      <span className="ai-package-head">
-                        <span className="ai-package-name">
-                          {turn.package.name}
-                        </span>
-                        {turn.package.size ? (
-                          <span className="ai-model">
-                            {formatBytes(turn.package.size)}
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="ai-package-files">
-                        {turn.package.files.map((f) => (
-                          <span key={f.name} className="ai-package-file">
-                            {f.name}
+        <div className="ai-chat-panel">
+          <div
+            className="ai-log"
+            data-empty={!turns.length || undefined}
+            ref={logRef}
+            aria-live="polite"
+          >
+            {turns.length === 0
+              ? welcome
+              : turns.map((turn, index) => {
+                  const files =
+                    turn.role === "assistant" && !turn.package
+                      ? extractCodeFiles(turn.content)
+                      : [];
+                  return (
+                    <div key={index} className="ai-turn" data-role={turn.role}>
+                      {turn.role === "assistant" ? (
+                        <ReplyText content={turn.content} />
+                      ) : (
+                        <p>{turn.content}</p>
+                      )}
+                      {turn.role === "assistant" ? (
+                        <div className="ai-turn-ops">
+                          {turn.model && !turn.model.includes("/") ? (
                             <span className="ai-model">
-                              {formatBytes(f.size)}
+                              {aiTierLabel(turn.model, lang)}
                             </span>
+                          ) : null}
+                          <button
+                            type="button"
+                            className="ai-link-btn"
+                            onClick={() =>
+                              void navigator.clipboard
+                                ?.writeText(turn.content)
+                                .catch(() => {})
+                            }
+                          >
+                            <Icon name="copy" />
+                            {copy.copyReply}
+                          </button>
+                        </div>
+                      ) : null}
+                      {turn.role === "assistant" && turn.package ? (
+                        <span className="ai-package-card">
+                          <span className="ai-package-head">
+                            <span className="ai-package-name">
+                              {turn.package.name}
+                            </span>
+                            {turn.package.size ? (
+                              <span className="ai-model">
+                                {formatBytes(turn.package.size)}
+                              </span>
+                            ) : null}
                           </span>
-                        ))}
-                      </span>
-                      {turn.package.incompleteFiles?.length ? (
-                        <span className="ai-error">
-                          {copy.packageIncomplete}{" "}
-                          {turn.package.incompleteFiles.join("、")}
+                          <span className="ai-package-files">
+                            {turn.package.files.map((f) => (
+                              <span key={f.name} className="ai-package-file">
+                                {f.name}
+                                <span className="ai-model">
+                                  {formatBytes(f.size)}
+                                </span>
+                              </span>
+                            ))}
+                          </span>
+                          {turn.package.incompleteFiles?.length ? (
+                            <span className="ai-error">
+                              {copy.packageIncomplete}{" "}
+                              {turn.package.incompleteFiles.join("、")}
+                            </span>
+                          ) : null}
+                          {Date.now() > turn.package.expiresAt ? (
+                            <span className="ai-model">
+                              {copy.packageExpired}
+                            </span>
+                          ) : (
+                            <span className="ai-download-row">
+                              <a
+                                className="ai-download"
+                                href={`/api/ai/files/${turn.package.id}`}
+                                download=""
+                              >
+                                <Icon name="download" />
+                                {copy.packageDownload}
+                              </a>
+                              <span className="ai-model">
+                                {copy.packageExpires}{" "}
+                                {formatTime(turn.package.expiresAt, locale)}
+                              </span>
+                            </span>
+                          )}
                         </span>
                       ) : null}
-                      {Date.now() > turn.package.expiresAt ? (
-                        <span className="ai-model">{copy.packageExpired}</span>
-                      ) : (
+                      {files.length > 0 ? (
                         <span className="ai-download-row">
-                          <a
+                          <button
                             className="ai-download"
-                            href={`/api/ai/files/${turn.package.id}`}
-                            download=""
+                            type="button"
+                            disabled={filesBusy}
+                            onClick={() => void downloadFiles(turn.content)}
                           >
-                            {copy.packageDownload}
-                          </a>
-                          <span className="ai-model">
-                            {copy.packageExpires}{" "}
-                            {formatTime(turn.package.expiresAt, locale)}
-                          </span>
+                            <Icon name="download" />
+                            {copy.downloadFiles}
+                            {files.length > 1
+                              ? ` (${files.length} · zip)`
+                              : ` (${files[0].name})`}
+                          </button>
+                          <span className="ai-model">{copy.filesNote}</span>
                         </span>
-                      )}
-                    </span>
-                  ) : null}
-                  {turn.role === "assistant" &&
-                  !turn.package &&
-                  extractCodeFiles(turn.content).length > 0 ? (
-                    <span className="ai-download-row">
-                      <Button
-                        variant="plain"
-                        size="sm"
-                        disabled={filesBusy}
-                        onClick={() => void downloadFiles(turn.content)}
-                      >
-                        {copy.downloadFiles}
-                        {extractCodeFiles(turn.content).length > 1
-                          ? ` (${extractCodeFiles(turn.content).length} · zip)`
-                          : ` (${extractCodeFiles(turn.content)[0].name})`}
-                      </Button>
-                      <span className="ai-model">{copy.filesNote}</span>
-                    </span>
-                  ) : null}
-                  {turn.role === "assistant" &&
-                  replyIncomplete(turn.content) ? (
-                    <span className="ai-error">{copy.incompleteNote}</span>
-                  ) : null}
-                </div>
-              ))
-            )}
+                      ) : null}
+                      {turn.role === "assistant" &&
+                      replyIncomplete(turn.content) ? (
+                        <span className="ai-error">{copy.incompleteNote}</span>
+                      ) : null}
+                    </div>
+                  );
+                })}
             {chatBusy ? (
               <p className="ai-empty">
                 {copy.thinking}
@@ -479,89 +506,115 @@ export function AiPage() {
               </p>
             ) : null}
           </div>
-          {chatError ? <p className="ai-error">{chatError}</p> : null}
-          <div className="ai-compose ai-compose-chat">
-            {modelPickerOpen ? (
-              <div
-                className="ai-model-picker"
-                role="listbox"
-                aria-label={copy.pickModel}
-              >
-                <p>{copy.pickModel}</p>
-                {chatModels.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    role="option"
-                    aria-selected={chatModelId === m.id}
-                    data-active={chatModelId === m.id || undefined}
-                    disabled={m.status !== "available"}
-                    onClick={() => {
-                      setChatModelId(m.id);
-                      setModelPickerOpen(false);
-                    }}
-                  >
-                    {m.tierLabel[lang]}
-                    {m.trainWarning ? <span>{copy.trainWarning}</span> : null}
-                  </button>
-                ))}
-              </div>
-            ) : null}
+          {chatError ? (
+            <p className="ai-error" role="alert">
+              {chatError}
+            </p>
+          ) : null}
+          <div className="ai-compose">
             <textarea
               value={draft}
               rows={2}
               maxLength={4000}
+              aria-label={copy.chatPlaceholder}
               placeholder={copy.chatPlaceholder}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
+                if (
+                  event.key === "Enter" &&
+                  !event.shiftKey &&
+                  !event.nativeEvent.isComposing
+                ) {
                   event.preventDefault();
                   void sendChat();
                 }
               }}
             />
             <div className="ai-compose-bar">
-              <button
-                type="button"
-                className="ai-plus-btn"
-                aria-label={copy.pickModel}
-                aria-expanded={modelPickerOpen}
-                onClick={() => setModelPickerOpen((v) => !v)}
+              <div
+                className="ai-model-control"
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) {
+                    setModelPickerOpen(false);
+                  }
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && modelPickerOpen) {
+                    setModelPickerOpen(false);
+                    modelButtonRef.current?.focus();
+                  }
+                }}
               >
-                +
-              </button>
+                <button
+                  ref={modelButtonRef}
+                  type="button"
+                  className="ai-model-trigger"
+                  title={copy.pickModel}
+                  aria-expanded={modelPickerOpen}
+                  onClick={() => setModelPickerOpen((v) => !v)}
+                >
+                  <span>
+                    {aiModelById(chatModelId)?.tierLabel[lang] ??
+                      copy.modelLabel}
+                  </span>
+                  <Icon name="down" />
+                </button>
+                {modelPickerOpen ? (
+                  <div
+                    className="ai-model-picker"
+                    role="group"
+                    aria-label={copy.pickModel}
+                  >
+                    <p>{copy.pickModel}</p>
+                    {chatModels.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        aria-pressed={chatModelId === m.id}
+                        disabled={m.status !== "available"}
+                        onClick={() => {
+                          setChatModelId(m.id);
+                          setModelPickerOpen(false);
+                          modelButtonRef.current?.focus();
+                        }}
+                      >
+                        {m.tierLabel[lang]}
+                        {m.trainWarning ? (
+                          <span>{copy.trainWarning}</span>
+                        ) : null}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
               <button
                 type="button"
-                className="ai-capsule"
-                data-active={modelPickerOpen || undefined}
-                onClick={() => setModelPickerOpen((v) => !v)}
-              >
-                {aiModelById(chatModelId)?.tierLabel[lang] ?? copy.modelLabel}
-              </button>
-              <button
-                type="button"
-                className="ai-capsule"
+                className="ai-new-chat"
                 disabled={chatBusy}
                 onClick={startNewChat}
               >
+                <Icon name="plus" />
                 {copy.newChat}
               </button>
-              <span className="ai-compose-spacer" />
               <button
                 type="button"
-                className="ai-send-btn"
+                className="ai-primary ai-send-btn"
                 aria-label={copy.send}
+                title={copy.send}
                 disabled={!draft.trim() || chatBusy}
                 onClick={() => void sendChat()}
               >
-                {chatBusy ? "…" : "↑"}
+                {chatBusy ? "…" : <Icon name="up" />}
               </button>
             </div>
           </div>
 
           <div className="ai-history">
             <div className="ai-history-head">
-              <h2>{copy.history}</h2>
+              <h2>
+                <Icon name="history" />
+                {copy.history}
+              </h2>
               {sessions.length > 0 ? (
                 <button
                   type="button"
@@ -592,6 +645,7 @@ export function AiPage() {
                     <button
                       type="button"
                       className="ai-history-main"
+                      aria-current={session.id === sessionId || undefined}
                       onClick={() => restoreSession(session)}
                     >
                       <span className="ai-history-title">
@@ -621,13 +675,16 @@ export function AiPage() {
       ) : (
         <div className="ai-panel">
           <div className="ai-controls">
-            <input
-              className="ai-search"
-              type="search"
-              value={plazaQuery}
-              placeholder={copy.plazaSearch}
-              onChange={(event) => setPlazaQuery(event.target.value)}
-            />
+            <label className="ai-search">
+              <Icon name="search" />
+              <input
+                type="search"
+                value={plazaQuery}
+                aria-label={copy.plazaSearch}
+                placeholder={copy.plazaSearch}
+                onChange={(event) => setPlazaQuery(event.target.value)}
+              />
+            </label>
             {(
               [
                 ["all", copy.plazaAll],
@@ -635,15 +692,15 @@ export function AiPage() {
                 ["image", copy.plazaImage],
               ] as Array<["all" | "chat" | "image", string]>
             ).map(([id, label]) => (
-              <Button
+              <button
+                type="button"
                 key={id}
-                variant={plazaKind === id ? "primary" : "regular"}
-                size="sm"
+                className="ai-choice"
                 aria-pressed={plazaKind === id}
                 onClick={() => setPlazaKind(id)}
               >
                 {label}
-              </Button>
+              </button>
             ))}
           </div>
           {plazaModels.length === 0 ? (
@@ -657,18 +714,18 @@ export function AiPage() {
                       <span className="ai-plaza-name">
                         {model.tierLabel[lang]}
                       </span>
-                      <span className="ai-badge" data-status={model.status}>
+                      <span className="ai-status" data-status={model.status}>
                         {model.status === "available"
                           ? copy.available
                           : copy.pending}
                       </span>
-                      <span className="ai-badge" data-kind={model.kind}>
+                      <span className="ai-kind">
                         {model.kind === "chat"
                           ? copy.plazaChat
                           : copy.plazaImage}
                       </span>
                       {model.trainWarning ? (
-                        <span className="ai-badge">{copy.trainWarning}</span>
+                        <span className="ai-warning">{copy.trainWarning}</span>
                       ) : null}
                     </div>
                     <span className="ai-model">
@@ -681,14 +738,15 @@ export function AiPage() {
                           : `每张扣 ${AI_IMAGE_TOKEN_COST.toLocaleString()} token`}
                     </span>
                   </div>
-                  <Button
-                    variant="regular"
-                    size="sm"
+                  <button
+                    className="ai-link-btn"
+                    type="button"
                     disabled={model.status !== "available"}
                     onClick={() => usePlazaModel(model)}
                   >
                     {copy.plazaUse}
-                  </Button>
+                    <Icon name="right" />
+                  </button>
                 </li>
               ))}
             </ul>
@@ -696,51 +754,7 @@ export function AiPage() {
         </div>
       )}
 
-      {signedIn && quota ? (
-        <div className="ai-quota" aria-label={copy.quotaToday}>
-          {quota.windows.map((w) => {
-            const pct = Math.min(
-              100,
-              Math.round((w.used / Math.max(1, w.limit)) * 100),
-            );
-            const label =
-              AI_PLANS.free.windows?.find((x) => x.name === w.name)?.label[
-                lang
-              ] ?? w.name;
-            return (
-              <div key={w.name} className="ai-quota-row">
-                <span className="ai-quota-label">{label}</span>
-                <span
-                  className="ai-quota-bar"
-                  role="progressbar"
-                  aria-valuenow={pct}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-label={`${label} ${pct}%`}
-                >
-                  <span
-                    className="ai-quota-fill"
-                    data-full={pct >= 90 || undefined}
-                    style={{ width: `${pct}%` }}
-                  />
-                </span>
-                <span className="ai-quota-pct">{pct}%</span>
-                <span className="ai-quota-num">
-                  {w.used.toLocaleString()} / {w.limit.toLocaleString()} token
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      ) : null}
-      <p className="ai-limits">{copy.limits}</p>
-      <p className="ai-legal">
-        <a href="/terms">{copy.termsLink}</a>
-        <span aria-hidden="true">·</span>
-        <a href="/aigc">{copy.aigcLink}</a>
-        <span aria-hidden="true">·</span>
-        <a href="/privacy">{copy.privacyLink}</a>
-      </p>
+      <StudioFooter quota={signedIn ? quota : null} lang={lang} copy={copy} />
     </section>
   );
 }

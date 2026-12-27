@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { sessionQuery } from "@/features/auth/queries";
 import { getLocale } from "@/paraglide/runtime";
 import { drawCopy } from "../ai-copy";
@@ -14,12 +13,18 @@ import {
 import {
   AI_IMAGE_SIZES,
   AI_MODELS,
-  AI_PLANS,
   aiModelById,
   aiTierLabel,
   DEFAULT_IMAGE_MODEL_ID,
   type AiImageSizeId,
 } from "../ai-models";
+import {
+  Icon,
+  Landscape,
+  StudioFooter,
+  StudioHeader,
+  type Quota,
+} from "./studio";
 import "./ai-page.css";
 import "./draw-page.css";
 
@@ -65,17 +70,6 @@ function formatTime(ts: number, locale: string): string {
     minute: "2-digit",
   });
 }
-
-type Quota = {
-  plan: string;
-  windows: Array<{
-    name: string;
-    limit: number;
-    used: number;
-    remaining: number;
-    resetAt: number | null;
-  }>;
-} | null;
 
 /** /draw: image generation split out of /ai, warm-paper studio layout. */
 export function DrawPage() {
@@ -129,9 +123,13 @@ export function DrawPage() {
   const imageModels = AI_MODELS.filter((m) => m.kind === "image");
   const style = copy.styles.find((s) => s.id === styleId);
 
+  const modelAvailable = aiModelById(modelId)?.status === "available";
+  const canGenerate =
+    Boolean(prompt.trim()) && modelAvailable && !busy && !polishBusy;
+
   const generate = async () => {
+    if (!canGenerate) return;
     const text = prompt.trim();
-    if (!text || busy) return;
     const full = style ? `${text}，${style.suffix}` : text;
     setError("");
     setImageNote("");
@@ -211,47 +209,68 @@ export function DrawPage() {
     setTab("generate");
   };
 
+  const needsLogin = !signedIn && !sessionPending;
+
   return (
     <section className="draw-page fuwari-content-enter">
-      <header className="draw-top">
-        <h1>{copy.title}</h1>
-        <label className="draw-model">
-          <span>{copy.modelLabel}</span>
-          <select value={modelId} onChange={(e) => setModelId(e.target.value)}>
-            {imageModels.map((m) => (
-              <option
-                key={m.id}
-                value={m.id}
-                disabled={m.status !== "available"}
-              >
-                {m.tierLabel[lang]}
-              </option>
-            ))}
-          </select>
-        </label>
-      </header>
+      <StudioHeader<Tab>
+        title={copy.title}
+        tabs={
+          needsLogin
+            ? []
+            : [
+                ["generate", copy.tabGenerate],
+                ["mine", copy.tabMine],
+                ["gallery", copy.tabGallery],
+              ]
+        }
+        current={tab}
+        onChange={setTab}
+      />
 
-      {!signedIn && !sessionPending ? (
-        <div className="draw-gate">
-          <p className="draw-greeting">{greeting}</p>
-          <p className="draw-hint">{copy.loginRequired}</p>
-          <a className="draw-login" href="/login?redirectTo=/draw">
+      {needsLogin ? (
+        <div className="ai-login-gate">
+          <div className="ai-greeting">
+            <Landscape />
+            <h2>{greeting}</h2>
+            <p>{copy.loginRequired}</p>
+          </div>
+          <a className="ai-primary" href="/login?redirectTo=/draw">
             {copy.loginCta}
+            <Icon name="right" />
           </a>
         </div>
       ) : tab === "generate" ? (
         <div className="draw-main">
           {!image ? (
             <>
-              <p className="draw-greeting">{greeting}</p>
-              <p className="draw-hint">{copy.greetingHint}</p>
-              <div className="draw-ideas" aria-label={copy.ideasLabel}>
+              <div className="draw-intro">
+                <div>
+                  <h2>{greeting}</h2>
+                  <p className="draw-hint">{copy.greetingHint}</p>
+                </div>
+                <button
+                  type="button"
+                  className="ai-link-btn draw-shuffle"
+                  onClick={() =>
+                    setIdeaOffset((v) => (v + 4) % copy.ideas.length)
+                  }
+                >
+                  <Icon name="shuffle" />
+                  {copy.shuffle}
+                </button>
+              </div>
+              <div
+                className="draw-ideas"
+                role="group"
+                aria-label={copy.ideasLabel}
+              >
                 {ideas.map((idea, i) => (
                   <button
                     key={`${idea.title}-${i}`}
                     type="button"
                     className="draw-idea"
-                    data-tone={i}
+                    data-selected={prompt === idea.prompt || undefined}
                     onClick={() => setPrompt(idea.prompt)}
                   >
                     <img
@@ -262,46 +281,59 @@ export function DrawPage() {
                       height={800}
                       loading="lazy"
                     />
-                    <span className="draw-idea-tag">{idea.tag}</span>
                     <span className="draw-idea-title">{idea.title}</span>
+                    <span className="draw-idea-tag">{idea.tag}</span>
                   </button>
                 ))}
               </div>
-              <button
-                type="button"
-                className="draw-shuffle"
-                onClick={() =>
-                  setIdeaOffset((v) => (v + 4) % copy.ideas.length)
-                }
-              >
-                {copy.shuffle}
-              </button>
             </>
           ) : (
-            <div className="draw-canvas">
+            <figure className="draw-canvas">
               <img src={image} alt={prompt} />
-            </div>
+              <figcaption>
+                <div>
+                  {imageModel && !imageModel.includes("/") ? (
+                    <span className="ai-model">
+                      {aiTierLabel(imageModel, lang)}
+                    </span>
+                  ) : null}
+                  {imageNote ? <p className="draw-hint">{imageNote}</p> : null}
+                </div>
+                <a
+                  className="ai-download"
+                  href={image}
+                  download="chengbuwan-draw.jpg"
+                >
+                  <Icon name="download" />
+                  {copy.download}
+                </a>
+              </figcaption>
+            </figure>
           )}
-          {busy ? <p className="draw-hint">{copy.generating}</p> : null}
-          {aiModelById(modelId)?.status !== "available" ? (
+          {busy ? (
+            <p className="draw-hint" role="status">
+              {copy.generating}
+            </p>
+          ) : null}
+          {!modelAvailable ? (
             <p className="draw-hint">{copy.imagePending}</p>
           ) : null}
-          {imageModel && !imageModel.includes("/") ? (
-            <span className="ai-model">{aiTierLabel(imageModel, lang)}</span>
+          {error ? (
+            <p className="ai-error" role="alert">
+              {error}
+            </p>
           ) : null}
-          {imageNote ? <p className="draw-hint">{imageNote}</p> : null}
-          {error ? <p className="ai-error">{error}</p> : null}
 
           <div
             className="draw-styles"
-            role="radiogroup"
+            role="group"
             aria-label={copy.styleLabel}
           >
             <span className="draw-styles-label">{copy.styleLabel}</span>
             <button
               type="button"
-              className="draw-chip"
-              data-active={!styleId || undefined}
+              className="ai-choice"
+              aria-pressed={!styleId}
               onClick={() => setStyleId("")}
             >
               {copy.styleNone}
@@ -310,8 +342,8 @@ export function DrawPage() {
               <button
                 key={s.id}
                 type="button"
-                className="draw-chip"
-                data-active={styleId === s.id || undefined}
+                className="ai-choice"
+                aria-pressed={styleId === s.id}
                 onClick={() => setStyleId(s.id)}
               >
                 {s.label}
@@ -319,18 +351,14 @@ export function DrawPage() {
             ))}
           </div>
 
-          <div
-            className="draw-styles"
-            role="radiogroup"
-            aria-label={copy.sizeLabel}
-          >
+          <div className="draw-styles" role="group" aria-label={copy.sizeLabel}>
             <span className="draw-styles-label">{copy.sizeLabel}</span>
             {AI_IMAGE_SIZES.map((size) => (
               <button
                 key={size.id}
                 type="button"
-                className="draw-chip"
-                data-active={sizeId === size.id || undefined}
+                className="ai-choice"
+                aria-pressed={sizeId === size.id}
                 onClick={() => setSizeId(size.id)}
               >
                 {size.label[lang]}
@@ -338,57 +366,75 @@ export function DrawPage() {
             ))}
           </div>
 
-          <div className="draw-compose">
+          <div className="ai-compose">
             <textarea
               value={prompt}
               rows={2}
               maxLength={1000}
+              aria-label={copy.placeholder}
               placeholder={copy.placeholder}
               onChange={(e) => setPrompt(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
+                if (
+                  e.key === "Enter" &&
+                  !e.shiftKey &&
+                  !e.nativeEvent.isComposing
+                ) {
                   e.preventDefault();
                   void generate();
                 }
               }}
             />
-            <div className="draw-actions">
-              {image ? (
-                <a
-                  className="draw-download"
-                  href={image}
-                  download="chengbuwan-draw.jpg"
+            <div className="ai-compose-bar draw-actions">
+              <label className="draw-model">
+                <span>{copy.modelLabel}</span>
+                <select
+                  aria-label={copy.modelLabel}
+                  value={modelId}
+                  onChange={(e) => setModelId(e.target.value)}
                 >
-                  {copy.download}
-                </a>
-              ) : null}
-              <Button
-                variant="plain"
-                size="sm"
-                loading={polishBusy}
-                disabled={!prompt.trim() || busy}
+                  {imageModels.map((m) => (
+                    <option
+                      key={m.id}
+                      value={m.id}
+                      disabled={m.status !== "available"}
+                    >
+                      {m.tierLabel[lang]}
+                    </option>
+                  ))}
+                </select>
+                <Icon name="down" />
+              </label>
+              <button
+                type="button"
+                className="ai-link-btn draw-polish"
+                aria-busy={polishBusy}
+                disabled={!prompt.trim() || busy || polishBusy}
                 onClick={() => void polish()}
               >
+                <Icon name="edit" />
                 {polishBusy ? copy.polishing : copy.polish}
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                loading={busy}
-                disabled={
-                  !prompt.trim() || aiModelById(modelId)?.status !== "available"
-                }
+              </button>
+              <button
+                className="ai-primary"
+                type="button"
+                aria-busy={busy}
+                disabled={!canGenerate}
                 onClick={() => void generate()}
               >
                 {copy.generate}
-              </Button>
+                <Icon name="right" />
+              </button>
             </div>
           </div>
         </div>
       ) : tab === "mine" ? (
         <div className="draw-main">
           <div className="ai-history-head">
-            <h2>{copy.tabMine}</h2>
+            <h2>
+              <Icon name="history" />
+              {copy.tabMine}
+            </h2>
             {records.length > 0 ? (
               <button
                 type="button"
@@ -482,71 +528,7 @@ export function DrawPage() {
         </div>
       )}
 
-      <nav className="draw-tabs" aria-label={copy.title}>
-        {(
-          [
-            ["generate", copy.tabGenerate],
-            ["mine", copy.tabMine],
-            ["gallery", copy.tabGallery],
-          ] as Array<[Tab, string]>
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            data-active={tab === id || undefined}
-            aria-pressed={tab === id}
-            onClick={() => setTab(id)}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
-
-      {signedIn && quota ? (
-        <div className="ai-quota" aria-label={copy.quotaToday}>
-          {quota.windows.map((w) => {
-            const pct = Math.min(
-              100,
-              Math.round((w.used / Math.max(1, w.limit)) * 100),
-            );
-            const label =
-              AI_PLANS.free.windows?.find((x) => x.name === w.name)?.label[
-                lang
-              ] ?? w.name;
-            return (
-              <div key={w.name} className="ai-quota-row">
-                <span className="ai-quota-label">{label}</span>
-                <span
-                  className="ai-quota-bar"
-                  role="progressbar"
-                  aria-valuenow={pct}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-label={`${label} ${pct}%`}
-                >
-                  <span
-                    className="ai-quota-fill"
-                    data-full={pct >= 90 || undefined}
-                    style={{ width: `${pct}%` }}
-                  />
-                </span>
-                <span className="ai-quota-pct">{pct}%</span>
-                <span className="ai-quota-num">
-                  {w.used.toLocaleString()} / {w.limit.toLocaleString()} token
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      ) : null}
-      <p className="ai-limits">{copy.limits}</p>
-      <p className="ai-legal">
-        <a href="/terms">{copy.termsLink}</a>
-        <span aria-hidden="true">·</span>
-        <a href="/aigc">{copy.aigcLink}</a>
-        <span aria-hidden="true">·</span>
-        <a href="/privacy">{copy.privacyLink}</a>
-      </p>
+      <StudioFooter quota={signedIn ? quota : null} lang={lang} copy={copy} />
     </section>
   );
 }

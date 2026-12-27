@@ -1,332 +1,272 @@
-/* /draw: warm-paper studio (chengbuwan-ui warm editorial tokens). */
-.draw-page {
-  --draw-paper: #faf6ef;
-  --draw-surface: #fffdf8;
-  --draw-ink: #26221c;
-  --draw-muted: #6f675c;
-  --draw-line: #e5ddd0;
-  --draw-accent: #c96f2e;
-  box-sizing: border-box;
-  max-width: 860px;
-  margin: 0 auto;
-  padding: 28px 24px 32px;
-  border-radius: 22px;
-  background: var(--draw-paper);
-  color: var(--draw-ink);
+.draw-main {
+  margin-top: clamp(22px, 4cqi, 32px);
 }
-:root.dark .draw-page {
-  --draw-paper: #171512;
-  --draw-surface: #201d19;
-  --draw-ink: #ece5d8;
-  --draw-muted: #a89c8c;
-  --draw-line: #332e27;
-  --draw-accent: #e08a4c;
-}
-.draw-top {
+
+.draw-intro,
+.draw-canvas figcaption {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+  gap: 10px 20px;
 }
-.draw-top h1 {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+
+.draw-intro h2 {
+  font: 700 clamp(23px, 3.6cqi, 30px) / 1.4 var(--ai-serif);
+  text-wrap: balance;
 }
-.draw-model {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--draw-muted);
-  font-size: 13.5px;
-}
-.draw-model select {
-  max-width: 180px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--draw-line);
-  background: var(--draw-surface);
-  color: var(--draw-ink);
-  font: inherit;
-  font-size: 14px;
-}
-.draw-main,
-.draw-gate {
-  margin-top: 8px;
-}
-.draw-gate {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 32px 0 8px;
-}
-.draw-greeting {
-  margin: 44px 0 0;
-  text-align: center;
-  font-size: clamp(22px, 5vw, 30px);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-.draw-gate .draw-greeting {
-  margin-top: 0;
-  text-align: left;
-}
+
 .draw-hint {
-  margin: 10px 0 0;
-  text-align: center;
-  color: var(--draw-muted);
+  margin-top: 6px;
+  color: var(--ai-muted);
   font-size: 14px;
-  line-height: 1.65;
 }
-.draw-gate .draw-hint,
-.draw-main > .draw-hint {
-  text-align: left;
+
+.draw-shuffle,
+.draw-canvas .ai-download {
+  flex: none;
 }
-.draw-login {
-  padding: 10px 18px;
-  border-radius: 10px;
-  background: var(--draw-accent);
-  color: #fffdf8;
-  font-size: 14.5px;
-  font-weight: 600;
-  text-decoration: none;
-}
-.draw-ideas {
+
+/* Let the photographs and their captions share a single baseline. */
+.draw-ideas,
+.draw-gallery {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-  margin-top: 28px;
+  gap: 20px clamp(12px, 2cqi, 20px);
+  margin-top: 20px;
 }
-.draw-idea {
+
+.draw-ideas {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--ai-line);
+}
+
+.draw-idea,
+.draw-gallery-item {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-  padding: 0 0 12px;
-  border: 1px solid var(--draw-line);
-  border-radius: 14px;
-  overflow: hidden;
-  background: var(--draw-surface);
-  color: var(--draw-ink);
-  font: inherit;
+  align-items: stretch;
+  min-width: 0;
+  gap: 2px;
   text-align: left;
-  cursor: pointer;
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.draw-idea:hover {
-  transform: translateY(-3px);
-}
-.draw-idea-art {
+
+.draw-idea-art,
+.draw-gallery-item img,
+.ai-thumb img {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 3 / 4;
   object-fit: cover;
-  background: var(--draw-line);
+  background: var(--ai-line);
+  border-radius: 4px;
 }
-.draw-idea-tag {
-  padding: 10px 12px 0;
-  color: var(--draw-muted);
-  font-size: 12px;
+
+.draw-idea-art {
+  aspect-ratio: 3 / 4;
+  margin-bottom: 8px;
 }
+
 .draw-idea-title {
-  padding: 0 12px;
-  font-size: 14.5px;
-  font-weight: 600;
-  line-height: 1.45;
+  font: 700 16px/1.45 var(--ai-serif);
 }
-.draw-shuffle {
-  display: block;
-  margin: 16px auto 0;
-  border: 0;
-  background: none;
-  color: var(--draw-muted);
-  font: inherit;
-  font-size: 13.5px;
-  cursor: pointer;
-  padding: 6px 10px;
+
+.draw-idea-tag,
+.draw-gallery-item span {
+  color: var(--ai-muted);
+  font-size: 13px;
 }
-.draw-shuffle:hover {
-  color: var(--draw-accent);
+
+.draw-idea[data-selected] .draw-idea-art {
+  outline: 2px solid var(--ai-accent);
+  outline-offset: 2px;
 }
+
+.draw-idea:hover,
+.draw-idea[data-selected],
+.draw-gallery-item:hover span {
+  color: var(--ai-accent);
+}
+
 .draw-canvas {
-  display: flex;
-  justify-content: center;
-  margin-top: 24px;
+  padding: clamp(12px, 2.5cqi, 22px) clamp(12px, 2.5cqi, 22px) 10px;
+  background: var(--ai-surface);
+  border: 1px solid var(--ai-line);
 }
+
 .draw-canvas img {
+  display: block;
   max-width: 100%;
+  max-height: 60vh;
+  width: auto;
   height: auto;
-  border-radius: 14px;
-  border: 1px solid var(--draw-line);
+  margin-inline: auto;
 }
+
+.draw-canvas figcaption {
+  align-items: center;
+  margin-top: 10px;
+}
+
+.draw-canvas .draw-hint {
+  font-size: 13px;
+  margin: 0;
+}
+
+/* Prompt settings */
 .draw-styles {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-top: 22px;
-}
-.draw-styles-label {
-  color: var(--draw-muted);
-  font-size: 13.5px;
-  margin-right: 2px;
-}
-.draw-chip {
-  min-height: 36px;
-  padding: 7px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--draw-line);
-  background: var(--draw-surface);
-  color: var(--draw-ink);
-  font: inherit;
-  font-size: 13.5px;
-  cursor: pointer;
-}
-.draw-chip[data-active] {
-  border-color: var(--draw-accent);
-  color: var(--draw-accent);
-  font-weight: 600;
-}
-.draw-compose {
-  margin-top: 18px;
-  padding: 12px;
-  border: 1px solid var(--draw-line);
-  border-radius: 16px;
-  background: var(--draw-surface);
-}
-.draw-compose textarea {
-  width: 100%;
-  box-sizing: border-box;
-  resize: vertical;
-  border: 0;
-  background: transparent;
-  color: var(--draw-ink);
-  font: inherit;
-  font-size: 15.5px;
-  line-height: 1.6;
-  padding: 4px 6px;
-}
-.draw-compose textarea:focus {
-  outline: none;
-}
-.draw-compose:focus-within {
-  border-color: var(--draw-accent);
-  box-shadow: 0 0 0 3px
-    color-mix(in srgb, var(--draw-accent) 14%, transparent);
-}
-.draw-actions {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 10px;
-  margin-top: 8px;
-  flex-wrap: wrap;
-}
-.draw-download {
-  color: var(--draw-accent);
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
-}
-.draw-download:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.draw-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-  margin-top: 28px;
-  padding: 6px;
-  border: 1px solid var(--draw-line);
-  border-radius: 16px;
-  background: var(--draw-surface);
-}
-.draw-tabs button {
-  min-height: 44px;
-  border: 0;
-  border-radius: 11px;
-  background: transparent;
-  color: var(--draw-muted);
-  font: inherit;
-  font-size: 14.5px;
-  cursor: pointer;
-}
-.draw-tabs button[data-active] {
-  background: var(--draw-paper);
-  color: var(--draw-ink);
-  font-weight: 650;
-  box-shadow: 0 1px 3px rgb(38 34 28 / 0.1);
-}
-.draw-gallery {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  gap: 4px 6px;
   margin-top: 16px;
 }
-.draw-gallery-item {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--draw-muted);
-  font: inherit;
-  font-size: 12.5px;
-  text-align: left;
-  cursor: pointer;
+
+.draw-styles + .draw-styles {
+  margin-top: 8px;
+}
+
+.draw-styles-label {
+  min-width: 4em;
+  color: var(--ai-muted);
+  font-size: 14px;
+}
+
+.draw-model {
+  position: relative;
+  display: inline-flex;
   min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 10px;
+  margin-right: auto;
+  color: var(--ai-muted);
+  font-size: 14px;
 }
-.draw-gallery-item img {
-  width: 100%;
+
+.draw-model select {
+  min-width: 0;
+  max-width: 200px;
+  padding: 7px 32px 7px 10px;
+  line-height: 1.55;
+  color: var(--ai-ink);
+  background: var(--ai-tint);
+  border-radius: 5px;
+  text-overflow: ellipsis;
+  appearance: none;
+}
+
+.draw-model .ai-icon {
+  position: absolute;
+  right: 9px;
+  pointer-events: none;
+  color: var(--ai-ink);
+}
+
+.draw-polish {
+  color: var(--ai-ink);
+}
+
+/* Saved work */
+.ai-image-history {
+  margin-top: 10px;
+}
+
+.ai-thumb {
+  width: clamp(72px, 14cqi, 104px);
+  flex: none;
+}
+
+.ai-thumb img {
   aspect-ratio: 1;
-  object-fit: cover;
-  border-radius: 12px;
-  border: 1px solid var(--draw-line);
-  display: block;
 }
+
+.ai-image-ops {
+  display: flex;
+  gap: 18px;
+}
+
+.draw-gallery {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.draw-gallery-item img {
+  aspect-ratio: 1;
+  margin-bottom: 6px;
+}
+
 .draw-gallery-item span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 100%;
 }
-.draw-page .ai-limits {
-  border-top-color: var(--draw-line);
-  color: var(--draw-muted);
-}
-.draw-page .ai-legal {
-  color: var(--draw-muted);
-}
-.draw-page .ai-legal a,
-.draw-page .ai-link-btn {
-  color: var(--draw-accent);
-}
-@media (max-width: 640px) {
-  .draw-page {
-    padding: 20px 16px 24px;
-    border-radius: 18px;
-  }
+
+@container studio (max-width: 540px) {
   .draw-ideas {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(4, 42%);
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-color: var(--ai-edge) transparent;
+    scrollbar-width: thin;
+    margin: 14px -5px 0;
+    padding: 5px 5px 14px;
+    scroll-padding: 5px;
   }
+
+  .draw-idea {
+    scroll-snap-align: start;
+  }
+
+  .draw-intro {
+    gap: 10px;
+  }
+
   .draw-gallery {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .draw-greeting {
-    margin-top: 28px;
+
+  .draw-styles {
+    gap: 2px 4px;
+  }
+
+  .draw-styles-label {
+    min-width: 0;
+    margin-right: 4px;
+  }
+
+  .draw-model span {
+    display: none;
+  }
+
+  .draw-model {
+    max-width: 40%;
+  }
+
+  .draw-actions {
+    justify-content: flex-end;
+  }
+
+  .draw-actions .ai-primary {
+    gap: 6px;
+    padding-inline: 12px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .draw-idea {
-    transition: none;
+
+@container studio (max-width: 390px) {
+  .draw-actions .ai-primary .ai-icon {
+    display: none;
   }
-  .draw-idea:hover {
-    transform: none;
+
+  .draw-model {
+    flex-basis: 100%;
+    max-width: 100%;
+  }
+
+  .draw-model span {
+    display: inline;
+  }
+
+  .draw-model select {
+    flex: 1;
+    max-width: none;
   }
 }

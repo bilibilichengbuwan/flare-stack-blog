@@ -22,6 +22,16 @@ import {
 } from "./ai-models";
 import { AI_IMAGE_FALLBACK, AI_TIER_ROUTES } from "./ai-models.server";
 import {
+  AI_TOOLS_SYSTEM,
+  aiToolByName,
+  describeToolCall,
+  executeAiTool,
+  parseToolCall,
+  signPendingTool,
+  toolResultText,
+  verifyPendingTool,
+} from "./ai-tools.server";
+import {
   PACKAGE_SYSTEM,
   packageLooksIncomplete,
   parsePackage,
@@ -1008,6 +1018,31 @@ export async function handleAiChat(
   if (request.method !== "POST") return fail("只允许 POST。", 405);
   const userId = await requireUserId(request, env, { allowBearer: true });
   if (typeof userId !== "string") return userId ?? loginRequired();
+  // Write-tool confirmation: the signed token binds user + call + expiry;
+  // only this user tapping confirm executes it. Result (incl. any secret
+  // it produced) goes to the user directly, never to the model.
+  const peek = (await request
+    .clone()
+    .json()
+    .catch(() => null)) as { confirmTool?: unknown } | null;
+  if (peek && typeof peek.confirmTool === "string") {
+    const limited = await enforceRateLimit({
+      capacity: 10,
+      interval: "1m",
+      key: `ai-tool-confirm:${userId}`,
+    });
+    if (limited) return upstream429();
+    const call = await verifyPendingTool(env, userId, peek.confirmTool);
+    if (!call) return fail("确认已过期或无效，让 AI 重新发一次。", 400);
+    const result = await executeAiTool(request, env, userId, call);
+    const detail = JSON.stringify(result.data, null, 2).slice(0, 4000);
+    return json({
+      reply: result.ok
+        ? `已执行：${describeToolCall(call)}\n\n${detail}`
+        : `执行失败：${describeToolCall(call)}\n\n${detail}`,
+      toolExecuted: call.name,
+    });
+  }
   return runAiChat(request, env, userId, false);
 }
 
@@ -1021,6 +1056,8 @@ async function runAiChat(
   env: Env,
   userId: string,
   openAi: boolean,
+  toolRound = 0,
+  toolsUsed: string[] = [],
 ): Promise<Response> {
   // Minute limit keys by user id first: rotating IPs must not reset
   // it. The per-IP cap is a generous secondary brake on multi-account
@@ -1042,7 +1079,7 @@ async function runAiChat(
 
   const body = await readJsonBody(
     request,
-    openAi ? 256 * 1024 : CHAT_LIMITS.bodyBytes,
+    openAi || toolRound > 0 ? 256 * 1024 : CHAT_LIMITS.bodyBytes,
   );
   if (body === null)
     return openAi
@@ -1052,7 +1089,9 @@ async function runAiChat(
     body,
     openAi
       ? { messages: 100, eachChars: 32_000, totalChars: 100_000 }
-      : CHAT_LIMITS,
+      : toolRound > 0
+        ? { messages: 40, eachChars: 16_000, totalChars: 60_000 }
+        : CHAT_LIMITS,
   );
   if (messages instanceof Response)
     return openAi ? openAiError("messages 不合法或内容太长。", 400) : messages;
@@ -1144,7 +1183,9 @@ async function runAiChat(
       role: "system",
       content: packageMode
         ? `${COMPLETENESS_SYSTEM}\n\n${PACKAGE_SYSTEM}`
-        : COMPLETENESS_SYSTEM,
+        : openAi
+          ? COMPLETENESS_SYSTEM
+          : `${COMPLETENESS_SYSTEM}\n\n${AI_TOOLS_SYSTEM}`,
     },
     ...messages,
   ];
@@ -1325,6 +1366,73 @@ async function runAiChat(
       // still gets their project.
       let reply = text;
       let pkg: Record<string, unknown> | null = null;
+      // Blog tool calling (/ai page only): read tools execute now and
+      // recurse with the result; write tools become a signed pending
+      // confirmation for the user to tap. Each round settles its own
+      // quota reservation.
+      const toolCall =
+        !openAi && !packageMode ? parseToolCall(text) : null;
+      if (toolCall) {
+        const def = aiToolByName(toolCall.name)!;
+        const settledTool = await settleQuota(
+          userId,
+          context,
+          reservation,
+          charged,
+        );
+        const toolWindows =
+          settledTool?.windows ?? (await peekQuota(userId, context)) ?? [];
+        const quota = quotaPayload(
+          toolWindows,
+          settledTool?.charged ?? charged,
+          context,
+        );
+        if (def.write) {
+          return json({
+            reply: `需要你确认后我再执行：${describeToolCall(toolCall)}`,
+            tier: candidate.tier,
+            pendingTool: {
+              token: await signPendingTool(env, userId, toolCall),
+              name: toolCall.name,
+              description: describeToolCall(toolCall),
+            },
+            ...(toolsUsed.length ? { toolsUsed } : {}),
+            quota,
+          });
+        }
+        if (toolRound < 3) {
+          const result = await executeAiTool(request, env, userId, toolCall);
+          console.log(
+            `ai tool ${toolCall.name} ok=${result.ok} round=${toolRound + 1}`,
+          );
+          const nextRequest = new Request(request.url, {
+            method: "POST",
+            headers: request.headers,
+            body: JSON.stringify({
+              model: picked.id,
+              messages: [
+                ...messages,
+                { role: "assistant", content: text },
+                {
+                  role: "user",
+                  content: `工具 ${toolCall.name} 结果：${toolResultText(result)}\n根据结果回答我最初的问题；还需要工具就再发一个工具块。`,
+                },
+              ],
+            }),
+          });
+          const next = await runAiChat(
+            nextRequest,
+            env,
+            userId,
+            false,
+            toolRound + 1,
+            [...toolsUsed, toolCall.name],
+          );
+          return next;
+        }
+        reply = text.replace(/```tool[\s\S]*?```/g, "").trim() ||
+          "工具调用次数用完了，换个说法再问。";
+      }
       if (packageMode) {
         const parsed = parsePackage(text);
         if (parsed.files.length > 0) {
@@ -1406,6 +1514,7 @@ async function runAiChat(
         switched: candidate.id !== picked.id,
         ...(incomplete ? { incomplete: true } : {}),
         ...(pkg ? { package: pkg } : {}),
+        ...(toolsUsed.length ? { toolsUsed } : {}),
         quota: quotaPayload(windows, settled?.charged ?? charged, context),
       });
     } catch (error) {

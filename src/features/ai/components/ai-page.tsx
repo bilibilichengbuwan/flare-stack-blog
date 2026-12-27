@@ -173,6 +173,10 @@ export function AiPage() {
     return () => clearInterval(timer);
   }, [chatBusy]);
   const [chatError, setChatError] = useState("");
+  const [pendingTool, setPendingTool] = useState<{
+    token: string;
+    description: string;
+  } | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
 
   const [quota, setQuota] = useState<Quota>(null);
@@ -275,12 +279,49 @@ export function AiPage() {
         },
       ];
       applyQuota(data);
+      const pt = data.pendingTool as
+        | { token?: unknown; description?: unknown }
+        | undefined;
+      setPendingTool(
+        pt && typeof pt.token === "string"
+          ? {
+              token: pt.token,
+              description:
+                typeof pt.description === "string" ? pt.description : "",
+            }
+          : null,
+      );
       if (data.switched) setChatError(copy.switchedNote);
       setTurns(done);
       persistSession(done, chatModelId);
     } catch (error) {
       setChatError(errorText(error));
       persistSession(next, chatModelId);
+    } finally {
+      setChatBusy(false);
+      scrollLog();
+    }
+  };
+
+  const confirmPendingTool = async () => {
+    if (!pendingTool || chatBusy) return;
+    const token = pendingTool.token;
+    setPendingTool(null);
+    setChatBusy(true);
+    setChatError("");
+    try {
+      const data = await postJson("/api/ai/chat", { confirmTool: token });
+      const done: ChatTurn[] = [
+        ...turns,
+        {
+          role: "assistant",
+          content: typeof data.reply === "string" ? data.reply : "",
+        },
+      ];
+      setTurns(done);
+      persistSession(done, chatModelId);
+    } catch (error) {
+      setChatError(errorText(error));
     } finally {
       setChatBusy(false);
       scrollLog();
@@ -510,6 +551,32 @@ export function AiPage() {
             <p className="ai-error" role="alert">
               {chatError}
             </p>
+          ) : null}
+          {pendingTool ? (
+            <div className="ai-package-card" role="alert">
+              <span className="ai-package-head">
+                <span className="ai-package-name">待确认操作</span>
+              </span>
+              <p>{pendingTool.description}</p>
+              <span className="ai-download-row">
+                <button
+                  className="ai-download"
+                  type="button"
+                  disabled={chatBusy}
+                  onClick={() => void confirmPendingTool()}
+                >
+                  确认执行
+                </button>
+                <button
+                  className="ai-download"
+                  type="button"
+                  disabled={chatBusy}
+                  onClick={() => setPendingTool(null)}
+                >
+                  取消
+                </button>
+              </span>
+            </div>
           ) : null}
           <div className="ai-compose">
             <textarea

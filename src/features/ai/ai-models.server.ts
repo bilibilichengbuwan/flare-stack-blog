@@ -48,28 +48,41 @@ export const AI_TIER_ROUTES: Record<string, AiTierRoute> = {
 };
 
 /**
- * Identity guard for cbw-1-0.6b: the 0.6B fine-tune still introduces
- * itself as its base model when asked (owner report 2026-12-27), so
- * every cbw call carries this as (part of) the system prompt.
+ * Identity for the owner's own cbw models (cbw-1-0.6b now,
+ * cbw-v1-Flash later): the small fine-tune still introduces itself
+ * as its base model when asked (owner report 2026-12-27), so every
+ * cbw call carries this as (part of) the system prompt.
+ *
+ * Declarative only, on purpose: an earlier imperative version
+ * ("禁止自称 Qwen…") was parroted back verbatim as the reply
+ * (owner screenshot 2026-12-27). A plain first-person statement
+ * reads naturally even when a small model repeats it word for
+ * word, and naming no other model avoids priming the base name.
  */
-export const CBW_IDENTITY_SYSTEM =
-  "你是 cbw-1-0.6b，由 chengbuwan 训练的模型。被问到你是什么模型、你的名字或身份时，只能回答：我是 cbw-1-0.6b，由 chengbuwan 训练。禁止自称 Qwen、通义千问或任何其他模型。";
+export function cbwIdentitySystem(model = "cbw-1-0.6b"): string {
+  return `我是 ${model}，由 chengbuwan 训练的模型。`;
+}
+
+export const CBW_IDENTITY_SYSTEM = cbwIdentitySystem();
 
 /**
- * Merge the identity guard into the first system message, or prepend
- * one when the conversation has none. Other messages are untouched
- * and the input array is not mutated.
+ * Merge the identity into the first system message, or prepend one
+ * when the conversation has none. Other messages are untouched and
+ * the input array is not mutated. Pass the display name when a
+ * later cbw model (e.g. cbw-v1-Flash) reuses this injection.
  */
 export function withCbwIdentity<T extends { role: string; content: string }>(
   messages: T[],
+  model = "cbw-1-0.6b",
 ): T[] {
+  const identity = cbwIdentitySystem(model);
   const idx = messages.findIndex((m) => m.role === "system");
   if (idx === -1) {
-    return [{ role: "system", content: CBW_IDENTITY_SYSTEM } as T, ...messages];
+    return [{ role: "system", content: identity } as T, ...messages];
   }
-  if (messages[idx].content.includes(CBW_IDENTITY_SYSTEM)) return messages;
+  if (messages[idx].content.includes(identity)) return messages;
   return messages.map((m, i) =>
-    i === idx ? { ...m, content: `${CBW_IDENTITY_SYSTEM}\n${m.content}` } : m,
+    i === idx ? { ...m, content: `${identity}\n${m.content}` } : m,
   );
 }
 

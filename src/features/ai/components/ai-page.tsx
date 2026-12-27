@@ -259,20 +259,30 @@ function StepTimeline({
         <li key={i} className="ai-step" data-kind={step.kind}>
           <span className="ai-step-dot" aria-hidden="true" />
           <span className="ai-step-body">
-            <span className="ai-step-label">
-              {stepLabel(step, copy, lang)}
-              {step.kind === "tool_result" && step.ok === false ? " ✕" : ""}
-            </span>
-            {step.detail ? (
-              step.kind === "reasoning" ? (
-                <details className="ai-step-reasoning">
-                  <summary>{copy.reasoning}</summary>
-                  <p>{step.detail}</p>
-                </details>
-              ) : (
-                <span className="ai-step-detail">{step.detail}</span>
-              )
-            ) : null}
+            {step.kind === "reasoning" && step.detail ? (
+              // Real upstream reasoning: the whole step line expands.
+              // Models without reasoning (e.g. cbw, thinking off) only
+              // ever get plain stage steps, nothing to open.
+              <details className="ai-step-reasoning">
+                <summary>
+                  {copy.reasoning}
+                  <span className="ai-step-reasoning-hint">
+                    {copy.reasoningHint}
+                  </span>
+                </summary>
+                <p>{step.detail}</p>
+              </details>
+            ) : (
+              <>
+                <span className="ai-step-label">
+                  {stepLabel(step, copy, lang)}
+                  {step.kind === "tool_result" && step.ok === false ? " ✕" : ""}
+                </span>
+                {step.detail ? (
+                  <span className="ai-step-detail">{step.detail}</span>
+                ) : null}
+              </>
+            )}
           </span>
         </li>
       ))}

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { AI_MODELS, aiModelById } from "./ai-models";
-import { CBW_IDENTITY_SYSTEM, withCbwIdentity } from "./ai-models.server";
+import {
+  CBW_IDENTITY_SYSTEM,
+  cbwIdentitySystem,
+  withCbwIdentity,
+} from "./ai-models.server";
 
 describe("AI_MODELS public names", () => {
   it("shows concrete model names, not tier labels", () => {
@@ -36,11 +40,30 @@ describe("withCbwIdentity", () => {
     const out = withCbwIdentity(msgs);
     expect(out[0]).toEqual({ role: "system", content: CBW_IDENTITY_SYSTEM });
     expect(out[1]).toEqual(msgs[0]);
-    expect(CBW_IDENTITY_SYSTEM).toContain(
-      "我是 cbw-1-0.6b，由 chengbuwan 训练",
+    expect(CBW_IDENTITY_SYSTEM).toBe(
+      "我是 cbw-1-0.6b，由 chengbuwan 训练的模型。",
     );
-    expect(CBW_IDENTITY_SYSTEM).toContain("禁止自称 Qwen");
     expect(msgs).toHaveLength(1);
+  });
+
+  it("identity is declarative only, safe for a small model to repeat", () => {
+    // Regression (owner screenshot 2026-12-27): the old imperative
+    // guard was parroted back as the reply. No instructions, and no
+    // other model's name to prime the base identity.
+    for (const identity of [
+      CBW_IDENTITY_SYSTEM,
+      cbwIdentitySystem("cbw-v1-Flash"),
+    ]) {
+      expect(identity).not.toMatch(/禁止|不要|只能|Qwen|通义千问/);
+    }
+    expect(cbwIdentitySystem("cbw-v1-Flash")).toBe(
+      "我是 cbw-v1-Flash，由 chengbuwan 训练的模型。",
+    );
+    const out = withCbwIdentity(
+      [{ role: "user", content: "你是什么模型" }],
+      "cbw-v1-Flash",
+    );
+    expect(out[0].content).toBe(cbwIdentitySystem("cbw-v1-Flash"));
   });
 
   it("merges into the first system message instead of adding another", () => {

@@ -43,6 +43,20 @@ export function extractReasoning(
       return value.trim().slice(0, REASONING_CAP);
     }
   }
+  // Some OpenAI-compatible channels send structured blocks instead:
+  // reasoning_details / thinking_blocks, each with a text field.
+  for (const key of ["reasoning_details", "thinking_blocks"]) {
+    const value = message?.[key];
+    if (!Array.isArray(value)) continue;
+    const parts = value
+      .flatMap((block) => {
+        if (!block || typeof block !== "object") return [];
+        const text = (block as Record<string, unknown>).text;
+        return typeof text === "string" && text.trim() ? [text.trim()] : [];
+      })
+      .join("\n\n");
+    if (parts) return parts.slice(0, REASONING_CAP);
+  }
   const blocks = [...content.matchAll(/<think>([\s\S]*?)<\/think>/g)]
     .map((m) => m[1].trim())
     .filter(Boolean);

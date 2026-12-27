@@ -1178,11 +1178,35 @@
 
 .ai-step-reasoning summary {
   width: fit-content;
-  min-height: 28px;
-  padding: 2px 0;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 3px 2px;
   color: var(--ai-muted);
-  font-size: 12.5px;
+  font-size: 13.5px;
+  line-height: 1.6;
   cursor: pointer;
+  list-style: none;
+}
+
+.ai-step-reasoning summary::-webkit-details-marker {
+  display: none;
+}
+
+.ai-step-reasoning summary::before {
+  content: "›";
+  display: inline-block;
+  margin-right: 6px;
+  transition: transform 0.25s var(--ai-spring);
+}
+
+.ai-step-reasoning[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.ai-step-reasoning-hint {
+  margin-left: 8px;
+  font-size: 12px;
+  opacity: 0.75;
 }
 
 .ai-step-reasoning p {

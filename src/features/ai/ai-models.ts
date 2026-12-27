@@ -73,6 +73,9 @@ export const AI_MODELS: AiModel[] = [
   }),
   tier("balanced", "chat", "Gemini 2.5 Flash", "gemini-2.5-flash"),
   tier("lite", "chat", "Gemini 2.5 Flash-Lite", "gemini-2.5-flash-lite"),
+  // Owner's own fine-tune (Qwen3-0.6B LoRA, code/UI/realism data),
+  // self-hosted on the Europe server; small and slow by design.
+  tier("cbw", "chat", "cbw-1-0.6b", "cbw-1-0.6b"),
   tier("image", "image", "FLUX.2 Klein 9B", "flux-2-klein-9b", {
     nativeSize: true,
   }),

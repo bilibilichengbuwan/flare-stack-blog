@@ -4,7 +4,7 @@
  * Channels are NVIDIA, Google, Kilo, BlockRun and Cloudflare Workers AI only.
  */
 export interface AiTierRoute {
-  provider: "nvidia" | "google" | "kilo" | "blockrun" | "cloudflare";
+  provider: "nvidia" | "google" | "kilo" | "blockrun" | "cloudflare" | "cbw";
   model: string;
 }
 
@@ -38,6 +38,9 @@ export const AI_TIER_ROUTES: Record<string, AiTierRoute> = {
   },
   "tier-balanced": { provider: "google", model: "gemini-2.5-flash" },
   "tier-lite": { provider: "google", model: "gemini-2.5-flash-lite" },
+  // Self-hosted on Altare (llama-server, GGUF Q4) via the hosting
+  // origin's authenticated admin channel; no public model port.
+  "tier-cbw": { provider: "cbw", model: "cbw-1-0.6b" },
   "tier-image": {
     provider: "cloudflare",
     model: "@cf/black-forest-labs/flux-2-klein-9b",

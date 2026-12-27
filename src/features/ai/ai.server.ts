@@ -2,6 +2,7 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { getAuth } from "@/lib/auth/auth.server";
 import { user as userTable } from "@/lib/db/schema/auth.table";
 import { aiApiKey } from "@/lib/db/schema/ai-api-keys.table";
+import { hostingMeta } from "@/lib/db/schema/hosting.table";
 
 import { getDb } from "@/lib/db";
 import { serverEnv } from "@/lib/env/server.env";
@@ -298,6 +299,68 @@ async function nvidiaChat(
   }
   return {
     reply: text,
+    usage:
+      typeof data.usage?.total_tokens === "number"
+        ? data.usage.total_tokens
+        : undefined,
+    finishReason:
+      typeof data.choices?.[0]?.finish_reason === "string"
+        ? data.choices[0].finish_reason
+        : undefined,
+  };
+}
+
+/**
+ * cbw-1-0.6b: the owner's own 0.6B fine-tune, self-hosted with
+ * llama-server on the Europe (Altare) box. Reached only through the
+ * hosting origin's authenticated admin channel (same tunnel + token
+ * as hosting), so the model port never faces the public internet.
+ * Output is capped small: ~1.25 vCPU generates slowly.
+ */
+async function cbwChat(
+  env: Env,
+  messages: ChatMessage[],
+  options: ChatCallOptions = {},
+): Promise<{
+  reply: string;
+  model: string;
+  usage?: number;
+  finishReason?: string;
+}> {
+  const token = serverEnv(env).AI_STORE_TOKEN;
+  const db = getDb(env);
+  const row = await db.query.hostingMeta.findFirst({
+    where: eq(hostingMeta.key, "tunnel_url"),
+  });
+  if (!token || !row?.value) throw new Error("cbw origin unavailable");
+  const response = await fetch(`${row.value}/__admin/ai-chat`, {
+    method: "POST",
+    signal: AbortSignal.timeout(options.timeoutMs ?? 90_000),
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({
+      messages,
+      maxTokens: Math.min(options.maxTokens ?? 512, 512),
+      temperature: options.temperature ?? 0.6,
+    }),
+  });
+  if (!response.ok) throw new Error(`cbw http ${response.status}`);
+  const data = (await response.json()) as {
+    choices?: Array<{
+      message?: { content?: unknown };
+      finish_reason?: unknown;
+    }>;
+    usage?: { total_tokens?: unknown };
+  };
+  const text = data.choices?.[0]?.message?.content;
+  if (typeof text !== "string" || !text.trim()) {
+    throw new Error("cbw empty reply");
+  }
+  return {
+    reply: text,
+    model: "cbw-1-0.6b",
     usage:
       typeof data.usage?.total_tokens === "number"
         ? data.usage.total_tokens
@@ -1134,6 +1197,7 @@ async function runAiChat(
       !!route &&
       (route.provider === "kilo" ||
         route.provider === "blockrun" ||
+        (route.provider === "cbw" && envVars.AI_STORE_TOKEN) ||
         (route.provider === "google" && envVars.GOOGLE_AI_API_KEY) ||
         (route.provider === "nvidia" && envVars.NVIDIA_API_KEY))
     );
@@ -1154,6 +1218,8 @@ async function runAiChat(
     "tier-reasoning",
     "tier-vision",
     "tier-code",
+    // Own 0.6B last: only picked explicitly or as final fallback.
+    "tier-cbw",
   ];
   const seenRoutes = new Set<string>();
   const candidates: AiModel[] = [
@@ -1246,7 +1312,13 @@ async function runAiChat(
       const callTier = (msgs: ChatMessage[]) =>
         !route
           ? Promise.resolve(null)
-          : route.provider === "kilo" || route.provider === "blockrun"
+          : route.provider === "cbw"
+            ? cbwChat(env, msgs, {
+                timeoutMs,
+                maxTokens: reqMaxTokens,
+                temperature: reqTemperature,
+              })
+            : route.provider === "kilo" || route.provider === "blockrun"
             ? openAiChat(
                 route.provider === "kilo" ? KILO_CHAT_URL : BLOCKRUN_CHAT_URL,
                 route.model,

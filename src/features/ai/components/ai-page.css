@@ -688,6 +688,10 @@
   font-size: 12px;
 }
 
+.ai-model-picker button span.ai-free {
+  color: var(--ai-accent);
+}
+
 /* History and model directory */
 .ai-history {
   margin-top: 36px;

@@ -19,6 +19,8 @@ export interface AiModel {
   nativeSize?: boolean;
   /** Provider may log prompts and use them for training. */
   trainWarning?: boolean;
+  /** Limited-time free: calls charge no quota (owner's own model). */
+  free?: boolean;
   tier: string;
   /** Concrete model name shown in the picker (same in zh/en). */
   tierLabel: { zh: string; en: string };
@@ -75,7 +77,8 @@ export const AI_MODELS: AiModel[] = [
   tier("lite", "chat", "Gemini 2.5 Flash-Lite", "gemini-2.5-flash-lite"),
   // Owner's own fine-tune (Qwen3-0.6B LoRA, code/UI/realism data),
   // self-hosted on the Europe server; small and slow by design.
-  tier("cbw", "chat", "cbw-1-0.6b", "cbw-1-0.6b"),
+  // Limited-time free (2026-12-27): no quota charge, picker says so.
+  tier("cbw", "chat", "cbw-1-0.6b", "cbw-1-0.6b", { free: true }),
   tier("image", "image", "FLUX.2 Klein 9B", "flux-2-klein-9b", {
     nativeSize: true,
   }),

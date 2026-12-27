@@ -1227,20 +1227,29 @@ async function runAiChat(
     "tier-cbw",
   ];
   const seenRoutes = new Set<string>();
-  const candidates: AiModel[] = [
-    ...(usable(picked) ? [picked] : []),
-    ...failoverOrder
-      .map((id) => AI_MODELS.find((m) => m.id === id))
-      .filter((m): m is AiModel => !!m && m.id !== picked.id && !!usable(m)),
-  ]
-    .filter((m) => {
-      const route = AI_TIER_ROUTES[m.id];
-      const key = route ? `${route.provider}:${route.model}` : m.id;
-      if (seenRoutes.has(key)) return false;
-      seenRoutes.add(key);
-      return true;
-    })
-    .slice(0, 5);
+  // Limited-time free model (cbw-1-0.6b, owner direction 2026-12-27):
+  // no quota reservation or charge at all, and no failover — a free
+  // pick must never silently spend quota on another model, nor ride
+  // free on one when the free model is down.
+  const pickedFree = picked.free === true && usable(picked);
+  const candidates: AiModel[] = pickedFree
+    ? [picked]
+    : [
+        ...(usable(picked) ? [picked] : []),
+        ...failoverOrder
+          .map((id) => AI_MODELS.find((m) => m.id === id))
+          .filter(
+            (m): m is AiModel => !!m && m.id !== picked.id && !!usable(m),
+          ),
+      ]
+        .filter((m) => {
+          const route = AI_TIER_ROUTES[m.id];
+          const key = route ? `${route.provider}:${route.model}` : m.id;
+          if (seenRoutes.has(key)) return false;
+          seenRoutes.add(key);
+          return true;
+        })
+        .slice(0, 5);
   // Code tier defaults to package mode (owner request 2026-12-20): files
   // are written and zipped on the Europe store, chat shows only a
   // summary + download card. Explicit "把代码发出来/不要打包" opts out.
@@ -1268,23 +1277,36 @@ async function runAiChat(
   // unused part. Concurrent requests can no longer each pass a peek
   // and collectively blow past the window.
   const context = await quotaContext(env, userId);
-  const reserve = await reserveQuota(userId, context, {
-    amount: estimateChatReserve(messagesText(upstreamMessages), reqMaxTokens),
-    kind: "chat",
-    maxConcurrent: CHAT_MAX_CONCURRENT,
-    ttlMs: CHAT_RESERVATION_TTL_MS,
-    minPartial: CHAT_MIN_PARTIAL_RESERVE,
-    openAi,
-  });
-  if (!reserve.ok) return reserve.response;
-  const reservation = reserve.reservation;
+  const reserve = pickedFree
+    ? null
+    : await reserveQuota(userId, context, {
+        amount: estimateChatReserve(
+          messagesText(upstreamMessages),
+          reqMaxTokens,
+        ),
+        kind: "chat",
+        maxConcurrent: CHAT_MAX_CONCURRENT,
+        ttlMs: CHAT_RESERVATION_TTL_MS,
+        minPartial: CHAT_MIN_PARTIAL_RESERVE,
+        openAi,
+      });
+  if (reserve && !reserve.ok) return reserve.response;
+  const reservation = reserve?.reservation ?? null;
+  // Free pick: settle is a no-op and the reported charge stays 0.
+  const settle = (amount: number) =>
+    reservation
+      ? settleQuota(userId, context, reservation, amount)
+      : Promise.resolve(null);
   // Actual/minimum charges accumulated across attempts; settled once.
   let consumed = 0;
   let quotaBlocked = false;
   let attempts = 0;
   for (const candidate of candidates) {
     attempts++;
-    if (attempts > 1) {
+    // A free candidate (cbw reached by failover) charges nothing for
+    // its own attempt, success or failure; other attempts are normal.
+    const freeTier = candidate.free === true;
+    if (attempts > 1 && reservation) {
       // Failover attempt: hold its estimated cost too, on top of what
       // the failed attempts already consumed.
       const extra =
@@ -1356,16 +1378,20 @@ async function runAiChat(
                 : Promise.resolve(null);
       const result = await callTier(upstreamMessages);
       if (!result) {
-        consumed += failCharge(Date.now() - attemptStarted);
+        if (!freeTier) consumed += failCharge(Date.now() - attemptStarted);
         continue;
       }
       let text = stripThink(result.reply);
       if (!text) {
-        consumed += result.usage ?? failCharge(Date.now() - attemptStarted);
+        if (!freeTier)
+          consumed += result.usage ?? failCharge(Date.now() - attemptStarted);
         continue;
       }
       let charged =
-        consumed + (result.usage ?? estimateTokens(upstreamMessages, text));
+        consumed +
+        (freeTier
+          ? 0
+          : (result.usage ?? estimateTokens(upstreamMessages, text)));
       // Truncated (token cap / unclosed fence / unclosed HTML): ask the
       // same tier to continue from the break point and stitch, up to
       // maxContinuations times. Continuation tokens charge normally; a
@@ -1386,12 +1412,14 @@ async function runAiChat(
           { role: "assistant", content: text },
           { role: "user", content: CONTINUE_INSTRUCTION },
         ];
-        const extra =
-          charged +
-          estimateChatReserve(messagesText(continuationInput), reqMaxTokens) -
-          reservation.held;
+        const extra = freeTier
+          ? 0
+          : charged +
+            estimateChatReserve(messagesText(continuationInput), reqMaxTokens) -
+            (reservation?.held ?? 0);
         if (
           extra > 0 &&
+          reservation &&
           !(await extendReservation(
             userId,
             context,
@@ -1410,11 +1438,13 @@ async function runAiChat(
           const more = await callTier(continuationInput);
           const added = more ? stripThink(more.reply) : "";
           if (!more || !added) {
-            charged +=
-              more?.usage ?? failCharge(Date.now() - continuationStarted);
+            if (!freeTier)
+              charged +=
+                more?.usage ?? failCharge(Date.now() - continuationStarted);
             break;
           }
-          charged += more.usage ?? estimateTokens(continuationInput, added);
+          if (!freeTier)
+            charged += more.usage ?? estimateTokens(continuationInput, added);
           text += added;
           incomplete = looksIncomplete(text, more.finishReason);
           console.log(
@@ -1423,7 +1453,7 @@ async function runAiChat(
         } catch (error) {
           // A failed continuation still burned upstream time/tokens;
           // settle its minimum instead of giving it away free.
-          charged += failCharge(Date.now() - continuationStarted);
+          if (!freeTier) charged += failCharge(Date.now() - continuationStarted);
           console.log(
             `ai chat continuation failed tier=${candidate.tier} err=${
               error instanceof Error ? error.message : "unknown"
@@ -1451,12 +1481,7 @@ async function runAiChat(
         !openAi && !packageMode ? parseToolCall(text) : null;
       if (toolCall) {
         const def = aiToolByName(toolCall.name)!;
-        const settledTool = await settleQuota(
-          userId,
-          context,
-          reservation,
-          charged,
-        );
+        const settledTool = await settle(charged);
         const toolWindows =
           settledTool?.windows ?? (await peekQuota(userId, context)) ?? [];
         const quota = quotaPayload(
@@ -1572,7 +1597,7 @@ async function runAiChat(
           incomplete = true;
         }
       }
-      const settled = await settleQuota(userId, context, reservation, charged);
+      const settled = await settle(charged);
       const windows =
         settled?.windows ?? (await peekQuota(userId, context)) ?? [];
       if (openAi) {
@@ -1598,7 +1623,8 @@ async function runAiChat(
       // Timeout / 429 / 5xx: next candidate. The failed attempt is not
       // free — its minimum charge joins the settlement (see
       // FAIL_CHARGE_*), so timeout-and-retry cannot farm generation.
-      consumed += failCharge(Date.now() - attemptStarted);
+      // The free tier is the exception: it never charges.
+      if (!freeTier) consumed += failCharge(Date.now() - attemptStarted);
       console.log(
         `ai chat failover tier=${candidate.tier} attempt=${attempts} err=${
           error instanceof Error ? error.message : "unknown"
@@ -1606,7 +1632,7 @@ async function runAiChat(
       );
     }
   }
-  const settled = await settleQuota(userId, context, reservation, consumed);
+  const settled = await settle(consumed);
   if (quotaBlocked && settled) {
     return quotaExceeded(settled.windows, context, openAi);
   }

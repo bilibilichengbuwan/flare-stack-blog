@@ -24,7 +24,7 @@ export function aiCopy(locale: string) {
       download: "Download",
       imageEmpty: "No image yet. Describe one and generate it.",
       limits:
-        "Free quota (rolling windows, counted together): 30,000 tokens / 5 hours, 100,000 / day, 300,000 / week. Chat by actual usage, each image 5,000. Plus / Pro: see Pricing.",
+        "Free quota (rolling windows, counted together): 30,000 tokens / 5 hours, 100,000 / day, 300,000 / week. Chat by actual usage, each image 5,000. cbw-1-0.6b is free for a limited time and charges no quota. Plus / Pro: see Pricing.",
       plazaTab: "Models",
       modelLabel: "Model",
       sizeLabel: "Size",
@@ -64,6 +64,7 @@ export function aiCopy(locale: string) {
       loginRequired: "Sign in to use chat. The model plaza stays public.",
       loginCta: "Sign in (email code or GitHub)",
       trainWarning: "Prompts may be used for training",
+      freeBadge: "Free for a limited time",
       compressedNote:
         "Saved copy is compressed; download the fresh image for full size.",
       termsLink: "Terms of Service",
@@ -93,7 +94,7 @@ export function aiCopy(locale: string) {
     download: "下载图片",
     imageEmpty: "还没生成。描述一下，点生成。",
     limits:
-      "免费额度（滚动窗口，同时计）：5 小时 30,000、一天 100,000、一周 300,000 token。对话按实际用量扣，生图每张扣 5,000。Plus / Pro 见订阅页。",
+      "免费额度（滚动窗口，同时计）：5 小时 30,000、一天 100,000、一周 300,000 token。对话按实际用量扣，生图每张扣 5,000。cbw-1-0.6b 限时免费，不扣额度。Plus / Pro 见订阅页。",
     plazaTab: "模型广场",
     modelLabel: "模型",
     sizeLabel: "尺寸",
@@ -132,6 +133,7 @@ export function aiCopy(locale: string) {
     loginRequired: "登录后才能用对话，模型广场可以先逛。",
     loginCta: "去登录（邮箱验证码或 GitHub）",
     trainWarning: "提示词可能用于训练",
+    freeBadge: "限时免费",
     compressedNote: "历史里存的是压缩图，要原图请在生成后直接下载。",
     termsLink: "服务条款",
     aigcLink: "AIGC 使用规范（底层模型）",

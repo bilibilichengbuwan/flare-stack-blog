@@ -21,6 +21,15 @@ describe("AI_MODELS public names", () => {
   });
 });
 
+describe("limited-time free model", () => {
+  it("only cbw-1-0.6b is free (no quota charge)", () => {
+    expect(aiModelById("cbw-1-0.6b")?.free).toBe(true);
+    expect(AI_MODELS.filter((m) => m.free).map((m) => m.apiModel)).toEqual([
+      "cbw-1-0.6b",
+    ]);
+  });
+});
+
 describe("withCbwIdentity", () => {
   it("prepends the identity system prompt when there is none", () => {
     const msgs = [{ role: "user", content: "你是什么模型" }];

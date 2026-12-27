@@ -646,6 +646,9 @@ export function AiPage() {
                         }}
                       >
                         {m.tierLabel[lang]}
+                        {m.free ? (
+                          <span className="ai-free">{copy.freeBadge}</span>
+                        ) : null}
                         {m.trainWarning ? (
                           <span>{copy.trainWarning}</span>
                         ) : null}
@@ -791,15 +794,22 @@ export function AiPage() {
                           ? copy.plazaChat
                           : copy.plazaImage}
                       </span>
+                      {model.free ? (
+                        <span className="ai-warning">{copy.freeBadge}</span>
+                      ) : null}
                       {model.trainWarning ? (
                         <span className="ai-warning">{copy.trainWarning}</span>
                       ) : null}
                     </div>
                     <span className="ai-model">
-                      {model.kind === "chat"
+                      {model.free
                         ? lang === "en"
-                          ? "By usage · 30k/5h, 100k/day, 300k/week"
-                          : "按用量扣 · 5 小时 3 万 / 天 10 万 / 周 30 万"
+                          ? "Free for a limited time · no quota charge"
+                          : "限时免费 · 不扣额度"
+                        : model.kind === "chat"
+                          ? lang === "en"
+                            ? "By usage · 30k/5h, 100k/day, 300k/week"
+                            : "按用量扣 · 5 小时 3 万 / 天 10 万 / 周 30 万"
                         : lang === "en"
                           ? `${AI_IMAGE_TOKEN_COST.toLocaleString()} tokens each`
                           : `每张扣 ${AI_IMAGE_TOKEN_COST.toLocaleString()} token`}

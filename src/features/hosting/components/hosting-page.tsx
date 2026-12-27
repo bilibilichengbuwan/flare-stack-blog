@@ -57,6 +57,8 @@ interface Site {
   updatedAt: number;
   rootDir?: string;
   extensions?: string[];
+  app?: string | null;
+  appVersion?: string | null;
 }
 
 interface Me {
@@ -307,7 +309,9 @@ export function HostingPage() {
     kind: "idle" | "checking" | "ok" | "bad";
     text: string;
   }>({ kind: "idle", text: "" });
-  const [mode, setMode] = useState<"single" | "zip" | "paste">("single");
+  const [mode, setMode] = useState<"single" | "zip" | "paste" | "wordpress">(
+    "single",
+  );
   const [tab, setTab] = useState<
     "overview" | "sites" | "publish" | "files" | "domain" | "settings" | "db"
   >("overview");
@@ -346,6 +350,10 @@ export function HostingPage() {
   const checkSeq = useRef(0);
   const [dragging, setDragging] = useState(false);
   const [code, setCode] = useState("");
+  const [wpTitle, setWpTitle] = useState("");
+  const [wpAdminUser, setWpAdminUser] = useState("admin");
+  const [wpAdminEmail, setWpAdminEmail] = useState("");
+  const [wpAdminPassword, setWpAdminPassword] = useState("");
   const [codeType, setCodeType] = useState<"html" | "php">("html");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{
@@ -654,7 +662,11 @@ export function HostingPage() {
       setPublishError(copy.slugHint);
       return;
     }
-    if (mode !== "paste" && fileCheck?.kind === "error") {
+    if (
+      mode !== "paste" &&
+      mode !== "wordpress" &&
+      fileCheck?.kind === "error"
+    ) {
       setPublishError(fileCheck.text);
       return;
     }
@@ -668,6 +680,32 @@ export function HostingPage() {
         phpVersion: phpChoice,
         mysqlVersion: MYSQL_VERSION,
       };
+      if (mode === "wordpress") {
+        const res = await api<{ url: string; adminUrl: string }>(
+          "install-wordpress",
+          {
+            method: "POST",
+            body: JSON.stringify({
+              ...payload,
+              title: wpTitle,
+              adminUser: wpAdminUser,
+              adminEmail: wpAdminEmail,
+              adminPassword: wpAdminPassword,
+            }),
+          },
+        );
+        if (!res.ok) {
+          setNotice({
+            kind: "error",
+            text: res.data.error ?? copy.loadError,
+          });
+          setPublishError(res.data.error ?? copy.loadError);
+          return;
+        }
+        setNotice({ kind: "ok", text: copy.wpOk, url: res.data.adminUrl });
+        await refresh();
+        return;
+      }
       if (mode === "paste") {
         payload = { ...payload, mode: "paste", code, codeType };
       } else {
@@ -1426,6 +1464,11 @@ export function HostingPage() {
                             ["single", copy.modeSingle, copy.modeSingleHint],
                             ["zip", copy.modeZip, copy.modeZipHint],
                             ["paste", copy.modePaste, copy.modePasteHint],
+                            [
+                              "wordpress",
+                              copy.modeWordpress,
+                              copy.modeWordpressHint,
+                            ],
                           ] as const
                         ).map(([key, label, hint]) => (
                           <button
@@ -1436,7 +1479,11 @@ export function HostingPage() {
                             data-active={mode === key || undefined}
                             onClick={() => {
                               setMode(key);
-                              if (file && key !== "paste") {
+                              if (
+                                file &&
+                                key !== "paste" &&
+                                key !== "wordpress"
+                              ) {
                                 void checkFile(file, key);
                               }
                             }}
@@ -1446,7 +1493,49 @@ export function HostingPage() {
                           </button>
                         ))}
                       </div>
-                      {mode !== "paste" ? (
+                      {mode === "wordpress" ? (
+                        <div className="hosting-wp-form">
+                          <p className="hosting-hint">{copy.wpHint}</p>
+                          <label className="hosting-field">
+                            <span>{copy.wpTitle}</span>
+                            <input
+                              value={wpTitle}
+                              onChange={(e) => setWpTitle(e.target.value)}
+                              maxLength={80}
+                            />
+                          </label>
+                          <label className="hosting-field">
+                            <span>{copy.wpAdminUser}</span>
+                            <input
+                              value={wpAdminUser}
+                              onChange={(e) => setWpAdminUser(e.target.value)}
+                              autoCapitalize="none"
+                              autoCorrect="off"
+                            />
+                          </label>
+                          <label className="hosting-field">
+                            <span>{copy.wpAdminEmail}</span>
+                            <input
+                              value={wpAdminEmail}
+                              onChange={(e) => setWpAdminEmail(e.target.value)}
+                              type="email"
+                              autoCapitalize="none"
+                              autoCorrect="off"
+                            />
+                          </label>
+                          <label className="hosting-field">
+                            <span>{copy.wpAdminPassword}</span>
+                            <input
+                              value={wpAdminPassword}
+                              onChange={(e) =>
+                                setWpAdminPassword(e.target.value)
+                              }
+                              type="password"
+                              autoComplete="new-password"
+                            />
+                          </label>
+                        </div>
+                      ) : mode !== "paste" ? (
                         <>
                           <div
                             className="hosting-drop"
@@ -1548,9 +1637,13 @@ export function HostingPage() {
                         </button>
                         <Button
                           disabled={
-                            mode === "paste"
-                              ? !code.trim()
-                              : !file || fileCheck?.kind !== "ok"
+                            mode === "wordpress"
+                              ? !wpAdminUser.trim() ||
+                                !wpAdminEmail.includes("@") ||
+                                wpAdminPassword.length < 8
+                              : mode === "paste"
+                                ? !code.trim()
+                                : !file || fileCheck?.kind !== "ok"
                           }
                           onClick={() => setStep(4)}
                         >
@@ -1576,11 +1669,13 @@ export function HostingPage() {
                         <div>
                           <dt>{copy.confirmContent}</dt>
                           <dd>
-                            {mode === "paste"
-                              ? `${copy.modePaste} · ${codeType.toUpperCase()} · ${formatBytes(new Blob([code]).size)}`
-                              : file
-                                ? `${file.name} · ${formatBytes(file.size)}`
-                                : copy.noContent}
+                            {mode === "wordpress"
+                              ? copy.wpContent
+                              : mode === "paste"
+                                ? `${copy.modePaste} · ${codeType.toUpperCase()} · ${formatBytes(new Blob([code]).size)}`
+                                : file
+                                  ? `${file.name} · ${formatBytes(file.size)}`
+                                  : copy.noContent}
                           </dd>
                         </div>
                         <div>
@@ -1617,10 +1712,18 @@ export function HostingPage() {
                           onClick={() => void publish()}
                           disabled={
                             busy ||
-                            (mode !== "paste" && fileCheck?.kind === "error")
+                            (mode !== "paste" &&
+                              mode !== "wordpress" &&
+                              fileCheck?.kind === "error")
                           }
                         >
-                          {busy ? copy.publishing : copy.publish}
+                          {busy
+                            ? mode === "wordpress"
+                              ? copy.wpInstalling
+                              : copy.publishing
+                            : mode === "wordpress"
+                              ? copy.wpInstall
+                              : copy.publish}
                         </Button>
                       </div>
                     </>

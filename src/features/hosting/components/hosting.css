@@ -669,7 +669,7 @@
 }
 .hosting-mode-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 10px;
   margin-bottom: 16px;
 }
@@ -1251,4 +1251,27 @@
   .hosting-editor-gutter {
     width: 2.6em;
   }
+}
+
+.hosting-wp-form {
+  display: grid;
+  gap: 12px;
+}
+.hosting-wp-form .hosting-field {
+  margin-bottom: 0;
+}
+.hosting-wp-form .hosting-field input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 30%, transparent));
+  background: transparent;
+  color: var(--fuwari-fg);
+  font-size: 14.5px;
+}
+.hosting-wp-form .hosting-field input:focus {
+  outline: 2px solid color-mix(in srgb, var(--theme-accent) 55%, transparent);
+  outline-offset: 1px;
 }

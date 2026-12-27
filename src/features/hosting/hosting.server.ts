@@ -19,6 +19,7 @@ import {
 import { serverEnv } from "@/lib/env/server.env";
 import { edgeOnePurgeHost } from "./hosting-edgeone.server";
 import { applyFileEdit, parseEditablePath } from "./hosting-edit";
+import { parseWpInstall } from "./hosting-wordpress";
 import { userReviewReason } from "./hosting-review-reason";
 import {
   acquireLock,
@@ -434,6 +435,8 @@ async function handleMe(user: SessionUser, env: Env): Promise<Response> {
     string,
     {
       views?: number;
+      app?: string | null;
+      appVersion?: string | null;
       rootDir?: string;
       extensions?: string[];
       phpVersion?: string;
@@ -487,6 +490,8 @@ async function handleMe(user: SessionUser, env: Env): Promise<Response> {
         parsePhpVersion(originSites[r.slug]?.phpVersion) ??
         parsePhpVersion(r.phpVersion) ??
         DEFAULT_PHP_VERSION,
+      app: originSites[r.slug]?.app ?? null,
+      appVersion: originSites[r.slug]?.appVersion ?? null,
       rootDir: originSites[r.slug]?.rootDir ?? "",
       extensions: originSites[r.slug]?.extensions ?? [],
     })),
@@ -986,6 +991,12 @@ async function handlePublish(
   ) {
     return fail("这个前缀刚被删除，冷却期内不能重新注册，换一个吧。", 409);
   }
+  if (preExisting && (await metaGet(env, `app:${slug}`))) {
+    return fail(
+      "这是 WordPress 站点，不能用发布覆盖；先删除站点再发布普通网站。",
+      409,
+    );
+  }
   // Runtime choice: validated against the whitelist; omitted means
   // keep the existing site's version (or the default for a new one).
   const phpVersion =
@@ -1448,6 +1459,154 @@ async function ownSite(user: SessionUser, env: Env, slug: string) {
   return row;
 }
 
+/**
+ * One-click WordPress: the origin installs the official package
+ * directly (checksum-verified), so nothing passes the publish
+ * file-count/byte caps or per-file moderation. The site still
+ * counts toward the plan's site limit; its files do not count
+ * toward the file quota (sizeBytes stays 0). Only a fresh slug:
+ * installing over an existing site would destroy it.
+ */
+async function handleInstallWordpress(
+  user: SessionUser,
+  env: Env,
+  request: Request,
+): Promise<Response> {
+  const charge = await chargeRate(
+    `hosting-publish:${user.id}`,
+    PUBLISH_PER_HOUR,
+    "1h",
+  );
+  if (!charge.allowed && !charge.unavailable) {
+    return fail(`操作太频繁了，每小时最多 ${PUBLISH_PER_HOUR} 次。`, 429);
+  }
+  const parsed = await readJsonCapped(request, SMALL_BODY_CAP);
+  if (!parsed.ok) return fail(parsed.message, parsed.status);
+  const body = parsed.body;
+  const slug = str(body.slug).toLowerCase().trim();
+  const primary = parsePrimaryDomain(body.primaryDomain);
+  const err = slugError(slug, primary === "de5");
+  if (err) return fail(err);
+  const input = parseWpInstall(body);
+  if (typeof input === "string") return fail(input);
+  const phpVersion =
+    "phpVersion" in body ? parsePhpVersion(body.phpVersion) : undefined;
+  if (phpVersion === null) {
+    return fail(`PHP 版本不合法，可选 ${PHP_VERSIONS.join(" / ")}。`);
+  }
+  const db = getDb(env);
+  const existing = await db.query.hostedSite.findFirst({
+    where: eq(hostedSite.slug, slug),
+  });
+  if (existing) {
+    return fail(
+      existing.ownerId === user.id
+        ? "这个站点已存在，先删除再安装 WordPress。"
+        : "这个前缀已被占用，换一个吧。",
+      409,
+    );
+  }
+  if (cooldownBlocks(await slugCooldown(env, slug), user.id, Date.now())) {
+    return fail("这个前缀刚被删除，冷却期内不能重新注册，换一个吧。", 409);
+  }
+  const benefits = await planBenefits(env, user.id);
+  const holder = crypto.randomUUID();
+  if (!(await acquireLock(env, `lock:slug:${slug}`, holder, 10 * 60_000))) {
+    return fail("这个站点正在发布或安装中，稍后再试。", 409);
+  }
+  try {
+    const nowMs = Date.now();
+    const row = await env.DB.prepare(
+      `INSERT INTO hosted_site
+         (slug, owner_id, status, review_reason, size_bytes, file_count,
+          views, primary_domain, created_at, updated_at,
+          php_version, mysql_version)
+       SELECT ?1, ?2, 'pending', NULL, 0, 0, 0, ?3, ?4, ?4, ?5, ?6
+       WHERE (SELECT COUNT(*) FROM hosted_site WHERE owner_id = ?2) < ?7
+       RETURNING id`,
+    )
+      .bind(
+        slug,
+        user.id,
+        primary,
+        nowMs,
+        phpVersion ?? DEFAULT_PHP_VERSION,
+        DEFAULT_MYSQL_VERSION,
+        benefits.hosting.sites,
+      )
+      .first<{ id: number }>()
+      .catch(() => null);
+    if (!row) {
+      return fail(
+        `当前套餐最多 ${benefits.hosting.sites} 个站点，先删掉一个再安装。`,
+        409,
+      );
+    }
+    const siteUrl = primaryUrl(slug, primary).replace(/\/$/, "");
+    const res = await originCall(
+      env,
+      "install-wordpress",
+      {
+        slug,
+        ownerId: user.id,
+        primaryDomain: primary,
+        phpVersion: phpVersion ?? DEFAULT_PHP_VERSION,
+        siteUrl,
+        dbQuotaBytes: benefits.hosting.dbBytes,
+        planExpiresAt: benefits.expiresAt,
+        ...input,
+      },
+      300_000,
+    );
+    if (res.status !== 200) {
+      await db
+        .delete(hostedSite)
+        .where(eq(hostedSite.id, row.id))
+        .catch(() => undefined);
+      return fail(
+        typeof res.data.error === "string"
+          ? res.data.error
+          : "WordPress 安装失败，稍后再试。",
+        res.status === 400 || res.status === 409 ? res.status : 503,
+      );
+    }
+    const version = str(res.data.version);
+    const fileCount = typeof res.data.files === "number" ? res.data.files : 0;
+    await db
+      .update(hostedSite)
+      .set({
+        status: "active",
+        reviewReason: null,
+        fileCount,
+        updatedAt: new Date(),
+      })
+      .where(eq(hostedSite.id, row.id));
+    await metaSet(env, `app:${slug}`, {
+      app: "wordpress",
+      version,
+      at: Date.now(),
+    }).catch(() => undefined);
+    await db.insert(moderationLog).values({
+      slug,
+      ownerId: user.id,
+      verdict: "pass",
+      category: "normal",
+      detail: `WordPress ${version} 一键安装（官方包校验后源站直装）`,
+    });
+    await purgeDistribution(env, slug);
+    return json({
+      ok: true,
+      app: "wordpress",
+      version,
+      slug,
+      url: primaryUrl(slug, primary),
+      adminUrl: `${siteUrl}/wp-admin/`,
+    });
+  } finally {
+    await releaseLock(env, `lock:slug:${slug}`, holder);
+  }
+}
+
 async function handleDelete(
   user: SessionUser,
   env: Env,
@@ -1470,6 +1629,7 @@ async function handleDelete(
     await db.delete(hostedSite).where(eq(hostedSite.id, row.id));
     await recordSlugCooldown(env, slug, row.ownerId).catch(() => undefined);
     await metaDelete(env, `staged:${slug}`).catch(() => undefined);
+    await metaDelete(env, `app:${slug}`).catch(() => undefined);
     await purgeDistribution(env, slug);
     return json({ ok: true });
   } finally {
@@ -2336,6 +2496,9 @@ export async function handleHosting(
   }
   if (action === "publish" && request.method === "POST") {
     return handlePublish(user, env, request);
+  }
+  if (action === "install-wordpress" && request.method === "POST") {
+    return handleInstallWordpress(user, env, request);
   }
   if (action === "delete" && request.method === "POST") {
     return handleDelete(user, env, request);

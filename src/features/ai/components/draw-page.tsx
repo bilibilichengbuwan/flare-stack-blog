@@ -71,7 +71,7 @@ function formatTime(ts: number, locale: string): string {
   });
 }
 
-/** /draw: image generation split out of /ai, warm-paper studio layout. */
+/** /draw: image generation, saved work and gallery. */
 export function DrawPage() {
   const locale = getLocale();
   const copy = drawCopy(locale);
@@ -270,6 +270,7 @@ export function DrawPage() {
                     key={`${idea.title}-${i}`}
                     type="button"
                     className="draw-idea"
+                    aria-pressed={prompt === idea.prompt}
                     data-selected={prompt === idea.prompt || undefined}
                     onClick={() => setPrompt(idea.prompt)}
                   >
@@ -281,8 +282,10 @@ export function DrawPage() {
                       height={800}
                       loading="lazy"
                     />
-                    <span className="draw-idea-title">{idea.title}</span>
-                    <span className="draw-idea-tag">{idea.tag}</span>
+                    <span className="draw-idea-caption">
+                      <span className="draw-idea-title">{idea.title}</span>
+                      <span className="draw-idea-tag">{idea.tag}</span>
+                    </span>
                   </button>
                 ))}
               </div>

@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { AI_PLANS } from "../ai-models";
 
 const paths = {
@@ -51,16 +52,38 @@ export function StudioHeader<T extends string>({
       <h1>
         {accent ? (
           <svg width="25" height="26" viewBox="0 0 25 26" aria-hidden="true">
-            <path
-              fill="currentColor"
-              d="M1 3h5v20H1zM8 6h3v17H8zM12 4l5-1.5L24 22l-5 1.5z"
-            />
+            <g fill="currentColor">
+              <rect x="1" y="3" width="5" height="20" rx="2.5" />
+              <rect
+                x="8"
+                y="6"
+                width="3.5"
+                height="17"
+                rx="1.75"
+                opacity=".7"
+              />
+              <rect
+                x="12"
+                y="3"
+                width="5.5"
+                height="21"
+                rx="2.75"
+                transform="rotate(-19 12 3)"
+              />
+            </g>
           </svg>
         ) : null}
         {title}
       </h1>
       {tabs.length > 0 ? (
         <nav className="ai-tabs" aria-label={title}>
+          <span
+            aria-hidden="true"
+            className="ai-tab-glass"
+            style={{
+              transform: `translateX(${tabs.findIndex(([id]) => id === current) * 100}%)`,
+            }}
+          />
           {tabs.map(([id, label]) => (
             <button
               key={id}
@@ -77,45 +100,74 @@ export function StudioHeader<T extends string>({
   );
 }
 
-/** A small two-ink landscape for the welcome pages. */
+/** Overlapping, translucent ridges on the welcome pages. */
 export function Landscape() {
+  const id = useId();
   return (
-    <svg className="ai-landscape" viewBox="0 0 260 96" aria-hidden="true">
-      <circle cx="161" cy="29" r="21" fill="var(--ai-sun)" />
-      <path fill="var(--ai-bg)" d="m124 45 23-9 8 3 15-7 13 4 25 24h-84z" />
-      <g fill="currentColor">
-        <path
-          opacity=".17"
-          d="m45 64 39-14 13 2 25-16 9 3 13-6 11 5 15-7 14 5 7-2 37 26-40 2z"
-        />
-        <path
-          opacity=".36"
-          d="m17 66 47-22 9 2 23-15 16 11 7-1 32 17 20 3-14 4z"
-        />
-        <path
-          opacity=".68"
-          d="m119 67 33-13 9 1 19-10 8 1 14-6 22 14 19 9-63 4z"
-        />
-        <path d="m6 70 20-6 12-1 21-8 17 3 12-2 18 8 22 6zm142-1 27-5 29-9 17 4 11 5 23 5z" />
+    <svg className="ai-landscape" viewBox="0 0 300 126" aria-hidden="true">
+      <defs>
+        <radialGradient id={`${id}-sun`} cx=".36" cy=".18" r=".85">
+          <stop stopColor="#ffebad" />
+          <stop offset=".52" stopColor="#ffad65" />
+          <stop offset="1" stopColor="#ec7047" />
+        </radialGradient>
+        <linearGradient id={`${id}-ridge`} x2=".25" y2="1">
+          <stop stopColor="#d7f3e8" />
+          <stop offset=".32" stopColor="#91c8be" />
+          <stop offset="1" stopColor="#347179" />
+        </linearGradient>
+        <radialGradient id={`${id}-lake`}>
+          <stop stopColor="#80c5be" stopOpacity=".52" />
+          <stop offset="1" stopColor="#80c5be" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <circle cx="178" cy="49" r="45" fill="var(--ai-sun)" opacity=".08" />
+      <circle cx="178" cy="49" r="35" fill="var(--ai-sun)" opacity=".14" />
+      <circle
+        cx="178"
+        cy="49"
+        r="28"
+        fill={`url(#${id}-sun)`}
+        stroke="var(--ai-glint)"
+      />
+      <ellipse cx="150" cy="90" rx="145" ry="36" fill={`url(#${id}-lake)`} />
+      <g
+        fill={`url(#${id}-ridge)`}
+        stroke="#fff"
+        strokeWidth="1.3"
+        strokeOpacity=".8"
+      >
+        <path opacity=".58" d="M51 87C92 81 106 43 140 50S183 78 246 87" />
+        <path opacity=".78" d="M15 88C61 78 67 40 99 44S142 82 195 88" />
+        <path opacity=".86" d="M106 88C173 83 191 40 223 51S256 81 282 88" />
+        <path d="M5 89C32 86 49 64 72 66S106 84 133 89M174 89C205 85 214 66 239 68S270 85 295 89" />
       </g>
       <g
-        stroke="currentColor"
         fill="none"
+        stroke="currentColor"
         strokeLinecap="round"
         strokeLinejoin="round"
       >
-        <path d="m33 58 31-14 9 2 23-15 16 11 7-1 30 16m1-2 12-1 18-9 8 1 14-6 20 13M96 18q6-1 8 4 0-5 6-7m5 10q4-1 5 2 1-4 5-5M69 28q4 0 5 3 0-4 4-5" />
         <path
-          strokeWidth=".8"
-          d="M27 74h51m-16 4h37m-14-4h23m72-1h53m-25 4h-47m-16 4h22m-74 3h26m-61-3h12m50 8h26m-48 2h10m67-7h13m-52-11h20"
+          strokeWidth="1.6"
+          d="M101 24q6 0 8 5 2-6 9-7m3 11q4 0 6 3 1-4 5-5M82 32q3 0 5 3 1-4 5-5"
         />
         <path
-          strokeWidth="1.4"
-          d="M50 62V42m-5 15 5-6 5 6m-11 4 6-6 6 6m-10-9 4-6 4 6M37 65V51m-4 9 4-6 4 6m-9 4 5-6 5 6m174-3V45m-5 12 5-7 5 7m-10 4 5-6 6 6"
+          opacity=".55"
+          d="M26 93h54m-19 5h38m-13-6h30m-15 13h23m-38 3h8m60 11h12m-42-6h21m57-8h27m-12-7h42m-62-5h14m19-1h53"
         />
       </g>
-      <path fill="var(--ai-sun)" d="M126 78q11 2 22-1l-5 5h-13z" />
-      <path fill="currentColor" d="M137 77V61l-9 15zm2-11v11l6-1z" />
+      <path
+        stroke="#ffb469"
+        strokeWidth="2"
+        strokeLinecap="round"
+        d="M149 89h55m-41 5h22m-9 5h17m-32 5h12m-6 6h8"
+      />
+      <path
+        fill="currentColor"
+        d="M132 100q13 3 28-1l-6 6h-16zM146 98V73q-4 12-13 24z"
+      />
+      <path fill="var(--ai-sun)" d="M149 79v19l10-2q-2-10-10-17" />
     </svg>
   );
 }

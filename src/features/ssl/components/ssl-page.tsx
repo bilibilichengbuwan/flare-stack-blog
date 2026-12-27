@@ -48,9 +48,10 @@ interface CaInfo {
   available: boolean;
 }
 
+// Public entry is Let's Encrypt only (ZeroSSL web/API entry closed
+// ahead of its 2027-01-01 free limits; ACME engine retained server-side).
 const FALLBACK_CAS: CaInfo[] = [
   { id: "letsencrypt", label: "Let's Encrypt", available: true },
-  { id: "zerossl", label: "ZeroSSL", available: true },
 ];
 
 async function api<T>(
@@ -290,7 +291,8 @@ export function SslPage() {
 
   const renew = (order: SslOrder) => {
     setDomainsText(order.domains.join("\n"));
-    setCa(order.ca);
+    // Renewals re-apply through Let's Encrypt, incl. old ZeroSSL certs.
+    setCa("letsencrypt");
     setMethod(order.method);
     setKeyType(order.keyType);
     setCurrent(null);

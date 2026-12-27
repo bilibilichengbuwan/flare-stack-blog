@@ -41,6 +41,23 @@ const BODY_CAP = 64 * 1024;
 const CAS = ["letsencrypt", "zerossl"] as const;
 type Ca = (typeof CAS)[number];
 
+/**
+ * Public application entry (/ssl page + /api/ssl/orders): Let's Encrypt
+ * only. ZeroSSL's free web/API limits tighten 2027-01-01, so its public
+ * entry is closed ahead of that. The ACME engine (acme.server.ts, incl.
+ * the ZeroSSL directory/EAB and the token-protected internal-order
+ * channel) is deliberately retained: ACME enforcement lands later in
+ * Q1 2027 and is rechecked 2027-03-01 (cron zerossl-limit-disable).
+ * Existing ZeroSSL certificates stay viewable/downloadable; renewing
+ * one re-applies through Let's Encrypt.
+ */
+export const SSL_DEFAULT_CA = "letsencrypt" as const;
+export const SSL_APPLICATION_CAS = [SSL_DEFAULT_CA] as const;
+
+export function isSslApplicationCa(value: unknown): boolean {
+  return value === SSL_DEFAULT_CA;
+}
+
 function json(body: unknown, status = 200): Response {
   return Response.json(body, {
     status,
@@ -307,7 +324,12 @@ export async function handleSsl(request: Request, env: Env): Promise<Response> {
   // CA availability for the form; no account data, safe unauthenticated.
   if (path === "status" && method === "GET") {
     try {
-      return json(await acmeStatus(env));
+      const status = await acmeStatus(env);
+      return json({
+        ...status,
+        cas: status.cas.filter((c) => isSslApplicationCa(c.id)),
+        default_ca: SSL_DEFAULT_CA,
+      });
     } catch {
       return fail("SSL 服务暂时不可用，稍后再试。", 503);
     }
@@ -537,7 +559,13 @@ export async function handleSsl(request: Request, env: Env): Promise<Response> {
       return fail(error instanceof Error ? error.message : "域名无效。");
     }
     const ca = str(body.ca) as Ca;
-    if (!CAS.includes(ca)) return fail("不支持的证书颁发机构。");
+    if (!isSslApplicationCa(ca)) {
+      return fail(
+        ca === "zerossl"
+          ? "ZeroSSL 申请入口已关闭，请改用 Let's Encrypt 申请；已有 ZeroSSL 证书可继续查看和下载。"
+          : "不支持的证书颁发机构。",
+      );
+    }
     const verifyMethod = body.method === "http01" ? "http01" : "dns01";
     const keyType = body.key_type === "rsa2048" ? "rsa2048" : "ec256";
     if (domains.some((d) => d.startsWith("*.")) && verifyMethod !== "dns01") {

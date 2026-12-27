@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { parseSslDomains, sha256Hex, sslOrderGate } from "./ssl.server";
+import {
+  isSslApplicationCa,
+  parseSslDomains,
+  sha256Hex,
+  SSL_APPLICATION_CAS,
+  SSL_DEFAULT_CA,
+  sslOrderGate,
+} from "./ssl.server";
 
 describe("parseSslDomains", () => {
   it("normalizes case, scheme, path and trailing dot", () => {
@@ -45,5 +52,16 @@ describe("sha256Hex", () => {
     await expect(sha256Hex("abc")).resolves.toBe(
       "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     );
+  });
+});
+
+describe("public CA entry", () => {
+  it("defaults to Let's Encrypt and closes the ZeroSSL entry", () => {
+    expect(SSL_DEFAULT_CA).toBe("letsencrypt");
+    expect(SSL_APPLICATION_CAS).toEqual(["letsencrypt"]);
+    expect(isSslApplicationCa("letsencrypt")).toBe(true);
+    expect(isSslApplicationCa("zerossl")).toBe(false);
+    expect(isSslApplicationCa("")).toBe(false);
+    expect(isSslApplicationCa(undefined)).toBe(false);
   });
 });

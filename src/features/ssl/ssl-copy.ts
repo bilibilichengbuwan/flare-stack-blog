@@ -5,7 +5,7 @@
 const ZH = {
   title: "免费 SSL 证书",
   intro:
-    "给自己的域名申请免费 DV 证书，Let's Encrypt 或 ZeroSSL 签发，支持通配符。私钥在你的浏览器里生成，验证域名所有权后几分钟签发，证书和私钥都能下载。用博客账号登录即可，不用再注册别的账号。",
+    "给自己的域名申请免费 DV 证书，Let's Encrypt 签发，支持通配符。私钥在你的浏览器里生成，验证域名所有权后几分钟签发，证书和私钥都能下载。用博客账号登录即可，不用再注册别的账号。",
   facts: [
     ["90 天", "证书有效期，到期前可续期"],
     ["通配符", "*.example.com 也能签"],
@@ -105,7 +105,7 @@ const ZH = {
   faq: [
     [
       "证书有效期多久？怎么续期？",
-      "Let's Encrypt 和 ZeroSSL 的免费证书都是 90 天（Let's Encrypt 计划 2027 年起缩短）。到期前在「我的证书」里点续期，按原配置重新验证域名即可签发新证书，建议提前两周续。",
+      "Let's Encrypt 免费证书是 90 天（计划 2027 年起缩短）。到期前在「我的证书」里点续期，重新验证域名即可签发新证书，建议提前两周续。以前签的 ZeroSSL 证书可继续查看和下载，续期时改走 Let's Encrypt。",
     ],
     [
       "我能拿到什么文件？",
@@ -127,7 +127,7 @@ export type SslCopy = typeof ZH;
 const EN: SslCopy = {
   title: "Free SSL Certificates",
   intro:
-    "Get a free DV certificate for your own domain, issued by Let's Encrypt or ZeroSSL, wildcards included. The private key is generated in your browser; once you prove domain ownership the certificate is issued within minutes, ready to download with its key. Your blog account is all you need.",
+    "Get a free DV certificate for your own domain, issued by Let's Encrypt, wildcards included. The private key is generated in your browser; once you prove domain ownership the certificate is issued within minutes, ready to download with its key. Your blog account is all you need.",
   facts: [
     ["90 days", "Certificate lifetime, renewable"],
     ["Wildcard", "*.example.com works too"],
@@ -234,7 +234,7 @@ const EN: SslCopy = {
   faq: [
     [
       "How long is the certificate valid? How do I renew?",
-      "Free Let's Encrypt and ZeroSSL certificates last 90 days (Let's Encrypt plans to shorten this from 2027). Click Renew under My certificates before expiry; the domain is verified again and a fresh certificate is issued. Two weeks ahead is a good time.",
+      "Free Let's Encrypt certificates last 90 days (planned to shorten from 2027). Click Renew under My certificates before expiry; the domain is verified again and a fresh certificate is issued. Two weeks ahead is a good time. Existing ZeroSSL certificates stay viewable and downloadable; renewals switch to Let's Encrypt.",
     ],
     [
       "What files do I get?",

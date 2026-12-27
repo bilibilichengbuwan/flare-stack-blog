@@ -603,3 +603,57 @@
     transition: none;
   }
 }
+
+/* Latency triangulation */
+.tl-locate-map {
+  display: block;
+  width: 100%;
+  aspect-ratio: 8 / 3;
+  margin-top: 18px;
+  border-radius: 18px;
+  background: var(--tl-sunken);
+  box-shadow: inset 0 0 0 1px var(--tl-hair);
+}
+.tl-locate-headline {
+  font-size: clamp(19px, 3.4vw, 26px);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+  margin: 20px 0 16px;
+  overflow-wrap: anywhere;
+}
+.tl-locate-headline strong {
+  color: var(--tl-accent);
+}
+.tl-locate-list {
+  margin-top: 18px;
+  border-top: 1px solid var(--tl-hair);
+}
+.tl-locate-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 14px;
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--tl-hair);
+  font-size: 14px;
+  min-width: 0;
+}
+.tl-locate-city {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tl-locate-bound {
+  color: var(--tl-muted);
+  min-width: 92px;
+  text-align: right;
+}
+@media (max-width: 640px) {
+  .tl-locate-map {
+    aspect-ratio: 4 / 3;
+  }
+  .tl-locate-bound {
+    min-width: 78px;
+  }
+}

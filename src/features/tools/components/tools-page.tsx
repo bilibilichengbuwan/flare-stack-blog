@@ -11,6 +11,7 @@ import {
   type LucideIcon,
   Palette,
   QrCode,
+  Radar,
   ShieldCheck,
   Sparkles,
   Stamp,
@@ -39,6 +40,7 @@ const ICONS: Record<string, LucideIcon> = {
   timestamp: Clock3,
   "image-convert": Layers,
   "flash-card": Sparkles,
+  "latency-locate": Radar,
 };
 
 /**

@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { TOOLS, toolBySlug } from "./tools-data";
 
 describe("tools registry", () => {
-  it("has 16 tools with unique slugs", () => {
-    expect(TOOLS).toHaveLength(16);
-    expect(new Set(TOOLS.map((t) => t.slug)).size).toBe(16);
+  it("has 17 tools with unique slugs", () => {
+    expect(TOOLS).toHaveLength(17);
+    expect(new Set(TOOLS.map((t) => t.slug)).size).toBe(17);
   });
 
   it("every tool has zh and en copy", () => {

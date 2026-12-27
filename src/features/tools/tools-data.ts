@@ -140,6 +140,15 @@ export const TOOLS: Array<ToolEntry> = [
     },
   },
   {
+    slug: "latency-locate",
+    tone: "sky",
+    zh: { name: "延迟三角定位", line: "量全球节点延迟，猜你大概在哪。" },
+    en: {
+      name: "Latency Triangulation",
+      line: "Ping the planet, guess where you are.",
+    },
+  },
+  {
     slug: "flash-card",
     tone: "apricot",
     zh: { name: "闪卡", line: "流光扫过卡面，导出 GIF。" },
@@ -161,7 +170,7 @@ export function toolText(tool: ToolEntry, locale: string) {
 const ZH = {
   eyebrow: "Tools",
   headline: "实用工具。点开就用。",
-  lede: "16 个小工具，全部在浏览器本地处理，图片不上传。",
+  lede: "17 个小工具，全部在浏览器本地处理，图片不上传。",
   back: "全部工具",
   local: "本地处理，不上传",
   notFound: "这个工具不存在。",
@@ -171,7 +180,7 @@ const ZH = {
 const EN = {
   eyebrow: "Tools",
   headline: "Handy tools. Tap and go.",
-  lede: "16 small tools, all processed locally in your browser. Nothing is uploaded.",
+  lede: "17 small tools, all processed locally in your browser. Nothing is uploaded.",
   back: "All tools",
   local: "Local only, no upload",
   notFound: "This tool does not exist.",

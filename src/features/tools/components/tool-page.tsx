@@ -36,6 +36,8 @@ const REGISTRY: Record<string, () => Promise<{ default: ToolComponent }>> = {
   gif: () => import("./fun-tools").then((mod) => ({ default: mod.GifTool })),
   "flash-card": () =>
     import("./fun-tools").then((mod) => ({ default: mod.FlashTool })),
+  "latency-locate": () =>
+    import("./locate-tool").then((mod) => ({ default: mod.LocateTool })),
 };
 
 const LAZY: Record<string, ToolComponent> = {};

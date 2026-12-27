@@ -21,7 +21,11 @@ import {
   DEFAULT_IMAGE_MODEL_ID,
   type AiModel,
 } from "./ai-models";
-import { AI_IMAGE_FALLBACK, AI_TIER_ROUTES } from "./ai-models.server";
+import {
+  AI_IMAGE_FALLBACK,
+  AI_TIER_ROUTES,
+  withCbwIdentity,
+} from "./ai-models.server";
 import {
   AI_TOOLS_SYSTEM,
   aiToolByName,
@@ -341,7 +345,8 @@ async function cbwChat(
       authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({
-      messages,
+      // Identity guard: without it the fine-tune calls itself Qwen.
+      messages: withCbwIdentity(messages),
       maxTokens: Math.min(options.maxTokens ?? 512, 512),
       temperature: options.temperature ?? 0.6,
     }),

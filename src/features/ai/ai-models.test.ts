@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AI_MODELS, aiModelById } from "./ai-models";
+import { CBW_IDENTITY_SYSTEM, withCbwIdentity } from "./ai-models.server";
 
 describe("AI_MODELS public names", () => {
   it("shows concrete model names, not tier labels", () => {
@@ -17,5 +18,33 @@ describe("AI_MODELS public names", () => {
     expect(aiModelById("qwen4-35b-a3b")?.tier).toBe("standard");
     expect(aiModelById("gemini-2.5-flash")?.tier).toBe("balanced");
     expect(aiModelById("tier-ultra")?.apiModel).toBe("nemotron-3-ultra-550b");
+  });
+});
+
+describe("withCbwIdentity", () => {
+  it("prepends the identity system prompt when there is none", () => {
+    const msgs = [{ role: "user", content: "你是什么模型" }];
+    const out = withCbwIdentity(msgs);
+    expect(out[0]).toEqual({ role: "system", content: CBW_IDENTITY_SYSTEM });
+    expect(out[1]).toEqual(msgs[0]);
+    expect(CBW_IDENTITY_SYSTEM).toContain(
+      "我是 cbw-1-0.6b，由 chengbuwan 训练",
+    );
+    expect(CBW_IDENTITY_SYSTEM).toContain("禁止自称 Qwen");
+    expect(msgs).toHaveLength(1);
+  });
+
+  it("merges into the first system message instead of adding another", () => {
+    const out = withCbwIdentity([
+      { role: "system", content: "工具规则" },
+      { role: "user", content: "hi" },
+    ]);
+    expect(out).toHaveLength(2);
+    expect(out[0].content).toBe(`${CBW_IDENTITY_SYSTEM}\n工具规则`);
+  });
+
+  it("does not duplicate the guard on a second pass", () => {
+    const once = withCbwIdentity([{ role: "user", content: "hi" }]);
+    expect(withCbwIdentity(once)).toEqual(once);
   });
 });

@@ -47,6 +47,32 @@ export const AI_TIER_ROUTES: Record<string, AiTierRoute> = {
   },
 };
 
+/**
+ * Identity guard for cbw-1-0.6b: the 0.6B fine-tune still introduces
+ * itself as its base model when asked (owner report 2026-12-27), so
+ * every cbw call carries this as (part of) the system prompt.
+ */
+export const CBW_IDENTITY_SYSTEM =
+  "你是 cbw-1-0.6b，由 chengbuwan 训练的模型。被问到你是什么模型、你的名字或身份时，只能回答：我是 cbw-1-0.6b，由 chengbuwan 训练。禁止自称 Qwen、通义千问或任何其他模型。";
+
+/**
+ * Merge the identity guard into the first system message, or prepend
+ * one when the conversation has none. Other messages are untouched
+ * and the input array is not mutated.
+ */
+export function withCbwIdentity<T extends { role: string; content: string }>(
+  messages: T[],
+): T[] {
+  const idx = messages.findIndex((m) => m.role === "system");
+  if (idx === -1) {
+    return [{ role: "system", content: CBW_IDENTITY_SYSTEM } as T, ...messages];
+  }
+  if (messages[idx].content.includes(CBW_IDENTITY_SYSTEM)) return messages;
+  return messages.map((m, i) =>
+    i === idx ? { ...m, content: `${CBW_IDENTITY_SYSTEM}\n${m.content}` } : m,
+  );
+}
+
 /** Image fallback inside the allowed channels (Google image model). */
 export const AI_IMAGE_FALLBACK = {
   provider: "google" as const,

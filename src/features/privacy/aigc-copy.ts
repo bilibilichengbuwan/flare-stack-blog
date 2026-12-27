@@ -29,7 +29,7 @@ const ZH: PrivacyCopy = {
       heading: "2. 实际使用的底层模型",
       paragraphs: [
         "本站 AI 不是自研模型。对话与生图调用的是业界主流厂商的公开模型，当前主要模型如下，档位忙或故障时系统会在这些模型之间自动切换，回复下方标注的是实际作答的档位。",
-        "对话模型：Qwen4-35B-A3B、Nemotron 3 Nano Omni 30B-A3B（推理）、Nemotron 3.5 Super VL 120B-A12B（视觉理解）、Solar Mini 4.5、Intellect-4、Nemotron 3 Ultra 550B（强力档，繁忙时可能由同通道较小模型作答）、Gemini 2.5 Flash、Gemini 2.5 Flash-Lite。自动档位由系统在可用模型中自动选择。",
+        "对话模型：Qwen4-35B-A3B、Nemotron 3 Nano Omni 30B-A3B（推理）、Nemotron 3.5 Super VL 120B-A12B（视觉理解）、Solar Mini 4.5、Intellect-4、Nemotron 3 Ultra 550B（繁忙时可能由同通道较小模型作答）、Gemini 2.5 Flash、Gemini 2.5 Flash-Lite。所选模型繁忙时系统会自动切换到可用模型。",
         "生图模型：FLUX.2 Klein 9B、Qwen-Image、FLUX.1 Dev、Stable Diffusion 3.5 Large、FLUX.2 Klein 4B、Gemini 2.5 Flash Image，按可用性依次尝试；上述模型全部不可用时，可能改由后备生图服务生成。",
         "内容审核模型：免费主机发布审核由站长欧洲服务器上的本地模型 Qwen2.5-3B 判定；Plus / Pro 云端快速通道使用上述对话模型中的 Qwen4-35B-A3B 或 Gemini 2.5 Flash-Lite 等做分类判定，标准相同。",
         "模型名单可能随可用性与运营情况调整，调整后在本页更新；不保证某个档位永远对应同一个模型。",

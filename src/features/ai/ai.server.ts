@@ -1,6 +1,8 @@
-import { eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { getAuth } from "@/lib/auth/auth.server";
 import { user as userTable } from "@/lib/db/schema/auth.table";
+import { aiApiKey } from "@/lib/db/schema/ai-api-keys.table";
+
 import { getDb } from "@/lib/db";
 import { serverEnv } from "@/lib/env/server.env";
 import { enforceIpRateLimit, enforceRateLimit } from "@/lib/http/rate-limit";
@@ -159,6 +161,15 @@ function upstream429(): Response {
   return json({ error: "429" }, 429);
 }
 
+/** OpenAI-shaped error for the public /v1 API. */
+function openAiError(
+  message: string,
+  status: number,
+  type = "invalid_request_error",
+): Response {
+  return json({ error: { message, type, code: null } }, status);
+}
+
 async function readJsonBody(
   request: Request,
   maxBytes: number,
@@ -172,7 +183,15 @@ async function readJsonBody(
   }
 }
 
-function cleanMessages(body: unknown): ChatMessage[] | Response {
+interface MessageLimits {
+  messages: number;
+  eachChars: number;
+  totalChars: number;
+}
+function cleanMessages(
+  body: unknown,
+  limits: MessageLimits = CHAT_LIMITS,
+): ChatMessage[] | Response {
   const raw =
     body && typeof body === "object"
       ? (body as { messages?: unknown }).messages
@@ -180,7 +199,7 @@ function cleanMessages(body: unknown): ChatMessage[] | Response {
   if (!Array.isArray(raw) || raw.length === 0) {
     return fail("先说点什么吧。", 400);
   }
-  if (raw.length > CHAT_LIMITS.messages) {
+  if (raw.length > limits.messages) {
     return fail("对话太长了，清空重开一个话题再试。", 400);
   }
   const clean: ChatMessage[] = [];
@@ -190,12 +209,27 @@ function cleanMessages(body: unknown): ChatMessage[] | Response {
       item && typeof item === "object"
         ? (item as { role?: unknown }).role
         : undefined;
-    const content =
+    const rawContent =
       item && typeof item === "object"
         ? (item as { content?: unknown }).content
         : undefined;
-    if (typeof content !== "string" || !content.trim()) continue;
-    if (content.length > CHAT_LIMITS.eachChars) {
+    // OpenAI clients may send content as parts; keep the text parts.
+    const content =
+      typeof rawContent === "string"
+        ? rawContent
+        : Array.isArray(rawContent)
+          ? rawContent
+              .map((part) =>
+                part &&
+                typeof part === "object" &&
+                typeof (part as { text?: unknown }).text === "string"
+                  ? (part as { text: string }).text
+                  : "",
+              )
+              .join("")
+          : "";
+    if (!content.trim()) continue;
+    if (content.length > limits.eachChars) {
       return fail("单条内容太长了，精简一下再试。", 413);
     }
     total += content.length;
@@ -206,7 +240,7 @@ function cleanMessages(body: unknown): ChatMessage[] | Response {
     });
   }
   if (clean.length === 0) return fail("先说点什么吧。", 400);
-  if (total > CHAT_LIMITS.totalChars) {
+  if (total > limits.totalChars) {
     return fail("内容总长超限，清空重开再试。", 413);
   }
   return clean;
@@ -550,6 +584,7 @@ async function reserveQuota(
     maxConcurrent: number;
     ttlMs: number;
     minPartial: number;
+    openAi?: boolean;
   },
 ): Promise<ReserveOutcome> {
   try {
@@ -571,21 +606,35 @@ async function reserveQuota(
     if (result.reason === "concurrency") {
       return {
         ok: false,
-        response: json(
-          {
-            error: "同时进行的请求太多了，等前面的完成再试。",
-            code: "CONCURRENT_LIMIT",
-          },
-          429,
-        ),
+        response: options.openAi
+          ? openAiError(
+              "同时进行的请求太多了，等前面的完成再试。",
+              429,
+              "rate_limit_error",
+            )
+          : json(
+              {
+                error: "同时进行的请求太多了，等前面的完成再试。",
+                code: "CONCURRENT_LIMIT",
+              },
+              429,
+            ),
       };
     }
-    return { ok: false, response: quotaExceeded(result.windows, context) };
+    return {
+      ok: false,
+      response: quotaExceeded(result.windows, context, options.openAi),
+    };
   } catch (error) {
     console.log(
       `ai quota reserve failed err=${error instanceof Error ? error.message : "unknown"}`,
     );
-    return { ok: false, response: upstream429() };
+    return {
+      ok: false,
+      response: options.openAi
+        ? openAiError("429", 429, "rate_limit_error")
+        : upstream429(),
+    };
   }
 }
 
@@ -673,6 +722,7 @@ function quotaPayload(
 function quotaExceeded(
   windows: QuotaWindowState[],
   context: QuotaContext,
+  openAi = false,
 ): Response {
   const hit =
     windows.find((w) => w.remaining <= 0) ??
@@ -690,11 +740,13 @@ function quotaExceeded(
     hit.remaining > 0
       ? `${label}窗口只剩 ${hit.remaining.toLocaleString()} token，不够这次请求`
       : `${label}窗口 ${hit.limit.toLocaleString()} token 用完了`;
+  const message = `${planName}不足（${detail}）${
+    wait ? `，约 ${wait} 分钟后恢复` : "，过会儿再来"
+  }。`;
+  if (openAi) return openAiError(message, 429, "insufficient_quota");
   return json(
     {
-      error: `${planName}不足（${detail}）${
-        wait ? `，约 ${wait} 分钟后恢复` : "，过会儿再来"
-      }。`,
+      error: message,
       code: "QUOTA_EXCEEDED",
       window: hit.name,
       resetAt: hit.resetAt,
@@ -735,6 +787,220 @@ function loginRequired(): Response {
   return json({ error: "请先登录再使用。", code: "LOGIN_REQUIRED" }, 401);
 }
 
+/* ------------------------------------------------------------------ */
+/* Public OpenAI-compatible API (/v1/*), owner direction 2026-12-27.  */
+/* Users issue their own keys in the profile (AI API tab); only the    */
+/* SHA-256 hash is stored. Calls share the /ai quota, rate limits,    */
+/* failover chain and ban checks. Model ids are the concrete names    */
+/* from ai-models.ts (apiModel).                                      */
+/* ------------------------------------------------------------------ */
+
+const AI_KEY_PREFIX = "sk-cbw-";
+const AI_KEY_MAX_ACTIVE = 5;
+
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(text),
+  );
+  return [...new Uint8Array(digest)]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function openAiChatResponse(options: {
+  reply: string;
+  model: string;
+  charged: number;
+  incomplete: boolean;
+  stream: boolean;
+}): Response {
+  const id = `chatcmpl-${crypto.randomUUID().replaceAll("-", "")}`;
+  const created = Math.floor(Date.now() / 1000);
+  const finishReason = options.incomplete ? "length" : "stop";
+  if (!options.stream) {
+    return json({
+      id,
+      object: "chat.completion",
+      created,
+      model: options.model,
+      choices: [
+        {
+          index: 0,
+          message: { role: "assistant", content: options.reply },
+          finish_reason: finishReason,
+        },
+      ],
+      usage: {
+        prompt_tokens: 0,
+        completion_tokens: options.charged,
+        total_tokens: options.charged,
+      },
+    });
+  }
+  // Generation is not streamed upstream; emit the finished reply as
+  // SSE chunks so OpenAI clients with stream:true still work.
+  const chunk = (delta: Record<string, unknown>, finish: string | null) =>
+    `data: ${JSON.stringify({
+      id,
+      object: "chat.completion.chunk",
+      created,
+      model: options.model,
+      choices: [{ index: 0, delta, finish_reason: finish }],
+    })}\n\n`;
+  const pieces: string[] = [chunk({ role: "assistant", content: "" }, null)];
+  for (let i = 0; i < options.reply.length; i += 64) {
+    pieces.push(chunk({ content: options.reply.slice(i, i + 64) }, null));
+  }
+  pieces.push(chunk({}, finishReason), "data: [DONE]\n\n");
+  return new Response(pieces.join(""), {
+    headers: {
+      "content-type": "text/event-stream; charset=utf-8",
+      "cache-control": "no-store",
+    },
+  });
+}
+
+/** Bearer AI-key auth for /v1; returns userId or an OpenAI error. */
+async function requireAiKeyUser(
+  request: Request,
+  env: Env,
+): Promise<string | Response> {
+  const header = request.headers.get("authorization") ?? "";
+  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  if (!token.startsWith(AI_KEY_PREFIX)) {
+    return openAiError(
+      "缺少 API Key：在博客个人中心「AI API」生成后用 Authorization: Bearer <key> 调用。",
+      401,
+      "authentication_error",
+    );
+  }
+  const db = getDb(env);
+  const row = await db.query.aiApiKey.findFirst({
+    where: eq(aiApiKey.keyHash, await sha256Hex(token)),
+  });
+  if (!row || row.revokedAt) {
+    return openAiError("API Key 无效或已吊销。", 401, "authentication_error");
+  }
+  const owner = await db.query.user.findFirst({
+    where: eq(userTable.id, row.userId),
+    columns: { banned: true, banReason: true, banExpires: true },
+  });
+  if (
+    owner?.banned &&
+    !(owner.banExpires && owner.banExpires.getTime() < Date.now())
+  ) {
+    return openAiError(
+      `账号已被封禁。理由：${owner.banReason?.trim() || "违反服务条款"}`,
+      403,
+      "permission_error",
+    );
+  }
+  // Best-effort last-used stamp; never blocks the call.
+  void db
+    .update(aiApiKey)
+    .set({ lastUsedAt: new Date() })
+    .where(eq(aiApiKey.id, row.id))
+    .catch(() => {});
+  return row.userId;
+}
+
+export async function handleOpenAiModels(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const userId = await requireAiKeyUser(request, env);
+  if (typeof userId !== "string") return userId;
+  return json({
+    object: "list",
+    data: AI_MODELS.filter((m) => m.kind === "chat").map((m) => ({
+      id: m.apiModel,
+      object: "model",
+      created: 0,
+      owned_by: "chengbuwan",
+    })),
+  });
+}
+
+export async function handleOpenAiChat(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  if (request.method !== "POST") return openAiError("只允许 POST。", 405);
+  const userId = await requireAiKeyUser(request, env);
+  if (typeof userId !== "string") return userId;
+  return runAiChat(request, env, userId, true);
+}
+
+/**
+ * Profile key management (cookie session only): GET list, POST create
+ * (plaintext returned once), DELETE ?id= revoke.
+ */
+export async function handleAiKeys(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const userId = await requireUserId(request, env);
+  if (typeof userId !== "string") return userId ?? loginRequired();
+  const db = getDb(env);
+  if (request.method === "GET") {
+    const rows = await db.query.aiApiKey.findMany({
+      where: eq(aiApiKey.userId, userId),
+      orderBy: desc(aiApiKey.createdAt),
+    });
+    return json({
+      keys: rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        prefix: r.keyPrefix,
+        createdAt: r.createdAt.getTime(),
+        lastUsedAt: r.lastUsedAt?.getTime() ?? null,
+        revoked: !!r.revokedAt,
+      })),
+      maxActive: AI_KEY_MAX_ACTIVE,
+    });
+  }
+  if (request.method === "POST") {
+    const body = (await readJsonBody(request, 4096)) as {
+      name?: unknown;
+    } | null;
+    const name =
+      typeof body?.name === "string" && body.name.trim()
+        ? body.name.trim().slice(0, 40)
+        : "AI API Key";
+    const active = await db.query.aiApiKey.findMany({
+      where: and(eq(aiApiKey.userId, userId), isNull(aiApiKey.revokedAt)),
+      columns: { id: true },
+    });
+    if (active.length >= AI_KEY_MAX_ACTIVE) {
+      return fail(`最多 ${AI_KEY_MAX_ACTIVE} 个有效 Key，先吊销一个。`, 409);
+    }
+    const secret = [...crypto.getRandomValues(new Uint8Array(24))]
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+    const key = `${AI_KEY_PREFIX}${secret}`;
+    const id = crypto.randomUUID();
+    await db.insert(aiApiKey).values({
+      id,
+      userId,
+      name,
+      keyHash: await sha256Hex(key),
+      keyPrefix: key.slice(0, 12),
+    });
+    return json({ id, name, key });
+  }
+  if (request.method === "DELETE") {
+    const id = new URL(request.url).searchParams.get("id");
+    if (!id) return fail("缺少 id。", 400);
+    await db
+      .update(aiApiKey)
+      .set({ revokedAt: new Date() })
+      .where(and(eq(aiApiKey.id, id), eq(aiApiKey.userId, userId)));
+    return json({ ok: true });
+  }
+  return fail("只允许 GET/POST/DELETE。", 405);
+}
+
 export async function handleAiChat(
   request: Request,
   env: Env,
@@ -742,6 +1008,20 @@ export async function handleAiChat(
   if (request.method !== "POST") return fail("只允许 POST。", 405);
   const userId = await requireUserId(request, env, { allowBearer: true });
   if (typeof userId !== "string") return userId ?? loginRequired();
+  return runAiChat(request, env, userId, false);
+}
+
+/**
+ * Shared chat core for the /ai page and the public OpenAI-compatible
+ * API: same channels, failover, quota reservation and rate limits.
+ * `openAi` only changes request limits and response shaping.
+ */
+async function runAiChat(
+  request: Request,
+  env: Env,
+  userId: string,
+  openAi: boolean,
+): Promise<Response> {
   // Minute limit keys by user id first: rotating IPs must not reset
   // it. The per-IP cap is a generous secondary brake on multi-account
   // bursts from one address.
@@ -750,18 +1030,51 @@ export async function handleAiChat(
     interval: "1m",
     key: `ai-chat-minute:${userId}`,
   });
-  if (minute) return upstream429();
+  if (minute)
+    return openAi ? openAiError("429", 429, "rate_limit_error") : upstream429();
   const ipMinute = await enforceIpRateLimit(request, {
     capacity: 30,
     interval: "1m",
     key: "ai-chat-ip-minute",
   });
-  if (ipMinute) return upstream429();
+  if (ipMinute)
+    return openAi ? openAiError("429", 429, "rate_limit_error") : upstream429();
 
-  const body = await readJsonBody(request, CHAT_LIMITS.bodyBytes);
-  if (body === null) return fail("请求格式不对，或内容太长。", 400);
-  const messages = cleanMessages(body);
-  if (messages instanceof Response) return messages;
+  const body = await readJsonBody(
+    request,
+    openAi ? 256 * 1024 : CHAT_LIMITS.bodyBytes,
+  );
+  if (body === null)
+    return openAi
+      ? openAiError("请求格式不对，或内容太长。", 400)
+      : fail("请求格式不对，或内容太长。", 400);
+  const messages = cleanMessages(
+    body,
+    openAi
+      ? { messages: 100, eachChars: 32_000, totalChars: 100_000 }
+      : CHAT_LIMITS,
+  );
+  if (messages instanceof Response)
+    return openAi ? openAiError("messages 不合法或内容太长。", 400) : messages;
+  const bodyRecord = body as {
+    stream?: unknown;
+    temperature?: unknown;
+    max_tokens?: unknown;
+    max_completion_tokens?: unknown;
+  };
+  const wantStream = openAi && bodyRecord.stream === true;
+  const reqTemperature =
+    openAi && typeof bodyRecord.temperature === "number"
+      ? Math.min(2, Math.max(0, bodyRecord.temperature))
+      : undefined;
+  const reqMaxTokensRaw =
+    typeof bodyRecord.max_completion_tokens === "number"
+      ? bodyRecord.max_completion_tokens
+      : bodyRecord.max_tokens;
+  const reqMaxTokens =
+    openAi && typeof reqMaxTokensRaw === "number" && reqMaxTokensRaw > 0
+      ? Math.min(CHAT_LIMITS.maxTokens, Math.floor(reqMaxTokensRaw))
+      : CHAT_LIMITS.maxTokens;
 
   const requested =
     aiModelById((body as { model?: unknown }).model) ??
@@ -823,7 +1136,9 @@ export async function handleAiChat(
   // summary + download card. Explicit "把代码发出来/不要打包" opts out.
   const lastUser = [...messages].reverse().find((m) => m.role === "user");
   const packageMode =
-    picked.tier === "code" && !wantsInlineCode(lastUser?.content ?? "");
+    !openAi &&
+    picked.tier === "code" &&
+    !wantsInlineCode(lastUser?.content ?? "");
   const upstreamMessages: ChatMessage[] = [
     {
       role: "system",
@@ -833,7 +1148,8 @@ export async function handleAiChat(
     },
     ...messages,
   ];
-  if (candidates.length === 0) return upstream429();
+  if (candidates.length === 0)
+    return openAi ? openAiError("429", 429, "rate_limit_error") : upstream429();
   // Reserve the estimated upper bound of the first call (input +
   // maxTokens) and a concurrency slot before generating anything.
   // Continuations/failover extend the hold; settling refunds the
@@ -841,14 +1157,12 @@ export async function handleAiChat(
   // and collectively blow past the window.
   const context = await quotaContext(env, userId);
   const reserve = await reserveQuota(userId, context, {
-    amount: estimateChatReserve(
-      messagesText(upstreamMessages),
-      CHAT_LIMITS.maxTokens,
-    ),
+    amount: estimateChatReserve(messagesText(upstreamMessages), reqMaxTokens),
     kind: "chat",
     maxConcurrent: CHAT_MAX_CONCURRENT,
     ttlMs: CHAT_RESERVATION_TTL_MS,
     minPartial: CHAT_MIN_PARTIAL_RESERVE,
+    openAi,
   });
   if (!reserve.ok) return reserve.response;
   const reservation = reserve.reservation;
@@ -863,10 +1177,7 @@ export async function handleAiChat(
       // the failed attempts already consumed.
       const extra =
         consumed +
-        estimateChatReserve(
-          messagesText(upstreamMessages),
-          CHAT_LIMITS.maxTokens,
-        ) -
+        estimateChatReserve(messagesText(upstreamMessages), reqMaxTokens) -
         reservation.held;
       if (
         extra > 0 &&
@@ -900,7 +1211,11 @@ export async function handleAiChat(
                 route.model,
                 msgs,
                 undefined,
-                { timeoutMs },
+                {
+                  timeoutMs,
+                  maxTokens: reqMaxTokens,
+                  temperature: reqTemperature,
+                },
               )
             : route.provider === "google" && envVars.GOOGLE_AI_API_KEY
               ? openAiChat(
@@ -908,11 +1223,17 @@ export async function handleAiChat(
                   route.model,
                   msgs,
                   envVars.GOOGLE_AI_API_KEY,
-                  { timeoutMs },
+                  {
+                    timeoutMs,
+                    maxTokens: reqMaxTokens,
+                    temperature: reqTemperature,
+                  },
                 )
               : route.provider === "nvidia" && envVars.NVIDIA_API_KEY
                 ? nvidiaChat(envVars.NVIDIA_API_KEY, msgs, route.model, {
                     timeoutMs,
+                    maxTokens: reqMaxTokens,
+                    temperature: reqTemperature,
                   }).then((r) => ({ ...r, model: route.model }))
                 : Promise.resolve(null);
       const result = await callTier(upstreamMessages);
@@ -949,10 +1270,7 @@ export async function handleAiChat(
         ];
         const extra =
           charged +
-          estimateChatReserve(
-            messagesText(continuationInput),
-            CHAT_LIMITS.maxTokens,
-          ) -
+          estimateChatReserve(messagesText(continuationInput), reqMaxTokens) -
           reservation.held;
         if (
           extra > 0 &&
@@ -1072,6 +1390,15 @@ export async function handleAiChat(
       const settled = await settleQuota(userId, context, reservation, charged);
       const windows =
         settled?.windows ?? (await peekQuota(userId, context)) ?? [];
+      if (openAi) {
+        return openAiChatResponse({
+          reply,
+          model: candidate.apiModel,
+          charged: settled?.charged ?? charged,
+          incomplete,
+          stream: wantStream,
+        });
+      }
       return json({
         reply,
         tier: candidate.tier,
@@ -1095,10 +1422,10 @@ export async function handleAiChat(
   }
   const settled = await settleQuota(userId, context, reservation, consumed);
   if (quotaBlocked && settled) {
-    return quotaExceeded(settled.windows, context);
+    return quotaExceeded(settled.windows, context, openAi);
   }
   console.log(`ai chat all channels failed attempts=${attempts}`);
-  return upstream429();
+  return openAi ? openAiError("429", 429, "rate_limit_error") : upstream429();
 }
 
 function stripThink(text: string): string {

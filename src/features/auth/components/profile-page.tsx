@@ -18,6 +18,7 @@ import { StatusText } from "@/components/ui/status-text";
 import { Switch } from "@/components/ui/switch";
 import { refreshSession, resetAuthBoundQueries } from "@/features/auth/queries";
 import { AuthorizedDevices } from "@/features/oauth/components/authorized-devices";
+import { AiApiKeys } from "@/features/ai/components/ai-api-keys";
 import { MyOAuthApps } from "@/features/oauth/components/my-oauth-apps";
 import { ThemedPageHeading } from "@/features/theme/components/themed-page-heading";
 import { getAuthClient } from "@/lib/auth/auth-client";
@@ -50,7 +51,7 @@ interface ProfilePageProps {
   logout: () => Promise<void>;
 }
 
-type AccountTab = "profile" | "security" | "linked" | "sessions";
+type AccountTab = "profile" | "security" | "linked" | "sessions" | "aiapi";
 
 function errorCode(error: unknown): string | null {
   return error instanceof ORPCError ? error.code : null;
@@ -118,6 +119,7 @@ export function ProfilePage({
     { value: "security", label: m.account_tab_security() },
     { value: "linked", label: m.account_tab_linked() },
     { value: "sessions", label: m.account_tab_sessions() },
+    { value: "aiapi", label: "AI API" },
   ];
 
   return (
@@ -382,6 +384,13 @@ export function ProfilePage({
         <>
           <LinkedAccounts />
           <MyOAuthApps />
+        </>
+      )}
+
+      {tab === "aiapi" && (
+        <>
+          <h2 className="account-group-title">AI API</h2>
+          <AiApiKeys />
         </>
       )}
 

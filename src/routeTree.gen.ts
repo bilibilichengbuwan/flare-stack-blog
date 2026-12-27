@@ -66,6 +66,7 @@ import { Route as MomentsAtomDotxmlRouteImport } from './routes/moments.atom[.]x
 import { Route as MomentsFeedDotjsonRouteImport } from './routes/moments.feed[.]json'
 import { Route as MomentsRssDotxmlRouteImport } from './routes/moments.rss[.]xml'
 import { Route as OauthAuthorizeRouteImport } from './routes/oauth.authorize'
+import { Route as V1ModelsRouteImport } from './routes/v1.models'
 import { Route as PublicAuthForgotPasswordRouteImport } from './routes/_public/_auth/forgot-password'
 import { Route as PublicAuthLoginRouteImport } from './routes/_public/_auth/login'
 import { Route as PublicAuthRegisterRouteImport } from './routes/_public/_auth/register'
@@ -97,6 +98,7 @@ import { Route as ApiAiChatRouteImport } from './routes/api.ai.chat'
 import { Route as ApiAiChatsRouteImport } from './routes/api.ai.chats'
 import { Route as ApiAiFilesRouteImport } from './routes/api.ai.files'
 import { Route as ApiAiImageRouteImport } from './routes/api.ai.image'
+import { Route as ApiAiKeysRouteImport } from './routes/api.ai.keys'
 import { Route as ApiAiQuotaRouteImport } from './routes/api.ai.quota'
 import { Route as ApiAiRelayRouteImport } from './routes/api.ai.relay'
 import { Route as ApiAuthSplatRouteImport } from './routes/api.auth.$'
@@ -112,6 +114,7 @@ import { Route as ApiOauthUserinfoRouteImport } from './routes/api.oauth.userinf
 import { Route as ApiShopSplatRouteImport } from './routes/api.shop.$'
 import { Route as ApiSslSplatRouteImport } from './routes/api.ssl.$'
 import { Route as PlayUSlugRouteImport } from './routes/play.u.$slug'
+import { Route as V1ChatCompletionsRouteImport } from './routes/v1.chat.completions'
 import { Route as AdminPostsEditIdRouteRouteImport } from './routes/admin/posts/edit.$id/route'
 import { Route as ApiAiChatsIdRouteImport } from './routes/api.ai.chats.$id'
 import { Route as ApiAiFilesIdRouteImport } from './routes/api.ai.files.$id'
@@ -401,6 +404,11 @@ const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
   path: '/oauth/authorize',
   getParentRoute: () => rootRouteImport,
 } as any)
+const V1ModelsRoute = V1ModelsRouteImport.update({
+  id: '/v1/models',
+  path: '/v1/models',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PublicAuthForgotPasswordRoute =
   PublicAuthForgotPasswordRouteImport.update({
     id: '/forgot-password',
@@ -560,6 +568,11 @@ const ApiAiImageRoute = ApiAiImageRouteImport.update({
   path: '/api/ai/image',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAiKeysRoute = ApiAiKeysRouteImport.update({
+  id: '/api/ai/keys',
+  path: '/api/ai/keys',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAiQuotaRoute = ApiAiQuotaRouteImport.update({
   id: '/api/ai/quota',
   path: '/api/ai/quota',
@@ -633,6 +646,11 @@ const ApiSslSplatRoute = ApiSslSplatRouteImport.update({
 const PlayUSlugRoute = PlayUSlugRouteImport.update({
   id: '/play/u/$slug',
   path: '/play/u/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const V1ChatCompletionsRoute = V1ChatCompletionsRouteImport.update({
+  id: '/v1/chat/completions',
+  path: '/v1/chat/completions',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminPostsEditIdRouteRoute = AdminPostsEditIdRouteRouteImport.update({
@@ -721,6 +739,7 @@ export interface FileRoutesByFullPath {
   '/moments/feed.json': typeof MomentsFeedDotjsonRoute
   '/moments/rss.xml': typeof MomentsRssDotxmlRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
+  '/v1/models': typeof V1ModelsRoute
   '/admin/': typeof AdminIndexRoute
   '/forgot-password': typeof PublicAuthForgotPasswordRoute
   '/login': typeof PublicAuthLoginRoute
@@ -747,6 +766,7 @@ export interface FileRoutesByFullPath {
   '/api/ai/chats': typeof ApiAiChatsRouteWithChildren
   '/api/ai/files': typeof ApiAiFilesRouteWithChildren
   '/api/ai/image': typeof ApiAiImageRoute
+  '/api/ai/keys': typeof ApiAiKeysRoute
   '/api/ai/quota': typeof ApiAiQuotaRoute
   '/api/ai/relay': typeof ApiAiRelayRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -762,6 +782,7 @@ export interface FileRoutesByFullPath {
   '/api/shop/$': typeof ApiShopSplatRoute
   '/api/ssl/$': typeof ApiSslSplatRoute
   '/play/u/$slug': typeof PlayUSlugRoute
+  '/v1/chat/completions': typeof V1ChatCompletionsRoute
   '/moments/': typeof PublicMomentsIndexRoute
   '/admin/access/': typeof AdminAccessIndexRoute
   '/admin/friend-links/': typeof AdminFriendLinksIndexRoute
@@ -825,6 +846,7 @@ export interface FileRoutesByTo {
   '/moments/feed.json': typeof MomentsFeedDotjsonRoute
   '/moments/rss.xml': typeof MomentsRssDotxmlRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
+  '/v1/models': typeof V1ModelsRoute
   '/admin': typeof AdminIndexRoute
   '/forgot-password': typeof PublicAuthForgotPasswordRoute
   '/login': typeof PublicAuthLoginRoute
@@ -851,6 +873,7 @@ export interface FileRoutesByTo {
   '/api/ai/chats': typeof ApiAiChatsRouteWithChildren
   '/api/ai/files': typeof ApiAiFilesRouteWithChildren
   '/api/ai/image': typeof ApiAiImageRoute
+  '/api/ai/keys': typeof ApiAiKeysRoute
   '/api/ai/quota': typeof ApiAiQuotaRoute
   '/api/ai/relay': typeof ApiAiRelayRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -866,6 +889,7 @@ export interface FileRoutesByTo {
   '/api/shop/$': typeof ApiShopSplatRoute
   '/api/ssl/$': typeof ApiSslSplatRoute
   '/play/u/$slug': typeof PlayUSlugRoute
+  '/v1/chat/completions': typeof V1ChatCompletionsRoute
   '/moments': typeof PublicMomentsIndexRoute
   '/admin/access': typeof AdminAccessIndexRoute
   '/admin/friend-links': typeof AdminFriendLinksIndexRoute
@@ -935,6 +959,7 @@ export interface FileRoutesById {
   '/moments/feed.json': typeof MomentsFeedDotjsonRoute
   '/moments/rss.xml': typeof MomentsRssDotxmlRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
+  '/v1/models': typeof V1ModelsRoute
   '/_public/': typeof PublicIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/_public/_auth/forgot-password': typeof PublicAuthForgotPasswordRoute
@@ -962,6 +987,7 @@ export interface FileRoutesById {
   '/api/ai/chats': typeof ApiAiChatsRouteWithChildren
   '/api/ai/files': typeof ApiAiFilesRouteWithChildren
   '/api/ai/image': typeof ApiAiImageRoute
+  '/api/ai/keys': typeof ApiAiKeysRoute
   '/api/ai/quota': typeof ApiAiQuotaRoute
   '/api/ai/relay': typeof ApiAiRelayRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -977,6 +1003,7 @@ export interface FileRoutesById {
   '/api/shop/$': typeof ApiShopSplatRoute
   '/api/ssl/$': typeof ApiSslSplatRoute
   '/play/u/$slug': typeof PlayUSlugRoute
+  '/v1/chat/completions': typeof V1ChatCompletionsRoute
   '/_public/moments/': typeof PublicMomentsIndexRoute
   '/admin/access/': typeof AdminAccessIndexRoute
   '/admin/friend-links/': typeof AdminFriendLinksIndexRoute
@@ -1046,6 +1073,7 @@ export interface FileRouteTypes {
     | '/moments/feed.json'
     | '/moments/rss.xml'
     | '/oauth/authorize'
+    | '/v1/models'
     | '/admin/'
     | '/forgot-password'
     | '/login'
@@ -1072,6 +1100,7 @@ export interface FileRouteTypes {
     | '/api/ai/chats'
     | '/api/ai/files'
     | '/api/ai/image'
+    | '/api/ai/keys'
     | '/api/ai/quota'
     | '/api/ai/relay'
     | '/api/auth/$'
@@ -1087,6 +1116,7 @@ export interface FileRouteTypes {
     | '/api/shop/$'
     | '/api/ssl/$'
     | '/play/u/$slug'
+    | '/v1/chat/completions'
     | '/moments/'
     | '/admin/access/'
     | '/admin/friend-links/'
@@ -1150,6 +1180,7 @@ export interface FileRouteTypes {
     | '/moments/feed.json'
     | '/moments/rss.xml'
     | '/oauth/authorize'
+    | '/v1/models'
     | '/admin'
     | '/forgot-password'
     | '/login'
@@ -1176,6 +1207,7 @@ export interface FileRouteTypes {
     | '/api/ai/chats'
     | '/api/ai/files'
     | '/api/ai/image'
+    | '/api/ai/keys'
     | '/api/ai/quota'
     | '/api/ai/relay'
     | '/api/auth/$'
@@ -1191,6 +1223,7 @@ export interface FileRouteTypes {
     | '/api/shop/$'
     | '/api/ssl/$'
     | '/play/u/$slug'
+    | '/v1/chat/completions'
     | '/moments'
     | '/admin/access'
     | '/admin/friend-links'
@@ -1259,6 +1292,7 @@ export interface FileRouteTypes {
     | '/moments/feed.json'
     | '/moments/rss.xml'
     | '/oauth/authorize'
+    | '/v1/models'
     | '/_public/'
     | '/admin/'
     | '/_public/_auth/forgot-password'
@@ -1286,6 +1320,7 @@ export interface FileRouteTypes {
     | '/api/ai/chats'
     | '/api/ai/files'
     | '/api/ai/image'
+    | '/api/ai/keys'
     | '/api/ai/quota'
     | '/api/ai/relay'
     | '/api/auth/$'
@@ -1301,6 +1336,7 @@ export interface FileRouteTypes {
     | '/api/shop/$'
     | '/api/ssl/$'
     | '/play/u/$slug'
+    | '/v1/chat/completions'
     | '/_public/moments/'
     | '/admin/access/'
     | '/admin/friend-links/'
@@ -1336,11 +1372,13 @@ export interface RootRouteChildren {
   MomentsFeedDotjsonRoute: typeof MomentsFeedDotjsonRoute
   MomentsRssDotxmlRoute: typeof MomentsRssDotxmlRoute
   OauthAuthorizeRoute: typeof OauthAuthorizeRoute
+  V1ModelsRoute: typeof V1ModelsRoute
   ApiAdminOauthAppsRoute: typeof ApiAdminOauthAppsRoute
   ApiAiChatRoute: typeof ApiAiChatRoute
   ApiAiChatsRoute: typeof ApiAiChatsRouteWithChildren
   ApiAiFilesRoute: typeof ApiAiFilesRouteWithChildren
   ApiAiImageRoute: typeof ApiAiImageRoute
+  ApiAiKeysRoute: typeof ApiAiKeysRoute
   ApiAiQuotaRoute: typeof ApiAiQuotaRoute
   ApiAiRelayRoute: typeof ApiAiRelayRoute
   ApiBillingSplatRoute: typeof ApiBillingSplatRoute
@@ -1355,6 +1393,7 @@ export interface RootRouteChildren {
   ApiShopSplatRoute: typeof ApiShopSplatRoute
   ApiSslSplatRoute: typeof ApiSslSplatRoute
   PlayUSlugRoute: typeof PlayUSlugRoute
+  V1ChatCompletionsRoute: typeof V1ChatCompletionsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1758,6 +1797,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OauthAuthorizeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/v1/models': {
+      id: '/v1/models'
+      path: '/v1/models'
+      fullPath: '/v1/models'
+      preLoaderRoute: typeof V1ModelsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_public/_auth/forgot-password': {
       id: '/_public/_auth/forgot-password'
       path: '/forgot-password'
@@ -1975,6 +2021,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAiImageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ai/keys': {
+      id: '/api/ai/keys'
+      path: '/api/ai/keys'
+      fullPath: '/api/ai/keys'
+      preLoaderRoute: typeof ApiAiKeysRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/ai/quota': {
       id: '/api/ai/quota'
       path: '/api/ai/quota'
@@ -2078,6 +2131,13 @@ declare module '@tanstack/react-router' {
       path: '/play/u/$slug'
       fullPath: '/play/u/$slug'
       preLoaderRoute: typeof PlayUSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/v1/chat/completions': {
+      id: '/v1/chat/completions'
+      path: '/v1/chat/completions'
+      fullPath: '/v1/chat/completions'
+      preLoaderRoute: typeof V1ChatCompletionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/posts/edit/$id': {
@@ -2395,11 +2455,13 @@ const rootRouteChildren: RootRouteChildren = {
   MomentsFeedDotjsonRoute: MomentsFeedDotjsonRoute,
   MomentsRssDotxmlRoute: MomentsRssDotxmlRoute,
   OauthAuthorizeRoute: OauthAuthorizeRoute,
+  V1ModelsRoute: V1ModelsRoute,
   ApiAdminOauthAppsRoute: ApiAdminOauthAppsRoute,
   ApiAiChatRoute: ApiAiChatRoute,
   ApiAiChatsRoute: ApiAiChatsRouteWithChildren,
   ApiAiFilesRoute: ApiAiFilesRouteWithChildren,
   ApiAiImageRoute: ApiAiImageRoute,
+  ApiAiKeysRoute: ApiAiKeysRoute,
   ApiAiQuotaRoute: ApiAiQuotaRoute,
   ApiAiRelayRoute: ApiAiRelayRoute,
   ApiBillingSplatRoute: ApiBillingSplatRoute,
@@ -2414,6 +2476,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiShopSplatRoute: ApiShopSplatRoute,
   ApiSslSplatRoute: ApiSslSplatRoute,
   PlayUSlugRoute: PlayUSlugRoute,
+  V1ChatCompletionsRoute: V1ChatCompletionsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

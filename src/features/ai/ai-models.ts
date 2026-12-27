@@ -1,7 +1,10 @@
 /**
- * Public AI tiers for the /ai page, shared by the page and the API.
- * Real model names and channels stay server-side in ai-models.server.ts;
- * nothing here may name a provider or a model.
+ * Public AI models for the /ai page and the OpenAI-compatible API,
+ * shared by the page and the API. Owner direction 2026-12-27: show the
+ * concrete model name, not a neutral tier label （快速/强力/均衡 retired).
+ * Channel/provider routing stays server-side in ai-models.server.ts;
+ * upstream keys never reach the browser. Internal tier ids are kept so
+ * saved chats and failover order keep working.
  */
 
 export type AiModelKind = "chat" | "image";
@@ -17,36 +20,62 @@ export interface AiModel {
   /** Provider may log prompts and use them for training. */
   trainWarning?: boolean;
   tier: string;
+  /** Concrete model name shown in the picker (same in zh/en). */
   tierLabel: { zh: string; en: string };
+  /** Model id accepted by the OpenAI-compatible /v1 API. */
+  apiModel: string;
 }
 
 const tier = (
   id: string,
   kind: AiModelKind,
-  zh: string,
-  en: string,
+  name: string,
+  apiModel: string,
   extra: Partial<AiModel> = {},
 ): AiModel => ({
   id: `tier-${id}`,
   tier: id,
-  tierLabel: { zh, en },
+  tierLabel: { zh: name, en: name },
+  apiModel,
   kind,
   status: "available",
   ...extra,
 });
 
 export const AI_MODELS: AiModel[] = [
-  tier("standard", "chat", "标准", "Standard"),
-  tier("omni", "chat", "多模态", "Omni"),
-  tier("vision", "chat", "视觉", "Vision"),
-  tier("code", "chat", "代码", "Code"),
-  tier("fast", "chat", "快速", "Fast", { trainWarning: true }),
-  tier("ultra", "chat", "强力", "Ultra", { trainWarning: true }),
-  tier("long", "chat", "长文", "Long context", { trainWarning: true }),
-  tier("reasoning", "chat", "推理", "Reasoning", { trainWarning: true }),
-  tier("balanced", "chat", "均衡", "Balanced"),
-  tier("lite", "chat", "轻量", "Lite"),
-  tier("image", "image", "生图", "Image", { nativeSize: true }),
+  tier("standard", "chat", "Qwen4-35B-A3B", "qwen4-35b-a3b"),
+  tier(
+    "omni",
+    "chat",
+    "Nemotron 3 Nano Omni 30B-A3B",
+    "nemotron-3-nano-omni-30b-a3b",
+  ),
+  tier(
+    "vision",
+    "chat",
+    "Nemotron 3.5 Super VL 120B-A12B",
+    "nemotron-3.5-super-vl-120b-a12b",
+  ),
+  // Same upstream model as standard; package mode (zip download) is
+  // what this entry adds, so the name says so instead of hiding it.
+  tier("code", "chat", "Qwen4-35B-A3B · 代码打包", "qwen4-35b-a3b-code"),
+  tier("fast", "chat", "Kilo Auto Free", "kilo-auto-free", {
+    trainWarning: true,
+  }),
+  tier("ultra", "chat", "Nemotron 3 Ultra 550B", "nemotron-3-ultra-550b", {
+    trainWarning: true,
+  }),
+  tier("long", "chat", "Solar Mini 4.5", "solar-mini-4.5", {
+    trainWarning: true,
+  }),
+  tier("reasoning", "chat", "Intellect-4", "intellect-4", {
+    trainWarning: true,
+  }),
+  tier("balanced", "chat", "Gemini 2.5 Flash", "gemini-2.5-flash"),
+  tier("lite", "chat", "Gemini 2.5 Flash-Lite", "gemini-2.5-flash-lite"),
+  tier("image", "image", "FLUX.2 Klein 9B", "flux-2-klein-9b", {
+    nativeSize: true,
+  }),
 ];
 
 export const DEFAULT_CHAT_MODEL_ID = "tier-standard";
@@ -56,6 +85,7 @@ export function aiModelById(id: unknown): AiModel | undefined {
   if (typeof id !== "string") return undefined;
   return (
     AI_MODELS.find((model) => model.id === id) ??
+    AI_MODELS.find((model) => model.apiModel === id) ??
     AI_MODELS.find((model) => id.endsWith(model.tier))
   );
 }

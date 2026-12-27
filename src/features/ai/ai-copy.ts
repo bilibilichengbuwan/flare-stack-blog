@@ -4,7 +4,7 @@ export function aiCopy(locale: string) {
     return {
       title: "Free AI",
       intro:
-        "Chat, free for signed-in users. Pick a tier; replies show the tier that answered. Image generation lives on the Draw page.",
+        "Chat, free for signed-in users. Pick a model; replies show the model that answered. Image generation lives on the Draw page.",
       chatTab: "Chat",
       imageTab: "Image",
       chatPlaceholder: "Send a message…",
@@ -58,7 +58,7 @@ export function aiCopy(locale: string) {
       packageIncomplete: "Not packaged (incomplete):",
       incompleteNote:
         "This reply may be incomplete (cut off). Ask it to continue, or regenerate.",
-      switchedNote: "Switched to an available tier automatically",
+      switchedNote: "Switched to an available model automatically",
       filesNote: "Package expires in 5 hours",
       quotaLeft: "left",
       loginRequired: "Sign in to use chat. The model plaza stays public.",
@@ -74,7 +74,7 @@ export function aiCopy(locale: string) {
   return {
     title: "免费 AI",
     intro:
-      "在线对话，登录后免费使用。选一个档位就行，回复下面标实际用的档位，忙不过来会自动降级。画图在「AI 画图」页。",
+      "在线对话，登录后免费使用。选一个模型就行，回复下面标实际用的模型，忙不过来会自动切换。画图在「AI 画图」页。",
     chatTab: "对话",
     imageTab: "生图",
     chatPlaceholder: "发消息…",
@@ -126,7 +126,7 @@ export function aiCopy(locale: string) {
     packageExpired: "文件包已过期（只保留 5 小时），让我重新生成一份。",
     packageIncomplete: "未打包（没生成完整）：",
     incompleteNote: "这条回复可能没生成完整（被截断了），让它继续或重新生成。",
-    switchedNote: "已自动切换到可用档位",
+    switchedNote: "已自动切换到可用模型",
     filesNote: "文件包 5 小时后过期",
     quotaLeft: "剩余",
     loginRequired: "登录后才能用对话，模型广场可以先逛。",

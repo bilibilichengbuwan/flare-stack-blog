@@ -29,12 +29,13 @@ import {
 /**
  * Free AI for visitors: chat + image generation.
  *
- * Channels are NVIDIA, Google and Kilo only. Kilo free models run keyless
- * today; NVIDIA (`NVIDIA_API_KEY`) and Google (`GOOGLE_AI_API_KEY`) join
- * when their secrets are set. Fallback stays inside these three channels
- * and the response names the model that actually answered. One owner-
- * approved exception (2026-12-20): image generation only, as a last
- * resort after NVIDIA and Google, may use an anonymous free image source
+ * Channels are NVIDIA, Google, Kilo and Cloudflare Workers AI only. Kilo
+ * free models run keyless today; NVIDIA (`NVIDIA_API_KEY`) and Google
+ * (`GOOGLE_AI_API_KEY`) join when their secrets are set, and Workers AI
+ * rides the `AI` binding's daily free Neuron allocation. Fallback stays
+ * inside these channels and the response names the tier that answered.
+ * One owner-approved exception (2026-12-20): image generation only, as a
+ * last resort after the named channels, may use an anonymous free source
  * whose corner logo is cropped off on the Europe server before the image
  * reaches the user; its name never appears in any response or bundle.
  *
@@ -53,7 +54,8 @@ import {
 const NVIDIA_CHAT_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 // Same model the 欲蓝浏览器 Worker runs: free endpoint, good Chinese.
 const NVIDIA_CHAT_MODEL = "qwen/qwen4-35b-a3b";
-const NVIDIA_IMAGE_MODEL = "black-forest-labs/flux.2-klein-4b";
+const CF_IMAGE_MODEL = "@cf/black-forest-labs/flux-2-klein-9b";
+const CF_IMAGE_FALLBACK_MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
 
 const CHAT_LIMITS = {
   bodyBytes: 32 * 1024,
@@ -1225,28 +1227,63 @@ async function englishImagePrompt(
   return { prompt, cost };
 }
 
+/**
+ * NVIDIA image models, strongest first, each with the sampling settings
+ * it actually needs. The old chain sent `steps: 4` to every model: only
+ * the distilled Klein accepts that, the rest (minimum 5 steps, defaults
+ * 28-50) errored or returned mush, so the weakest model always won.
+ */
+const NVIDIA_IMAGE_MODELS: Array<{
+  model: string;
+  steps: number;
+  cfgScale: number;
+  /** SD family takes aspect_ratio instead of width/height. */
+  aspectRatio?: boolean;
+  mode?: string;
+}> = [
+  { model: "qwen/qwen-image", steps: 40, cfgScale: 4 },
+  {
+    model: "black-forest-labs/flux.1-dev",
+    steps: 28,
+    cfgScale: 3.5,
+    mode: "base",
+  },
+  {
+    model: "stabilityai/stable-diffusion-3.5-large",
+    steps: 28,
+    cfgScale: 4,
+    aspectRatio: true,
+  },
+];
+
 async function nvidiaImage(
   apiKey: string,
   prompt: string,
   width: number,
   height: number,
-  model: string = NVIDIA_IMAGE_MODEL,
+  spec: (typeof NVIDIA_IMAGE_MODELS)[number],
 ): Promise<string> {
-  const response = await fetch(`https://ai.api.nvidia.com/v1/genai/${model}`, {
-    method: "POST",
-    signal: AbortSignal.timeout(90_000),
-    headers: {
-      "content-type": "application/json",
-      accept: "application/json",
-      authorization: `Bearer ${apiKey}`,
+  const aspect = width === height ? "1:1" : width < height ? "2:3" : "3:2";
+  const response = await fetch(
+    `https://ai.api.nvidia.com/v1/genai/${spec.model}`,
+    {
+      method: "POST",
+      signal: AbortSignal.timeout(180_000),
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json",
+        authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        prompt,
+        steps: spec.steps,
+        cfg_scale: spec.cfgScale,
+        seed: 0,
+        ...(spec.mode ? { mode: spec.mode } : {}),
+        ...(spec.aspectRatio ? { aspect_ratio: aspect } : { width, height }),
+      }),
     },
-    body: JSON.stringify({
-      prompt,
-      width,
-      height,
-      steps: 4,
-    }),
-  });
+  );
   if (!response.ok) throw new Error(`nvidia http ${response.status}`);
   const data = (await response.json()) as {
     artifacts?: Array<{ base64?: unknown; finishReason?: unknown }>;
@@ -1262,6 +1299,51 @@ async function nvidiaImage(
     throw new Error("nvidia empty or black image");
   }
   return base64;
+}
+
+/**
+ * Cloudflare Workers AI image generation via the `AI` binding. FLUX.2
+ * Klein 9B first: ~1,364 Neurons per megapixel against the 10,000/day
+ * free allocation (about 7 images), then the chain falls through to
+ * NVIDIA's strong models, and Klein 4B (~104 Neurons/MP, ~95/day) is
+ * the late fallback. The FLUX.2 family takes multipart form input even
+ * for a bare prompt; the binding wants it as a stream + content type.
+ * Returns a data URL.
+ */
+async function cloudflareImage(
+  env: Env,
+  prompt: string,
+  width: number,
+  height: number,
+  model: string,
+): Promise<string> {
+  const ai = (env as Env & { AI?: Ai }).AI;
+  if (!ai) throw new Error("workers ai binding missing");
+  const form = new FormData();
+  form.append("prompt", prompt);
+  form.append("width", String(width));
+  form.append("height", String(height));
+  const formRequest = new Request("http://dummy", {
+    method: "POST",
+    body: form,
+  });
+  const run = ai.run(model as never, {
+    multipart: {
+      body: formRequest.body,
+      contentType:
+        formRequest.headers.get("content-type") ?? "multipart/form-data",
+    },
+  } as never) as Promise<{ image?: unknown }>;
+  const result = await Promise.race([
+    run,
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error("workers ai timeout")), 120_000),
+    ),
+  ]);
+  if (typeof result.image !== "string" || result.image.length < 8000) {
+    throw new Error("workers ai empty image");
+  }
+  return `data:image/jpeg;base64,${result.image}`;
 }
 
 /** Google image generation fallback. Returns a data URL. */
@@ -1405,33 +1487,52 @@ export async function handleAiImage(
 
   const apiKey = serverEnv(env).NVIDIA_API_KEY;
   try {
-    // NVIDIA first; its upstream filter currently returns black images
-    // (CONTENT_FILTERED) for everything, so fall back to the Google
-    // image model instead of handing the user a black square, and
-    // finally to the cleaned anonymous fallback (see fallbackImage).
+    // Strongest free source first: Workers AI FLUX.2 Klein 9B on the
+    // daily free Neuron allocation, then NVIDIA's strong models with
+    // proper sampling settings, then Workers AI Klein 4B (cheap enough
+    // to run ~95/day), then Google, and finally the cleaned anonymous
+    // fallback (see fallbackImage). Any failure just moves down the
+    // chain; all failing settles minimum charge + plain 429 below.
     let image: string | null = null;
-    let source = NVIDIA_IMAGE_MODEL;
+    let source = CF_IMAGE_MODEL;
     const errors: string[] = [];
-    const nvidiaModels = [
-      NVIDIA_IMAGE_MODEL,
-      "qwen/qwen-image",
-      "stabilityai/stable-diffusion-3.5-large",
-      "black-forest-labs/flux-3-image-klein",
-      "baidu/ernie-image",
-    ];
-    for (const model of nvidiaModels) {
-      if (!apiKey) break;
+    try {
+      image = await cloudflareImage(
+        env,
+        imagePrompt,
+        size.width,
+        size.height,
+        CF_IMAGE_MODEL,
+      );
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : "image error");
+    }
+    for (const spec of NVIDIA_IMAGE_MODELS) {
+      if (image || !apiKey) break;
       try {
         const base64 = await nvidiaImage(
           apiKey,
           imagePrompt,
           size.width,
           size.height,
-          model,
+          spec,
         );
         image = `data:image/jpeg;base64,${base64}`;
-        source = model;
-        break;
+        source = spec.model;
+      } catch (error) {
+        errors.push(error instanceof Error ? error.message : "image error");
+      }
+    }
+    if (!image) {
+      try {
+        image = await cloudflareImage(
+          env,
+          imagePrompt,
+          size.width,
+          size.height,
+          CF_IMAGE_FALLBACK_MODEL,
+        );
+        source = CF_IMAGE_FALLBACK_MODEL;
       } catch (error) {
         errors.push(error instanceof Error ? error.message : "image error");
       }

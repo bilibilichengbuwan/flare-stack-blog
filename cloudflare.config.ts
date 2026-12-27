@@ -62,6 +62,8 @@ export default defineConfig((ctx) => {
         QUEUE: bindings.queue({ name: queueName }),
         // Resizes public images in the Worker; billed per unique transform.
         IMAGES: bindings.images(),
+        // Workers AI image generation (/draw); daily free Neuron allocation.
+        AI: bindings.ai(),
       },
       // Durable Objects are reached through `exports` from `cloudflare:workers`,
       // so they need no binding. Once deployed this way, rolling back to a

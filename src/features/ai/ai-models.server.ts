@@ -1,10 +1,10 @@
 /**
  * Server-only tier -> provider/model mapping. Never import from client
  * code: real model names and channels must not reach the browser.
- * Channels are NVIDIA, Google and Kilo only.
+ * Channels are NVIDIA, Google, Kilo and Cloudflare Workers AI only.
  */
 export interface AiTierRoute {
-  provider: "nvidia" | "google" | "kilo";
+  provider: "nvidia" | "google" | "kilo" | "cloudflare";
   model: string;
 }
 
@@ -32,8 +32,8 @@ export const AI_TIER_ROUTES: Record<string, AiTierRoute> = {
   "tier-balanced": { provider: "google", model: "gemini-2.5-flash" },
   "tier-lite": { provider: "google", model: "gemini-2.5-flash-lite" },
   "tier-image": {
-    provider: "nvidia",
-    model: "black-forest-labs/flux.2-klein-4b",
+    provider: "cloudflare",
+    model: "@cf/black-forest-labs/flux-2-klein-9b",
   },
 };
 

@@ -22,7 +22,7 @@
   "hosting_title": "Free Hosting",
   "hosting_desc": "Free PHP hosting: upload HTML/PHP sites with MySQL and custom domains.",
   "ssl_title": "Free SSL Certificates",
-  "ssl_desc": "Free Let's Encrypt / ZeroSSL certificates with wildcard support. Apply, download and renew with your blog account.",
+  "ssl_desc": "Free Let's Encrypt certificates with wildcard support. Apply, download and renew with your blog account.",
   "hosting_status_title": "Hosting server status",
   "hosting_status_desc": "Live check: is the free-hosting Europe server online?",
   "ai_title": "Free AI",

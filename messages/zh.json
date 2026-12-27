@@ -22,7 +22,7 @@
   "hosting_title": "免费主机",
   "hosting_desc": "免费 PHP 主机：上传 HTML/PHP 站点，带 MySQL，可绑自己的域名。",
   "ssl_title": "免费 SSL 证书",
-  "ssl_desc": "免费申请 Let's Encrypt / ZeroSSL 证书，支持通配符，博客账号登录即可申请、下载和续期。",
+  "ssl_desc": "免费申请 Let's Encrypt 证书，支持通配符，博客账号登录即可申请、下载和续期。",
   "hosting_status_title": "托管服务器检测",
   "hosting_status_desc": "免费主机的欧洲服务器是否在线，实时检测。",
   "ai_title": "免费 AI",

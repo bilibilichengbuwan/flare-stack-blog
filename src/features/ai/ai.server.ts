@@ -333,6 +333,7 @@ async function cbwChat(
   env: Env,
   messages: ChatMessage[],
   options: ChatCallOptions = {},
+  model = "cbw-1-0.6b",
 ): Promise<{
   reply: string;
   model: string;
@@ -355,7 +356,8 @@ async function cbwChat(
     },
     body: JSON.stringify({
       // Identity guard: without it the fine-tune calls itself Qwen.
-      messages: withCbwIdentity(messages),
+      messages: withCbwIdentity(messages, model),
+      model,
       maxTokens: Math.min(options.maxTokens ?? 512, 512),
       temperature: options.temperature ?? 0.6,
     }),
@@ -368,14 +370,20 @@ async function cbwChat(
     }>;
     usage?: { total_tokens?: unknown };
   };
-  const text = data.choices?.[0]?.message?.content;
-  if (typeof text !== "string" || !text.trim()) {
+  // Yusea-v1-Flash (R1-distill base) may return the whole answer in
+  // reasoning_content with content empty; promote it as the reply.
+  const rawText = data.choices?.[0]?.message?.content;
+  const text =
+    typeof rawText === "string" && rawText.trim()
+      ? rawText
+      : extractReasoning(data.choices?.[0]?.message, "");
+  if (!text || !text.trim()) {
     throw new Error("cbw empty reply");
   }
   return {
     reply: text,
     reasoning: extractReasoning(data.choices?.[0]?.message, text),
-    model: "cbw-1-0.6b",
+    model,
     usage:
       typeof data.usage?.total_tokens === "number"
         ? data.usage.total_tokens
@@ -1300,7 +1308,8 @@ async function runAiChat(
     "tier-reasoning",
     "tier-vision",
     "tier-code",
-    // Own 0.6B last: only picked explicitly or as final fallback.
+    // Own models last: only picked explicitly or as final fallback.
+    "tier-yusea-flash",
     "tier-cbw",
   ];
   const seenRoutes = new Set<string>();
@@ -1432,11 +1441,16 @@ async function runAiChat(
         !route
           ? Promise.resolve(null)
           : route.provider === "cbw"
-            ? cbwChat(env, msgs, {
-                timeoutMs,
-                maxTokens: reqMaxTokens,
-                temperature: reqTemperature,
-              })
+            ? cbwChat(
+                env,
+                msgs,
+                {
+                  timeoutMs,
+                  maxTokens: reqMaxTokens,
+                  temperature: reqTemperature,
+                },
+                route.model,
+              )
             : route.provider === "kilo" || route.provider === "blockrun"
               ? openAiChat(
                   route.provider === "kilo" ? KILO_CHAT_URL : BLOCKRUN_CHAT_URL,

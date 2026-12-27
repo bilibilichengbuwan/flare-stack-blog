@@ -41,6 +41,8 @@ export const AI_TIER_ROUTES: Record<string, AiTierRoute> = {
   // Self-hosted on Altare (llama-server, GGUF Q4) via the hosting
   // origin's authenticated admin channel; no public model port.
   "tier-cbw": { provider: "cbw", model: "cbw-1-0.6b" },
+  // Same self-hosted channel, second llama-server (GGUF Q3).
+  "tier-yusea-flash": { provider: "cbw", model: "Yusea-v1-Flash" },
   "tier-image": {
     provider: "cloudflare",
     model: "@cf/black-forest-labs/flux-2-klein-9b",
@@ -49,7 +51,7 @@ export const AI_TIER_ROUTES: Record<string, AiTierRoute> = {
 
 /**
  * Identity for the owner's own cbw models (cbw-1-0.6b now,
- * cbw-v1-Flash later): the small fine-tune still introduces itself
+ * Yusea-v1-Flash now): the small fine-tune still introduces itself
  * as its base model when asked (owner report 2026-12-27), so every
  * cbw call carries this as (part of) the system prompt.
  *
@@ -69,7 +71,7 @@ export const CBW_IDENTITY_SYSTEM = cbwIdentitySystem();
  * Merge the identity into the first system message, or prepend one
  * when the conversation has none. Other messages are untouched and
  * the input array is not mutated. Pass the display name when a
- * later cbw model (e.g. cbw-v1-Flash) reuses this injection.
+ * later cbw model (e.g. Yusea-v1-Flash) reuses this injection.
  */
 export function withCbwIdentity<T extends { role: string; content: string }>(
   messages: T[],

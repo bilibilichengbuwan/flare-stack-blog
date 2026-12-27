@@ -79,6 +79,12 @@ export const AI_MODELS: AiModel[] = [
   // self-hosted on the Europe server; small and slow by design.
   // Limited-time free (2026-12-27): no quota charge, picker says so.
   tier("cbw", "chat", "cbw-1-0.6b", "cbw-1-0.6b", { free: true }),
+  // Yusea-v1-Flash: owner's 1.5B code/UI fine-tune (new models carry
+  // the Yusea name; cbw stays for the older ones). Self-hosted GGUF
+  // Q3, limited-time free like cbw-1-0.6b (owner direction 2026-12-27).
+  tier("yusea-flash", "chat", "Yusea-v1-Flash", "yusea-v1-flash", {
+    free: true,
+  }),
   tier("image", "image", "FLUX.2 Klein 9B", "flux-2-klein-9b", {
     nativeSize: true,
   }),

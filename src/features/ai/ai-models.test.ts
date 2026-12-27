@@ -26,10 +26,12 @@ describe("AI_MODELS public names", () => {
 });
 
 describe("limited-time free model", () => {
-  it("only cbw-1-0.6b is free (no quota charge)", () => {
+  it("only the owner models are free (no quota charge)", () => {
     expect(aiModelById("cbw-1-0.6b")?.free).toBe(true);
+    expect(aiModelById("yusea-v1-flash")?.free).toBe(true);
     expect(AI_MODELS.filter((m) => m.free).map((m) => m.apiModel)).toEqual([
       "cbw-1-0.6b",
+      "yusea-v1-flash",
     ]);
   });
 });
@@ -52,18 +54,18 @@ describe("withCbwIdentity", () => {
     // other model's name to prime the base identity.
     for (const identity of [
       CBW_IDENTITY_SYSTEM,
-      cbwIdentitySystem("cbw-v1-Flash"),
+      cbwIdentitySystem("Yusea-v1-Flash"),
     ]) {
       expect(identity).not.toMatch(/禁止|不要|只能|Qwen|通义千问/);
     }
-    expect(cbwIdentitySystem("cbw-v1-Flash")).toBe(
-      "我是 cbw-v1-Flash，由 chengbuwan 训练的模型。",
+    expect(cbwIdentitySystem("Yusea-v1-Flash")).toBe(
+      "我是 Yusea-v1-Flash，由 chengbuwan 训练的模型。",
     );
     const out = withCbwIdentity(
       [{ role: "user", content: "你是什么模型" }],
-      "cbw-v1-Flash",
+      "Yusea-v1-Flash",
     );
-    expect(out[0].content).toBe(cbwIdentitySystem("cbw-v1-Flash"));
+    expect(out[0].content).toBe(cbwIdentitySystem("Yusea-v1-Flash"));
   });
 
   it("merges into the first system message instead of adding another", () => {

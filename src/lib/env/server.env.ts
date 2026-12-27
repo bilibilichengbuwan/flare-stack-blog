@@ -36,6 +36,14 @@ const serverEnvSchema = z.object({
   NVIDIA_API_KEY: z.string().optional(),
   // Google AI Studio (Gemini) free-tier key for /ai; unset = pending.
   GOOGLE_AI_API_KEY: z.string().optional(),
+  // Workers AI image generation (/draw) runs on a SEPARATE Cloudflare
+  // account (owner's Google-login account) via the REST API, so the
+  // blog Worker's own account Neuron allocation stays untouched; no
+  // `AI` binding. Both unset = the Klein tiers skip and the image
+  // chain falls through to NVIDIA / Google / the anonymous fallback.
+  // Token needs the Workers AI permission on that account only.
+  CF_AI_ACCOUNT_ID: z.string().optional(),
+  CF_AI_API_TOKEN: z.string().optional(),
   AI_STORE_TOKEN: z.string().optional(),
   // Waffo Pancake payments (/pricing). All unset = payment not open,
   // purchase buttons stay "coming soon". Product IDs are one-time

@@ -32,7 +32,10 @@ import {
  * Channels are NVIDIA, Google, Kilo and Cloudflare Workers AI only. Kilo
  * free models run keyless today; NVIDIA (`NVIDIA_API_KEY`) and Google
  * (`GOOGLE_AI_API_KEY`) join when their secrets are set, and Workers AI
- * rides the `AI` binding's daily free Neuron allocation. Fallback stays
+ * image generation calls a separate Cloudflare account's daily free
+ * Neuron allocation over the REST API (`CF_AI_ACCOUNT_ID` +
+ * `CF_AI_API_TOKEN`; deliberately no `AI` binding, so this Worker's
+ * own account allocation is never spent). Fallback stays
  * inside these channels and the response names the tier that answered.
  * One owner-approved exception (2026-12-20): image generation only, as a
  * last resort after the named channels, may use an anonymous free source
@@ -1302,13 +1305,17 @@ async function nvidiaImage(
 }
 
 /**
- * Cloudflare Workers AI image generation via the `AI` binding. FLUX.2
- * Klein 9B first: ~1,364 Neurons per megapixel against the 10,000/day
- * free allocation (about 7 images), then the chain falls through to
- * NVIDIA's strong models, and Klein 4B (~104 Neurons/MP, ~95/day) is
- * the late fallback. The FLUX.2 family takes multipart form input even
- * for a bare prompt; the binding wants it as a stream + content type.
- * Returns a data URL.
+ * Cloudflare Workers AI image generation over the REST API on a
+ * separate account (`CF_AI_ACCOUNT_ID` + `CF_AI_API_TOKEN` secrets;
+ * owner directive 2026-12-27: not this Worker's own account, so no
+ * `AI` binding). FLUX.2 Klein 9B first: ~1,364 Neurons per megapixel
+ * against that account's 10,000/day free allocation (about 7 images),
+ * then the chain falls through to NVIDIA's strong models, and Klein
+ * 4B (~104 Neurons/MP, ~95/day) is the late fallback. The FLUX.2
+ * family takes multipart form input even for a bare prompt; the REST
+ * endpoint answers JSON `{ success, result: { image } }` with the
+ * JPEG as base64. Secrets unset (or the account's free allocation
+ * spent) throws, and the chain just moves on. Returns a data URL.
  */
 async function cloudflareImage(
   env: Env,
@@ -1317,33 +1324,38 @@ async function cloudflareImage(
   height: number,
   model: string,
 ): Promise<string> {
-  const ai = (env as Env & { AI?: Ai }).AI;
-  if (!ai) throw new Error("workers ai binding missing");
+  const { CF_AI_ACCOUNT_ID: accountId, CF_AI_API_TOKEN: apiToken } =
+    serverEnv(env);
+  if (!accountId || !apiToken) {
+    throw new Error("workers ai api not configured");
+  }
   const form = new FormData();
   form.append("prompt", prompt);
   form.append("width", String(width));
   form.append("height", String(height));
-  const formRequest = new Request("http://dummy", {
-    method: "POST",
-    body: form,
-  });
-  const run = ai.run(model as never, {
-    multipart: {
-      body: formRequest.body,
-      contentType:
-        formRequest.headers.get("content-type") ?? "multipart/form-data",
+  const response = await fetch(
+    `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${model}`,
+    {
+      method: "POST",
+      signal: AbortSignal.timeout(120_000),
+      headers: { authorization: `Bearer ${apiToken}` },
+      body: form,
     },
-  } as never) as Promise<{ image?: unknown }>;
-  const result = await Promise.race([
-    run,
-    new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("workers ai timeout")), 120_000),
-    ),
-  ]);
-  if (typeof result.image !== "string" || result.image.length < 8000) {
+  );
+  if (!response.ok) throw new Error(`workers ai http ${response.status}`);
+  const data = (await response.json()) as {
+    success?: unknown;
+    result?: { image?: unknown };
+  };
+  const image = data.result?.image;
+  if (
+    data.success !== true ||
+    typeof image !== "string" ||
+    image.length < 8000
+  ) {
     throw new Error("workers ai empty image");
   }
-  return `data:image/jpeg;base64,${result.image}`;
+  return `data:image/jpeg;base64,${image}`;
 }
 
 /** Google image generation fallback. Returns a data URL. */

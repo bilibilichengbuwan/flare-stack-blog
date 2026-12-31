@@ -250,8 +250,11 @@
    frost, so long lists of quiet text read over the banner. */
 .ethereal-panel {
   position: absolute;
-  top: calc(100% + 0.5rem);
-  right: 0;
+  /* Panel is a sibling of the bar (see navbar.tsx): sit under it,
+     aligned to the bar's right edge. */
+  top: calc(0.75rem + 3.75rem + 0.5rem);
+  right: var(--ethereal-page-inset);
+  pointer-events: auto;
   width: min(22rem, calc(100vw - 2 * var(--ethereal-gutter)));
   max-height: calc(100svh - 6rem);
   overflow-y: auto;
@@ -283,6 +286,7 @@
     left: 0;
     right: auto;
     width: min(18rem, 82vw);
+    height: 100dvh;
     max-height: none;
     padding: max(1rem, env(safe-area-inset-top)) 0.75rem
       max(1rem, env(safe-area-inset-bottom));

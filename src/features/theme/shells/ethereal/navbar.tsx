@@ -246,23 +246,27 @@ export function Navbar({
           </div>
         ) : null}
 
-        {present ? (
-          <div
-            {...panelProps}
-            id={PANEL_ID}
-            className="ethereal-panel fuwari-popover-motion"
-          >
-            <MobileMenu
-              navOptions={navOptions}
-              user={user}
-              isLoading={isLoading}
-              logout={logout}
-              mobile={mobile}
-              onClose={close}
-            />
-          </div>
-        ) : null}
       </div>
+
+      {/* Panel lives outside the bar: the bar's backdrop-filter would
+          otherwise become the containing block for the fixed drawer,
+          pinning it to the bar instead of the viewport's left edge. */}
+      {present ? (
+        <div
+          {...panelProps}
+          id={PANEL_ID}
+          className="ethereal-panel fuwari-popover-motion"
+        >
+          <MobileMenu
+            navOptions={navOptions}
+            user={user}
+            isLoading={isLoading}
+            logout={logout}
+            mobile={mobile}
+            onClose={close}
+          />
+        </div>
+      ) : null}
     </header>
   );
 }

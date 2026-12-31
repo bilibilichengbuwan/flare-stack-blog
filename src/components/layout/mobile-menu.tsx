@@ -31,6 +31,8 @@ interface MobileMenuProps {
   isLoading?: boolean;
   /** What leads a navigation entry's row, such as its icon. */
   lead?: (option: NavOption) => ReactNode;
+  /** The shell draws its own account footer (the Ethereal drawer). */
+  hideAccount?: boolean;
 }
 
 /** A link of the navigation as a row: its name, and a mark at the end. */
@@ -150,6 +152,7 @@ export function MobileMenu({
   mobile,
   isLoading,
   lead,
+  hideAccount,
 }: MobileMenuProps) {
   const groupId = useId();
   const { colourSchemePreference } = useColourScheme();
@@ -201,14 +204,16 @@ export function MobileMenu({
           )}
         </nav>
       )}
-      <div className="public-menu-account">
-        <AccountRows
-          user={user}
-          isLoading={isLoading}
-          logout={logout}
-          onClose={onClose}
-        />
-      </div>
+      {!hideAccount && (
+        <div className="public-menu-account">
+          <AccountRows
+            user={user}
+            isLoading={isLoading}
+            logout={logout}
+            onClose={onClose}
+          />
+        </div>
+      )}
       {mobile && (
         <div className="public-menu-preferences">
           <ColourSchemeToggle

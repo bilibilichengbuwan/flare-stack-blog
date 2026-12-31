@@ -31,6 +31,7 @@ export type NavOption = NavLinkOption | NavGroupOption;
 
 export interface UserInfo {
   name: string;
+  email?: string | null;
   image?: string | null;
   role?: string | null;
 }

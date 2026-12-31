@@ -1,5 +1,14 @@
 import { Link, useLocation, useRouteContext } from "@tanstack/react-router";
-import { Home, Menu, Palette, Search, UserIcon, X } from "lucide-react";
+import {
+  Home,
+  LogOut,
+  Palette,
+  PanelLeft,
+  Search,
+  Settings,
+  UserIcon,
+  X,
+} from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ColourSchemeToggle } from "@/components/common/colour-scheme-toggle";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
@@ -87,6 +96,7 @@ export function Navbar({
   const pathname = useLocation({ select: (location) => location.pathname });
   const [scrolled, setScrolled] = useState(false);
   const [styleOpen, setStyleOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const styleTriggerRef = useRef<HTMLButtonElement>(null);
   const stylePanelRef = useRef<HTMLDivElement>(null);
   const { open, mobile, present, toggle, close, panelProps } =
@@ -137,6 +147,21 @@ export function Navbar({
       data-brand={siteConfig.brandMark}
     >
       <div className="ethereal-bar">
+        {/* Compact widths: the sidebar trigger sits at the bar's left
+            edge, as the reference portal draws it; the brand follows. */}
+        <IconButton
+          size="lg"
+          className="ethereal-tool ethereal-menu-trigger"
+          label={open && mobile ? m.common_close() : m.common_open_menu()}
+          aria-expanded={open && mobile}
+          aria-controls={PANEL_ID}
+          onClick={(event) => {
+            setStyleOpen(false);
+            toggle(event.currentTarget, true);
+          }}
+        >
+          <PanelLeft size={19} strokeWidth={1.75} />
+        </IconButton>
         <Link to="/" className="ethereal-brand" title={siteConfig.title}>
           <BrandMark />
           <span>{siteConfig.title}</span>
@@ -215,22 +240,6 @@ export function Navbar({
               )}
             </IconButton>
           </div>
-          <IconButton
-            size="lg"
-            className="ethereal-tool ethereal-menu-trigger"
-            label={open && mobile ? m.common_close() : m.common_open_menu()}
-            aria-expanded={open && mobile}
-            aria-controls={PANEL_ID}
-            onClick={(event) => {
-              setStyleOpen(false);
-              toggle(event.currentTarget, true);
-            }}
-          >
-            <span className="ethereal-burger" data-open={open && mobile}>
-              <Menu size={18} strokeWidth={1.75} />
-              <X size={18} strokeWidth={1.75} />
-            </span>
-          </IconButton>
         </div>
 
         {styleOpen ? (
@@ -251,20 +260,133 @@ export function Navbar({
       {/* Panel lives outside the bar: the bar's backdrop-filter would
           otherwise become the containing block for the fixed drawer,
           pinning it to the bar instead of the viewport's left edge. */}
+      {present && mobile ? (
+        <div
+          className="ethereal-drawer-scrim"
+          data-state={open ? "open" : "closing"}
+          aria-hidden="true"
+          onClick={close}
+        />
+      ) : null}
       {present ? (
         <div
           {...panelProps}
           id={PANEL_ID}
           className="ethereal-panel fuwari-popover-motion"
         >
-          <MobileMenu
-            navOptions={navOptions}
-            user={user}
-            isLoading={isLoading}
-            logout={logout}
-            mobile={mobile}
-            onClose={close}
-          />
+          {mobile ? (
+            <>
+              <div className="ethereal-drawer-head">
+                <Link
+                  to="/"
+                  className="ethereal-drawer-logo"
+                  title={siteConfig.title}
+                  onClick={close}
+                >
+                  <BrandMark />
+                </Link>
+                <Link
+                  to="/search"
+                  className="ethereal-drawer-search"
+                  onClick={close}
+                >
+                  <Search size={17} strokeWidth={1.75} />
+                  <span>{m.nav_search()}</span>
+                </Link>
+                <button
+                  type="button"
+                  className="ethereal-drawer-close"
+                  aria-label={m.common_close()}
+                  onClick={close}
+                >
+                  <X size={19} strokeWidth={1.75} />
+                </button>
+              </div>
+              <div className="ethereal-drawer-scroll">
+                <MobileMenu
+                  navOptions={navOptions}
+                  user={user}
+                  isLoading={isLoading}
+                  logout={logout}
+                  mobile={mobile}
+                  onClose={close}
+                  hideAccount
+                />
+              </div>
+              <div className="ethereal-drawer-account">
+                {isLoading ? (
+                  <Skeleton className="h-10 w-full" />
+                ) : user ? (
+                  <>
+                    <Link
+                      to="/profile"
+                      className="ethereal-drawer-identity"
+                      onClick={close}
+                    >
+                      {user.image ? (
+                        <img src={user.image} alt="" />
+                      ) : (
+                        <span className="ethereal-drawer-avatar">
+                          <UserIcon size={18} strokeWidth={1.75} />
+                        </span>
+                      )}
+                      <span className="ethereal-drawer-who">
+                        <span>{user.name}</span>
+                        {user.email ? <small>{user.email}</small> : null}
+                      </span>
+                    </Link>
+                    {user.role === "admin" ? (
+                      <Link
+                        to="/admin"
+                        className="ethereal-drawer-action"
+                        aria-label={m.profile_admin_dashboard_fuwari()}
+                        title={m.profile_admin_dashboard_fuwari()}
+                        onClick={close}
+                      >
+                        <Settings size={18} strokeWidth={1.75} />
+                      </Link>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="ethereal-drawer-action"
+                      aria-label={m.profile_logout_fuwari()}
+                      title={m.profile_logout_fuwari()}
+                      disabled={loggingOut}
+                      onClick={async () => {
+                        setLoggingOut(true);
+                        try {
+                          await logout();
+                          close();
+                        } finally {
+                          setLoggingOut(false);
+                        }
+                      }}
+                    >
+                      <LogOut size={18} strokeWidth={1.75} />
+                    </button>
+                  </>
+                ) : (
+                  <Link
+                    to="/login"
+                    className="ethereal-drawer-login"
+                    onClick={close}
+                  >
+                    <UserIcon size={18} strokeWidth={1.75} />
+                    {m.nav_login_register()}
+                  </Link>
+                )}
+              </div>
+            </>
+          ) : (
+            <MobileMenu
+              navOptions={navOptions}
+              user={user}
+              isLoading={isLoading}
+              logout={logout}
+              mobile={mobile}
+              onClose={close}
+            />
+          )}
         </div>
       ) : null}
     </header>

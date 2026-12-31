@@ -78,6 +78,11 @@ export function useMenuPanel(
       setOpen((value) => !value);
     },
     close: () => setOpen(false),
+    /** Opens the panel without a button (edge-swipe gesture). */
+    openPanel: (compact: boolean) => {
+      setMobile(compact);
+      setOpen(true);
+    },
     /** For the panel element; add its id and classes. */
     panelProps: {
       ref: panelRef,

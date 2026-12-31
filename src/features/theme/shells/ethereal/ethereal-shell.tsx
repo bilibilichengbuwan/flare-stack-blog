@@ -27,7 +27,6 @@ import type {
 } from "@/features/theme/theme-shell";
 import { useReducedMotion } from "@/hooks/use-motion";
 import { Hero } from "./hero";
-import { MobileDock } from "./mobile-dock";
 import { Navbar } from "./navbar";
 import {
   DEFAULT_LAYOUT,
@@ -310,7 +309,6 @@ function EtherealShell({
         </ThemeRecipeProvider>
 
         {floatingActions}
-        <MobileDock />
         {style.sakura ? (
           <Suspense fallback={null}>
             <Sakura />

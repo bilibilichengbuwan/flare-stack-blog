@@ -99,7 +99,7 @@ export function Navbar({
   const [loggingOut, setLoggingOut] = useState(false);
   const styleTriggerRef = useRef<HTMLButtonElement>(null);
   const stylePanelRef = useRef<HTMLDivElement>(null);
-  const { open, mobile, present, toggle, close, panelProps } =
+  const { open, mobile, present, toggle, close, openPanel, panelProps } =
     useMenuPanel(pathname);
 
   useEffect(() => {
@@ -112,6 +112,48 @@ export function Navbar({
   useEffect(() => {
     setStyleOpen(false);
   }, [pathname]);
+  // Edge swipe (owner request 2026-12-31, dock retired): a rightward
+  // swipe starting at the left screen edge opens the drawer on compact
+  // widths; a leftward swipe closes it while open. Only edge starts
+  // count, so vertical scrolling and in-page horizontal scrollers are
+  // untouched. Passive listeners: the gesture never blocks scrolling.
+  useEffect(() => {
+    let startX = 0;
+    let startY = 0;
+    let tracking = false;
+    const onStart = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      if (!touch || window.innerWidth >= 1280) {
+        tracking = false;
+        return;
+      }
+      startX = touch.clientX;
+      startY = touch.clientY;
+      tracking = open && mobile ? true : startX <= 24;
+    };
+    const onEnd = (event: TouchEvent) => {
+      if (!tracking) return;
+      tracking = false;
+      const touch = event.changedTouches[0];
+      if (!touch) return;
+      const dx = touch.clientX - startX;
+      const dy = touch.clientY - startY;
+      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      if (dx > 0 && !(open && mobile)) {
+        setStyleOpen(false);
+        openPanel(true);
+      } else if (dx < 0 && open && mobile) {
+        close();
+      }
+    };
+    document.addEventListener("touchstart", onStart, { passive: true });
+    document.addEventListener("touchend", onEnd, { passive: true });
+    return () => {
+      document.removeEventListener("touchstart", onStart);
+      document.removeEventListener("touchend", onEnd);
+    };
+  }, [open, mobile, openPanel, close]);
+
 
   // The style panel closes on a press beside it and on Escape, which gives
   // focus back to its button.

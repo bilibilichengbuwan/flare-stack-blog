@@ -7,7 +7,6 @@
 @import "./navbar.css";
 @import "./hero.css";
 @import "./panel.css";
-@import "./mobile-dock.css";
 
 /* What the values below and the shell share. The ink is a near-black tinted
    with the hue, for shadows and edges; the frost is the surface of what
@@ -627,7 +626,7 @@
 }
 
 /* Low-end relief (2026-12-22, owner report: home page lags on weak
-   devices): the fixed glass bar + dock and the chips re-blur the page
+   devices): the fixed glass bar and the chips re-blur the page
    behind them on every scroll frame, and the hero banner drifts on a
    24s transform loop under them. On narrow screens halve the blur
    radius, thicken the frost so it still reads as glass, and still
@@ -646,11 +645,6 @@
     -webkit-backdrop-filter: blur(10px) saturate(1.4);
     backdrop-filter: blur(10px) saturate(1.4);
   }
-  .ethereal-dock {
-    background: color-mix(in oklch, var(--ethereal-surface) 86%, transparent);
-    -webkit-backdrop-filter: blur(10px) saturate(140%);
-    backdrop-filter: blur(10px) saturate(140%);
-  }
   .ethereal-hero-banner img,
   .ethereal-cue svg {
     animation: none;
@@ -661,7 +655,7 @@
    kept year to year): a small corner player on every page, in the
    manner of the players on other personal sites — spinning disc,
    track, progress, play/pause, close. It sits below the fireworks
-   canvas (z-index 61) and, on phones, above the dock. */
+   canvas (z-index 61). */
 .ethereal-music {
   position: fixed;
   left: 1rem;
@@ -823,16 +817,16 @@
   opacity: 0.65;
 }
 @media (width < 64rem) {
-  /* Clear of the phone dock, and slimmer so it covers less text. */
+  /* Slimmer on phones so it covers less text. */
   .ethereal-music {
     left: 0.75rem;
-    bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    bottom: calc(1rem + env(safe-area-inset-bottom));
     width: 15rem;
     max-width: calc(100vw - 1.5rem);
   }
   .ethereal-music-reopen {
     left: 0.75rem;
-    bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    bottom: calc(1rem + env(safe-area-inset-bottom));
   }
 }
 @media print {
@@ -844,7 +838,7 @@
 
 /* The portal front page (`/`): its own hero replaces the banner, the
    body runs full width, and the site footer stands down for the
-   portal's browser band. The dock and navbar stay. */
+   portal's browser band. The navbar stays. */
 .ethereal-shell[data-portal="true"] {
   --ethereal-banner-h: 0px;
 }

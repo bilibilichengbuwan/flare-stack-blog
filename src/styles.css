@@ -53,6 +53,25 @@
     scroll-behavior: smooth;
     color: var(--fuwari-fg);
     background-color: var(--theme-ground);
+    /* Owner request 2026-12-31: no browser swipe back/forward anywhere
+       on the site, so a rightward swipe can open the sidebar drawer
+       instead of navigating away (Via kept eating the gesture). */
+    overscroll-behavior-x: none;
+  }
+
+  body {
+    overscroll-behavior-x: none;
+  }
+
+  /* Compact widths: only vertical scrolling is left to the browser;
+     horizontal swipes reach the page's own gesture handler. Pinch
+     zoom stays. Horizontal card rails keep their overflow for
+     click/wheel, and the drawer handler still ignores starts inside
+     them. */
+  @media (width < 80rem) {
+    body {
+      touch-action: pan-y pinch-zoom;
+    }
   }
 
   button:not(:disabled),

@@ -112,15 +112,14 @@ export function Navbar({
   useEffect(() => {
     setStyleOpen(false);
   }, [pathname]);
-  // Swipe to open (owner request 2026-12-31, dock retired): Via eats
-  // left-edge swipes as its back gesture, so the start zone sits
-  // inside the left half of the screen instead of at the edge —
-  // start past the browser's edge zone, within 45% of the width,
-  // swipe right past 70px, horizontally dominant, under 600ms.
-  // Starts inside horizontal scrollers or editable fields never
-  // count, so card rails and text selection stay untouched; a
-  // leftward swipe closes the drawer while open. Passive listeners:
-  // the gesture never blocks scrolling.
+  // Swipe to open (owner request 2026-12-31, dock retired): browser
+  // horizontal swipe navigation is disabled site-wide in styles.css
+  // (overscroll-behavior-x + touch-action pan-y), and this handler
+  // claims the swipe during touchmove with preventDefault, so Via's
+  // back gesture gets as little chance as the page can give it.
+  // Start in the left half, swipe right past 50px, horizontally
+  // dominant. Starts inside horizontal scrollers or editable fields
+  // never count; a leftward swipe closes the drawer while open.
   useEffect(() => {
     let startX = 0;
     let startY = 0;
@@ -160,18 +159,22 @@ export function Navbar({
       tracking =
         open && mobile
           ? true
-          : startX > 28 &&
-            startX <= window.innerWidth * 0.45 &&
+          : startX <= window.innerWidth * 0.5 &&
             !blockedStart(event.target);
     };
-    const onEnd = (event: TouchEvent) => {
+    const onMove = (event: TouchEvent) => {
       if (!tracking) return;
-      tracking = false;
-      const touch = event.changedTouches[0];
-      if (!touch || performance.now() - startAt > 600) return;
+      const touch = event.touches[0];
+      if (!touch || performance.now() - startAt > 800) return;
       const dx = touch.clientX - startX;
       const dy = touch.clientY - startY;
-      if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      // Claim horizontal-dominant movement early so the browser does
+      // not turn it into back/forward navigation mid-swipe.
+      if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        event.preventDefault();
+      }
+      if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      tracking = false;
       if (dx > 0 && !(open && mobile)) {
         setStyleOpen(false);
         openPanel(true);
@@ -179,11 +182,18 @@ export function Navbar({
         close();
       }
     };
+    const onEnd = () => {
+      tracking = false;
+    };
     document.addEventListener("touchstart", onStart, { passive: true });
+    document.addEventListener("touchmove", onMove, { passive: false });
     document.addEventListener("touchend", onEnd, { passive: true });
+    document.addEventListener("touchcancel", onEnd, { passive: true });
     return () => {
       document.removeEventListener("touchstart", onStart);
+      document.removeEventListener("touchmove", onMove);
       document.removeEventListener("touchend", onEnd);
+      document.removeEventListener("touchcancel", onEnd);
     };
   }, [open, mobile, openPanel, close]);
 

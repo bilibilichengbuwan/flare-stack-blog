@@ -112,33 +112,66 @@ export function Navbar({
   useEffect(() => {
     setStyleOpen(false);
   }, [pathname]);
-  // Edge swipe (owner request 2026-12-31, dock retired): a rightward
-  // swipe starting at the left screen edge opens the drawer on compact
-  // widths; a leftward swipe closes it while open. Only edge starts
-  // count, so vertical scrolling and in-page horizontal scrollers are
-  // untouched. Passive listeners: the gesture never blocks scrolling.
+  // Swipe to open (owner request 2026-12-31, dock retired): Via eats
+  // left-edge swipes as its back gesture, so the start zone sits
+  // inside the left half of the screen instead of at the edge —
+  // start past the browser's edge zone, within 45% of the width,
+  // swipe right past 70px, horizontally dominant, under 600ms.
+  // Starts inside horizontal scrollers or editable fields never
+  // count, so card rails and text selection stay untouched; a
+  // leftward swipe closes the drawer while open. Passive listeners:
+  // the gesture never blocks scrolling.
   useEffect(() => {
     let startX = 0;
     let startY = 0;
+    let startAt = 0;
     let tracking = false;
+    const blockedStart = (target: EventTarget | null) => {
+      let node = target instanceof Element ? target : null;
+      while (node && node !== document.body) {
+        if (
+          node instanceof HTMLInputElement ||
+          node instanceof HTMLTextAreaElement ||
+          node instanceof HTMLSelectElement ||
+          (node as HTMLElement).isContentEditable
+        ) {
+          return true;
+        }
+        const overflowX = getComputedStyle(node).overflowX;
+        if (
+          (overflowX === "auto" || overflowX === "scroll") &&
+          node.scrollWidth > node.clientWidth
+        ) {
+          return true;
+        }
+        node = node.parentElement;
+      }
+      return false;
+    };
     const onStart = (event: TouchEvent) => {
       const touch = event.touches[0];
-      if (!touch || window.innerWidth >= 1280) {
+      if (!touch || window.innerWidth >= 1280 || event.touches.length > 1) {
         tracking = false;
         return;
       }
       startX = touch.clientX;
       startY = touch.clientY;
-      tracking = open && mobile ? true : startX <= 24;
+      startAt = performance.now();
+      tracking =
+        open && mobile
+          ? true
+          : startX > 28 &&
+            startX <= window.innerWidth * 0.45 &&
+            !blockedStart(event.target);
     };
     const onEnd = (event: TouchEvent) => {
       if (!tracking) return;
       tracking = false;
       const touch = event.changedTouches[0];
-      if (!touch) return;
+      if (!touch || performance.now() - startAt > 600) return;
       const dx = touch.clientX - startX;
       const dy = touch.clientY - startY;
-      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
       if (dx > 0 && !(open && mobile)) {
         setStyleOpen(false);
         openPanel(true);

@@ -96,6 +96,10 @@ const CHAT_LIMITS = {
 const COMPLETENESS_SYSTEM =
   "When asked to produce code or a web page, output the complete file in one go: no ellipsis, no omitted sections, no placeholder comments like 'rest of the code here'. Close every tag and code fence; an HTML file ends with </html>.";
 
+/** Identity guard (2026-12-31): a fallback model claimed to be Claude. */
+const IDENTITY_SYSTEM =
+  "你是 chengbuwan blog 的 AI 助手。底层模型会按档位和可用性切换，界面上显示的模型名就是当前模型。被问到你是谁、什么模型时，如实按界面显示的模型名回答；不知道就说不确定。不要自称 Claude、Anthropic、ChatGPT 或其他未在界面显示的模型或公司。";
+
 const CONTINUE_INSTRUCTION =
   "上面的回复被截断了。请从断点处直接继续输出剩余内容：不要重复已经输出的部分，不要解释，不要道歉；如果断在代码块中间，直接续写代码并在结尾闭合代码块；如果断在 ===FILE: 文件块中间，续写完该文件并以 ===END FILE=== 结尾，后面还有文件就继续按格式输出，最后补简短说明；HTML 必须以 </html> 结尾。";
 
@@ -1349,10 +1353,10 @@ async function runAiChat(
     {
       role: "system",
       content: packageMode
-        ? `${COMPLETENESS_SYSTEM}\n\n${PACKAGE_SYSTEM}`
+        ? `${IDENTITY_SYSTEM}\n\n${COMPLETENESS_SYSTEM}\n\n${PACKAGE_SYSTEM}`
         : openAi
-          ? COMPLETENESS_SYSTEM
-          : `${COMPLETENESS_SYSTEM}\n\n${AI_TOOLS_SYSTEM}`,
+          ? `${IDENTITY_SYSTEM}\n\n${COMPLETENESS_SYSTEM}`
+          : `${IDENTITY_SYSTEM}\n\n${COMPLETENESS_SYSTEM}\n\n${AI_TOOLS_SYSTEM}`,
     },
     ...messages,
   ];

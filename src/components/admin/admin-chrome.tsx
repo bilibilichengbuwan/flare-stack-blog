@@ -1,3 +1,5 @@
+import "@fontsource-variable/geist/wght.css";
+import "./content-workspace.css";
 import {
   createContext,
   isValidElement,

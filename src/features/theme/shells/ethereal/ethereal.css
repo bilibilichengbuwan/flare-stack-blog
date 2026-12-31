@@ -333,6 +333,24 @@
       "ticker ticker"
       "main right";
   }
+  /* Desktop sidebars (2x.nz pattern, owner request 2026-12-31): the
+     card columns stick under the bar and scroll on their own with
+     the scrollbar hidden, instead of scrolling away with the page.
+     No fixed rail is added: the portal hero and the three columns
+     already carry the layout, a 232px rail would fight both. */
+  .ethereal-left,
+  .ethereal-right {
+    position: sticky;
+    top: 5.5rem;
+    max-height: calc(100svh - 7rem);
+    overflow-y: auto;
+    scrollbar-width: none;
+    overscroll-behavior: contain;
+  }
+  .ethereal-left::-webkit-scrollbar,
+  .ethereal-right::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* A Post's page keeps the columns; the article column is the reading

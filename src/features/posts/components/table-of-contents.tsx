@@ -143,7 +143,9 @@ export default function TableOfContents({
     }
 
     setActiveIndices((prev) =>
-      JSON.stringify(prev) === JSON.stringify(next) ? prev : next,
+      prev.length === next.length && prev.every((value, idx) => value === next[idx])
+        ? prev
+        : next,
     );
   }, [visibleHeaders]);
 
@@ -227,7 +229,7 @@ export default function TableOfContents({
     const container = linksRef.current;
     const scroller = tocEl.current;
     if (!container || activeIndices.length === 0) {
-      setIndicator((prev) => ({ ...prev, opacity: 0 }));
+      setIndicator((prev) => (prev.opacity === 0 ? prev : { ...prev, opacity: 0 }));
       return;
     }
 
@@ -238,7 +240,7 @@ export default function TableOfContents({
       `a[href="#${visibleHeaders[activeIndices.at(-1) ?? -1]?.id}"]`,
     );
     if (!first || !last) {
-      setIndicator((prev) => ({ ...prev, opacity: 0 }));
+      setIndicator((prev) => (prev.opacity === 0 ? prev : { ...prev, opacity: 0 }));
       return;
     }
 

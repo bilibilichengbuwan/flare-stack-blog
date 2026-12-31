@@ -1,11 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { StatusPage } from "@/components/common/status-page";
 import { buttonClass } from "@/components/ui/button";
 import { PostEditor } from "@/features/posts/components/post-editor";
 import { savePostEdits } from "@/features/posts/components/post-editor/post-editor.save";
-import { PostEditorSkeleton } from "@/features/posts/components/post-editor/post-editor-skeleton";
 import type { PostEditorSave } from "@/features/posts/components/post-editor/types";
 import { postByIdQuery } from "@/features/posts/queries";
 import { categoryOptionsQuery } from "@/features/categories/queries";
@@ -16,10 +15,24 @@ import {
 import { orpc } from "@/lib/orpc";
 import { m } from "@/paraglide/messages";
 
+const PostEditorSkeleton = lazy(() =>
+  import("@/features/posts/components/post-editor/post-editor-skeleton").then(
+    (mod) => ({ default: mod.PostEditorSkeleton }),
+  ),
+);
+
+function PendingPostEditor() {
+  return (
+    <Suspense fallback={null}>
+      <PostEditorSkeleton />
+    </Suspense>
+  );
+}
+
 export const Route = createFileRoute("/admin/posts/edit/$id/")({
   ssr: "data-only",
   component: EditPost,
-  pendingComponent: PostEditorSkeleton,
+  pendingComponent: PendingPostEditor,
   loader: async ({ context, params }) => {
     const postId = Number(params.id);
     const [post] = await Promise.all([

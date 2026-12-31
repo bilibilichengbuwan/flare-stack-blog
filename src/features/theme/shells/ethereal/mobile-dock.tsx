@@ -64,27 +64,39 @@ export function MobileDock() {
   const dockRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
+    const query = window.matchMedia("(width < 64rem)");
     let cancelled = false;
     let handle: { destroy: () => void } | undefined;
-    void (async () => {
-      await import("@/lib/liquid-glass/core.js");
-      await import("@/lib/liquid-glass/tabs.js");
-      if (cancelled || !dockRef.current) return;
-      const glass = window.QyinGlass as
-        | {
-            tabs?: (
-              el: Element,
-              options?: Record<string, unknown>,
-            ) => { destroy: () => void };
-          }
-        | undefined;
-      handle = glass?.tabs?.(dockRef.current, {
-        keyboard: true,
-        accent: "var(--theme-accent)",
-      });
-    })();
+    const sync = () => {
+      if (!query.matches) {
+        handle?.destroy();
+        handle = undefined;
+        return;
+      }
+      if (handle) return;
+      void (async () => {
+        await import("@/lib/liquid-glass/core.js");
+        await import("@/lib/liquid-glass/tabs.js");
+        if (cancelled || !query.matches || !dockRef.current) return;
+        const glass = window.QyinGlass as
+          | {
+              tabs?: (
+                el: Element,
+                options?: Record<string, unknown>,
+              ) => { destroy: () => void };
+            }
+          | undefined;
+        handle = glass?.tabs?.(dockRef.current, {
+          keyboard: true,
+          accent: "var(--theme-accent)",
+        });
+      })();
+    };
+    sync();
+    query.addEventListener("change", sync);
     return () => {
       cancelled = true;
+      query.removeEventListener("change", sync);
       handle?.destroy();
     };
   }, []);

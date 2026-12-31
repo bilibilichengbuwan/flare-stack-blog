@@ -117,9 +117,32 @@ export function NewYearMusicPlayer({ preview = false }: { preview?: boolean }) {
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
   const audioRef = useRef<HTMLAudioElement>(null);
+  const progressBarRef = useRef<HTMLSpanElement>(null);
+  const timeTextRef = useRef<Text | null>(null);
+  const timeContainerRef = useRef<HTMLParagraphElement>(null);
   // A pause or close by hand ends the autostart attempts for good.
   const stoppedByHand = useRef(false);
   const lastSaved = useRef(0);
+  const lastSecond = useRef(-1);
+
+  const syncTimeDom = (currentTime: number, totalDuration: number) => {
+    if (progressBarRef.current) {
+      progressBarRef.current.style.width = totalDuration
+        ? `${(currentTime / totalDuration) * 100}%`
+        : "0%";
+    }
+    const whole = Math.floor(currentTime);
+    if (whole !== lastSecond.current) {
+      lastSecond.current = whole;
+      const text = `${clockText(currentTime)} / ${clockText(totalDuration)}`;
+      if (timeTextRef.current) {
+        timeTextRef.current.nodeValue = text;
+      } else if (timeContainerRef.current?.firstChild) {
+        timeTextRef.current = timeContainerRef.current.firstChild as Text;
+        timeTextRef.current.nodeValue = text;
+      }
+    }
+  };
 
   useEffect(() => {
     if (closed) return;
@@ -186,6 +209,7 @@ export function NewYearMusicPlayer({ preview = false }: { preview?: boolean }) {
       Math.max(0, (event.clientX - rect.left) / rect.width),
     );
     audio.currentTime = ratio * duration;
+    syncTimeDom(audio.currentTime, duration);
     setPosition(audio.currentTime);
   };
 
@@ -222,12 +246,13 @@ export function NewYearMusicPlayer({ preview = false }: { preview?: boolean }) {
           role="presentation"
         >
           <span
+            ref={progressBarRef}
             style={{
               width: duration ? `${(position / duration) * 100}%` : "0%",
             }}
           />
         </div>
-        <p className="ethereal-music-time">
+        <p ref={timeContainerRef} className="ethereal-music-time">
           {clockText(position)} / {clockText(duration)}
           <span>{zh ? ` · ${year} 跨年` : ` · New Year ${year}`}</span>
         </p>
@@ -260,7 +285,7 @@ export function NewYearMusicPlayer({ preview = false }: { preview?: boolean }) {
         ref={audioRef}
         src={CHINA_E_TRACK}
         loop
-        preload="auto"
+        preload="metadata"
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onLoadedMetadata={(event) => {
@@ -270,11 +295,15 @@ export function NewYearMusicPlayer({ preview = false }: { preview?: boolean }) {
           if (saved > 0 && saved < audio.duration - 1) {
             audio.currentTime = saved;
             setPosition(saved);
+            syncTimeDom(saved, audio.duration);
+          } else {
+            syncTimeDom(audio.currentTime, audio.duration);
           }
         }}
         onTimeUpdate={(event) => {
           const audio = event.currentTarget;
-          setPosition(audio.currentTime);
+          // Update bar and clock directly via refs to avoid re-rendering 4x/sec.
+          syncTimeDom(audio.currentTime, audio.duration || duration);
           if (Math.abs(audio.currentTime - lastSaved.current) >= 2) {
             lastSaved.current = audio.currentTime;
             setSessionItem(positionKey, String(audio.currentTime));

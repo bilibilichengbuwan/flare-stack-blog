@@ -15,6 +15,7 @@ import {
 import { IconButton } from "@/components/ui/icon-button";
 import {
   getPublicImageSrc,
+  getPublicImageSrcSet,
   PUBLIC_IMAGE_WIDTH,
 } from "@/features/media/utils/media.utils";
 import { useBannerFocus } from "@/features/theme/utils/theme-preview-live";
@@ -135,8 +136,14 @@ export function Hero({
                   siteConfig.bannerImage,
                   PUBLIC_IMAGE_WIDTH.banner,
                 )}
+                srcSet={getPublicImageSrcSet(siteConfig.bannerImage, [
+                  PUBLIC_IMAGE_WIDTH.cover,
+                  PUBLIC_IMAGE_WIDTH.banner,
+                ])}
+                sizes="100vw"
                 alt="banner"
                 fetchPriority={home ? "high" : "auto"}
+                decoding={home ? undefined : "async"}
                 style={
                   bannerCentred
                     ? undefined

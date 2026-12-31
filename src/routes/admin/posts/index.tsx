@@ -1,18 +1,32 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { lazy, Suspense } from "react";
 import {
   adminPostsSearchSchema,
   type AdminPostsSearch,
 } from "@/features/posts/admin-posts-search";
 import { PostManager } from "@/features/posts/components/post-manager";
 import { adminPostsListParams } from "@/features/posts/components/post-manager/list-params";
-import { PostManagerPageSkeleton } from "@/features/posts/components/post-manager/post-manager-skeleton";
 import { adminPostsQuery } from "@/features/posts/queries";
 import { m } from "@/paraglide/messages";
+
+const PostManagerPageSkeleton = lazy(() =>
+  import(
+    "@/features/posts/components/post-manager/post-manager-skeleton"
+  ).then((mod) => ({ default: mod.PostManagerPageSkeleton })),
+);
+
+function PendingPostManager() {
+  return (
+    <Suspense fallback={null}>
+      <PostManagerPageSkeleton />
+    </Suspense>
+  );
+}
 
 export const Route = createFileRoute("/admin/posts/")({
   ssr: false,
   validateSearch: adminPostsSearchSchema,
-  pendingComponent: PostManagerPageSkeleton,
+  pendingComponent: PendingPostManager,
   pendingMs: 0,
   loader: async ({ context }) => {
     await context.queryClient.ensureQueryData(

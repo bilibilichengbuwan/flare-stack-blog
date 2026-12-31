@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { lazy, Suspense } from "react";
 import { StatusPage } from "@/components/common/status-page";
 import { buttonClass } from "@/components/ui/button";
 import { PostHistoryPage } from "@/features/posts/components/post-editor/post-history-page";
-import { PostEditorSkeleton } from "@/features/posts/components/post-editor/post-editor-skeleton";
 import {
   postByIdQuery,
   postRevisionDetailQuery,
@@ -11,12 +11,26 @@ import {
 } from "@/features/posts/queries";
 import { m } from "@/paraglide/messages";
 
+const PostEditorSkeleton = lazy(() =>
+  import("@/features/posts/components/post-editor/post-editor-skeleton").then(
+    (mod) => ({ default: mod.PostEditorSkeleton }),
+  ),
+);
+
+function PendingPostEditor() {
+  return (
+    <Suspense fallback={null}>
+      <PostEditorSkeleton />
+    </Suspense>
+  );
+}
+
 export const Route = createFileRoute(
   "/admin/posts/edit/$id/history_/$revisionId",
 )({
   ssr: "data-only",
   component: HistoryRevision,
-  pendingComponent: PostEditorSkeleton,
+  pendingComponent: PendingPostEditor,
   loader: async ({ context, params }) => {
     const postId = Number(params.id);
     const revisionId = Number(params.revisionId);

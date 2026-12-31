@@ -40,6 +40,9 @@ export function ArchivePost({ post }: ArchivePostProps) {
               )}
               alt=""
               loading="lazy"
+              decoding="async"
+              width={post.cover.width ?? undefined}
+              height={post.cover.height ?? undefined}
             />
           ) : (
             <span>{plateCharacter(post.title)}</span>

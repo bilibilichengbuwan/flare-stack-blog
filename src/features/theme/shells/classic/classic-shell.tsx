@@ -6,6 +6,7 @@ import {
 } from "@/components/ui/focal-point";
 import {
   getPublicImageSrc,
+  getPublicImageSrcSet,
   PUBLIC_IMAGE_WIDTH,
 } from "@/features/media/utils/media.utils";
 import { FirstScreenProvider } from "@/features/theme/components/first-screen";
@@ -72,8 +73,14 @@ function ClassicShell({
               siteConfig.bannerImage,
               PUBLIC_IMAGE_WIDTH.banner,
             )}
+            srcSet={getPublicImageSrcSet(siteConfig.bannerImage, [
+              PUBLIC_IMAGE_WIDTH.cover,
+              PUBLIC_IMAGE_WIDTH.banner,
+            ])}
+            sizes="100vw"
             alt="banner"
             fetchPriority={isHomePage ? "high" : "auto"}
+            decoding={isHomePage ? undefined : "async"}
             // The centre keeps the plain class, so a site without a focal
             // point renders exactly as before.
             className={cn(

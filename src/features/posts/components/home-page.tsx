@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { PostItem } from "@/features/posts/schema/posts.schema";
 import { useThemeRecipe } from "@/features/theme/components/theme-recipe";
@@ -20,7 +21,10 @@ export function HomePage({
   page,
   totalPages,
 }: HomePageProps) {
-  const popularSlugs = new Set((popularPosts ?? []).map((post) => post.slug));
+  const popularSlugs = useMemo(
+    () => new Set((popularPosts ?? []).map((post) => post.slug)),
+    [popularPosts],
+  );
   // Cards stand apart from md up and join into one surface on phones; rows
   // sit on the page with a rule between them at every width; tiles are a
   // grid, two abreast where the list itself is wide enough (styles.css).

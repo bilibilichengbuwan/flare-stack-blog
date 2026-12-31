@@ -6,7 +6,7 @@ import {
   useNavigate,
   useRouteContext,
 } from "@tanstack/react-router";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import type { NavOption } from "@/components/layout/layout-props";
 import { customNavOptions } from "@/components/layout/nav-options";
 import { LazyToaster } from "@/components/layout/lazy-toaster";
@@ -88,7 +88,10 @@ export const Route = createFileRoute("/_public")({
 function PublicLayout() {
   const navigate = useNavigate();
   const { siteConfig, themePreview } = useRouteContext({ from: "__root__" });
-  const { theme, options } = activeTheme(siteConfig, themePreview);
+  const { theme, options } = useMemo(
+    () => activeTheme(siteConfig, themePreview),
+    [siteConfig, themePreview],
+  );
   // An embedding Admin page moves the banner focus and the hue in place.
   useThemePreviewMessages(Boolean(themePreview));
   const hasPreviewParams = useLocation({
@@ -121,102 +124,105 @@ function PublicLayout() {
   // The Admin always has the entry, to post the first Moment.
   const showMoments = moments?.exists === true || isAdmin;
 
-  const navOptions: Array<NavOption> = [
-    { id: "home", label: m.nav_home(), href: "/", external: false },
-    { id: "blog", label: m.nav_blog(), href: "/blog", external: false },
-    ...(showMoments
-      ? [
+  const navOptions: Array<NavOption> = useMemo(
+    () => [
+      { id: "home", label: m.nav_home(), href: "/", external: false },
+      { id: "blog", label: m.nav_blog(), href: "/blog", external: false },
+      ...(showMoments
+        ? [
+            {
+              id: "moments",
+              label: m.moments_title(),
+              href: "/moments",
+              external: false,
+            },
+          ]
+        : []),
+      {
+        id: "ai",
+        label: m.nav_ai(),
+        children: [
           {
-            id: "moments",
-            label: m.moments_title(),
-            href: "/moments",
+            id: "ai-chat",
+            label: m.nav_ai_chat(),
+            href: "/ai",
             external: false,
           },
-        ]
-      : []),
-    {
-      id: "ai",
-      label: m.nav_ai(),
-      children: [
-        {
-          id: "ai-chat",
-          label: m.nav_ai_chat(),
-          href: "/ai",
-          external: false,
-        },
-        {
-          id: "ai-draw",
-          label: m.nav_ai_draw(),
-          href: "/draw",
-          external: false,
-        },
-      ],
-    },
-    {
-      id: "pricing",
-      label: m.nav_pricing(),
-      href: "/pricing",
-      external: false,
-    },
-    {
-      id: "hosting",
-      label: m.nav_hosting(),
-      href: "/hosting",
-      external: false,
-    },
-    {
-      id: "ssl",
-      label: m.nav_ssl(),
-      href: "/ssl",
-      external: false,
-    },
-    {
-      id: "ui-skill",
-      label: m.nav_ui_skill(),
-      href: "/chengbuwan-ui",
-      external: false,
-    },
-    {
-      id: "games",
-      label: m.nav_games(),
-      href: "/games",
-      external: false,
-    },
-    {
-      id: "tools",
-      label: m.nav_tools(),
-      href: "/tools",
-      external: false,
-    },
-    // The built-in shop, as a group under Free Hosting in the sidebar
-    // menu (like the custom 项目集 group): the shop itself and the
-    // reader's order lookup.
-    {
-      id: "shop",
-      label: m.nav_shop(),
-      children: [
-        {
-          id: "shop-home",
-          label: m.nav_shop(),
-          href: "/shop",
-          external: false,
-        },
-        {
-          id: "shop-orders",
-          label: m.nav_shop_orders(),
-          href: "/shop/orders",
-          external: false,
-        },
-      ],
-    },
-    {
-      id: "friend-links",
-      label: m.nav_friend_links(),
-      href: "/friend-links",
-      external: false,
-    },
-    ...customNavOptions(siteConfig.navLinks),
-  ];
+          {
+            id: "ai-draw",
+            label: m.nav_ai_draw(),
+            href: "/draw",
+            external: false,
+          },
+        ],
+      },
+      {
+        id: "pricing",
+        label: m.nav_pricing(),
+        href: "/pricing",
+        external: false,
+      },
+      {
+        id: "hosting",
+        label: m.nav_hosting(),
+        href: "/hosting",
+        external: false,
+      },
+      {
+        id: "ssl",
+        label: m.nav_ssl(),
+        href: "/ssl",
+        external: false,
+      },
+      {
+        id: "ui-skill",
+        label: m.nav_ui_skill(),
+        href: "/chengbuwan-ui",
+        external: false,
+      },
+      {
+        id: "games",
+        label: m.nav_games(),
+        href: "/games",
+        external: false,
+      },
+      {
+        id: "tools",
+        label: m.nav_tools(),
+        href: "/tools",
+        external: false,
+      },
+      // The built-in shop, as a group under Free Hosting in the sidebar
+      // menu (like the custom 项目集 group): the shop itself and the
+      // reader's order lookup.
+      {
+        id: "shop",
+        label: m.nav_shop(),
+        children: [
+          {
+            id: "shop-home",
+            label: m.nav_shop(),
+            href: "/shop",
+            external: false,
+          },
+          {
+            id: "shop-orders",
+            label: m.nav_shop_orders(),
+            href: "/shop/orders",
+            external: false,
+          },
+        ],
+      },
+      {
+        id: "friend-links",
+        label: m.nav_friend_links(),
+        href: "/friend-links",
+        external: false,
+      },
+      ...customNavOptions(siteConfig.navLinks),
+    ],
+    [showMoments, siteConfig.navLinks],
+  );
 
   // Someone who may not preview keeps the plain address, so the parameters
   // do not follow them around the site.

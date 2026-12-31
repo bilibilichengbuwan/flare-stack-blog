@@ -5,6 +5,8 @@ import {
   useRouteContext,
 } from "@tanstack/react-router";
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -35,16 +37,23 @@ import {
   isTocPlace,
   isWallpaper,
 } from "./options";
-import { Fireworks } from "./fireworks";
 import {
   isFireworksSeason,
   isNewYearMusicSeason,
   isNewYearSeason,
-  NewYearMusicPlayer,
 } from "./new-year";
-import { Sakura } from "./sakura";
 import { etherealStyleScript, useEtherealStyle } from "./style-panel";
 import { Announcement, CategoryChips, SiteStats } from "./widgets";
+
+const Fireworks = lazy(() =>
+  import("./fireworks").then((mod) => ({ default: mod.Fireworks })),
+);
+const Sakura = lazy(() =>
+  import("./sakura").then((mod) => ({ default: mod.Sakura })),
+);
+const NewYearMusicPlayer = lazy(() =>
+  import("./new-year").then((mod) => ({ default: mod.NewYearMusicPlayer })),
+);
 
 /** The ticker comes in first; the cards after it, 50ms apart. */
 const TICKER_DELAY_MS = 100;
@@ -106,25 +115,45 @@ function EtherealShell({
   // clock is re-read every half minute so an open page switches itself
   // off at midnight on 2 Jan; set after mount so the server markup
   // never disagrees with the visitor's clock.
-  const [clock, setClock] = useState<Date | null>(null);
+  // The clock is re-read every half minute so an open page switches itself
+  // off at midnight on 2 Jan; only state changes trigger a re-render instead
+  // of re-rendering the whole shell tree every 30 seconds.
+  const [season, setSeason] = useState<{
+    preview: boolean;
+    newYear: boolean;
+    fireworks: boolean;
+    music: boolean;
+  } | null>(null);
   useEffect(() => {
-    setClock(new Date());
-    const timer = window.setInterval(() => setClock(new Date()), 30_000);
+    const readSeason = () => {
+      const now = new Date();
+      const next = {
+        preview:
+          new URLSearchParams(window.location.search).get("newyear") === "1",
+        newYear: isNewYearSeason(now),
+        fireworks: isFireworksSeason(now),
+        music: isNewYearMusicSeason(now),
+      };
+      setSeason((prev) =>
+        prev &&
+        prev.preview === next.preview &&
+        prev.newYear === next.newYear &&
+        prev.fireworks === next.fireworks &&
+        prev.music === next.music
+          ? prev
+          : next,
+      );
+    };
+    readSeason();
+    const timer = window.setInterval(readSeason, 30_000);
     return () => window.clearInterval(timer);
   }, []);
-  const preview =
-    clock !== null &&
-    new URLSearchParams(window.location.search).get("newyear") === "1";
+  const preview = season?.preview === true;
   const newYearHome =
-    clock !== null &&
-    (pageKind === "home" || isPortal) &&
-    isNewYearSeason(clock);
+    season !== null && (pageKind === "home" || isPortal) && season.newYear;
   const fireworksHome =
-    clock !== null &&
-    (pageKind === "home" || isPortal) &&
-    isFireworksSeason(clock);
-  const musicPlayer =
-    clock !== null && (preview || isNewYearMusicSeason(clock));
+    season !== null && (pageKind === "home" || isPortal) && season.fireworks;
+  const musicPlayer = season !== null && (preview || season.music);
 
   // The visitor's hue and card switches, on <html> where the stylesheet
   // reads them; put back when the shell goes.
@@ -170,11 +199,18 @@ function EtherealShell({
   // The columns stand while the page on screen has cards: a focused page
   // has none, and neither does the moment on the way into one.
   const focused = pageOnScreen === "focused" || sidebarCards.length === 0;
-  const identity = sidebarCards.filter((card) => card.kind === "identity");
-  const feed = sidebarCards.filter((card) => card.kind === "feed");
-  const index = sidebarCards.filter((card) => card.kind === "index");
-  const leftCards = layout === "three" ? identity : [];
-  const rightCards = layout === "three" ? index : [...identity, ...index];
+  const { identity, feed, leftCards, rightCards } = useMemo(() => {
+    const idCards = sidebarCards.filter((card) => card.kind === "identity");
+    const feedCards = sidebarCards.filter((card) => card.kind === "feed");
+    const indexCards = sidebarCards.filter((card) => card.kind === "index");
+    return {
+      identity: idCards,
+      feed: feedCards,
+      leftCards: layout === "three" ? idCards : [],
+      rightCards:
+        layout === "three" ? indexCards : [...idCards, ...indexCards],
+    };
+  }, [sidebarCards, layout]);
   const tocInLeft = tocPlace === "left" && layout === "three";
   const tocBox = (
     <div className="ethereal-toc-box">
@@ -275,10 +311,20 @@ function EtherealShell({
 
         {floatingActions}
         <MobileDock />
-        {style.sakura ? <Sakura /> : null}
-        {musicPlayer ? <NewYearMusicPlayer preview={preview} /> : null}
+        {style.sakura ? (
+          <Suspense fallback={null}>
+            <Sakura />
+          </Suspense>
+        ) : null}
+        {musicPlayer ? (
+          <Suspense fallback={null}>
+            <NewYearMusicPlayer preview={preview} />
+          </Suspense>
+        ) : null}
         {fireworksHome || (preview && (pageKind === "home" || isPortal)) ? (
-          <Fireworks />
+          <Suspense fallback={null}>
+            <Fireworks />
+          </Suspense>
         ) : null}
       </div>
     </FirstScreenProvider>
@@ -329,25 +375,56 @@ function TickerSlot({ children }: { children: ReactNode }) {
     let previous = performance.now();
     let direction = 1;
     let paused = false;
+    let inView = true;
+    let visible = !document.hidden;
+    const isActive = () => !paused && inView && visible;
+    const startLoop = () => {
+      if (frame || !isActive()) return;
+      previous = performance.now();
+      frame = requestAnimationFrame(drift);
+    };
+    const stopLoop = () => {
+      if (!frame) return;
+      cancelAnimationFrame(frame);
+      frame = 0;
+    };
     const pause = () => {
       paused = true;
+      stopLoop();
     };
     const resume = () => {
       paused = false;
-      previous = performance.now();
+      startLoop();
     };
     const drift = (now: number) => {
+      frame = 0;
+      if (!isActive()) return;
       const delta = Math.min((now - previous) / 1000, 0.05);
       previous = now;
       const room = row.scrollWidth - row.clientWidth;
-      if (!paused && room > 0) {
+      if (room > 0) {
         row.scrollLeft += direction * TICKER_SPEED * delta;
         if (row.scrollLeft >= room) direction = -1;
         if (row.scrollLeft <= 0) direction = 1;
+        frame = requestAnimationFrame(drift);
       }
-      frame = requestAnimationFrame(drift);
     };
-    frame = requestAnimationFrame(drift);
+    const onVisibility = () => {
+      visible = !document.hidden;
+      if (visible) startLoop();
+      else stopLoop();
+    };
+    const observer =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver((entries) => {
+            inView = entries.some((entry) => entry.isIntersecting);
+            if (inView) startLoop();
+            else stopLoop();
+          })
+        : null;
+    observer?.observe(slot);
+    document.addEventListener("visibilitychange", onVisibility);
+    startLoop();
     row.addEventListener("pointerenter", pause);
     row.addEventListener("pointerleave", resume);
     // A finger dragging the row by hand must not fight the drift: the
@@ -358,7 +435,9 @@ function TickerSlot({ children }: { children: ReactNode }) {
     row.addEventListener("focusin", pause);
     row.addEventListener("focusout", resume);
     return () => {
-      cancelAnimationFrame(frame);
+      stopLoop();
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
       row.removeEventListener("pointerenter", pause);
       row.removeEventListener("pointerleave", resume);
       row.removeEventListener("pointerdown", pause);

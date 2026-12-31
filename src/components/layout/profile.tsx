@@ -30,6 +30,7 @@ export function Profile() {
         <img
           src={getPublicImageSrc(siteConfig.avatar, PUBLIC_IMAGE_WIDTH.avatar)}
           alt=""
+          decoding="async"
           className="w-full h-auto aspect-square object-cover"
         />
       </Link>

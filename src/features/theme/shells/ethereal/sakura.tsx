@@ -75,7 +75,21 @@ export function Sakura() {
     resize();
     window.addEventListener("resize", resize);
 
+    let running = !document.hidden;
+    const onVisibility = () => {
+      if (document.hidden) {
+        running = false;
+        cancelAnimationFrame(frame);
+      } else if (!running) {
+        running = true;
+        previous = performance.now();
+        frame = requestAnimationFrame(draw);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
     const draw = (now: number) => {
+      if (!running) return;
       const delta = Math.min((now - previous) / 1000, 0.05);
       previous = now;
       context.clearRect(0, 0, width, height);
@@ -98,11 +112,13 @@ export function Sakura() {
       }
       frame = requestAnimationFrame(draw);
     };
-    frame = requestAnimationFrame(draw);
+    if (running) frame = requestAnimationFrame(draw);
 
     return () => {
+      running = false;
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", resize);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [reducedMotion]);
 

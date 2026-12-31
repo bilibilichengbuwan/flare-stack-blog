@@ -1,6 +1,6 @@
 import { Link, useLocation, useRouteContext } from "@tanstack/react-router";
 import { Home, Menu, Palette, Search, UserIcon, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ColourSchemeToggle } from "@/components/common/colour-scheme-toggle";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import type { NavOption, UserInfo } from "@/components/layout/layout-props";
@@ -17,7 +17,11 @@ import {
   PUBLIC_IMAGE_WIDTH,
 } from "@/features/media/utils/media.utils";
 import { m } from "@/paraglide/messages";
-import { StylePanel, type EtherealStyle } from "./style-panel";
+import { type EtherealStyle } from "./style-panel";
+
+const StylePanel = lazy(() =>
+  import("./style-panel").then((mod) => ({ default: mod.StylePanel })),
+);
 
 const BRAND_MARK_SIZE = 28;
 const PANEL_ID = "ethereal-navigation-panel";
@@ -47,6 +51,7 @@ function BrandMark() {
       alt=""
       width={BRAND_MARK_SIZE}
       height={BRAND_MARK_SIZE}
+      decoding="async"
       className="ethereal-brand-mark"
       data-mark={image.kind}
     />
@@ -230,12 +235,14 @@ export function Navbar({
 
         {styleOpen ? (
           <div ref={stylePanelRef} id={STYLE_PANEL_ID}>
-            <StylePanel
-              style={style}
-              siteHue={siteHue}
-              onChange={onStyleChange}
-              onReset={onStyleReset}
-            />
+            <Suspense fallback={null}>
+              <StylePanel
+                style={style}
+                siteHue={siteHue}
+                onChange={onStyleChange}
+                onReset={onStyleReset}
+              />
+            </Suspense>
           </div>
         ) : null}
 

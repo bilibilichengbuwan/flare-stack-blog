@@ -48,73 +48,97 @@ export function LiquidGlass() {
     let cancelled = false;
     let observer: MutationObserver | undefined;
     let themeObserver: MutationObserver | undefined;
+    let idleId: number | undefined;
+    let timeoutId: number | undefined;
 
-    const attach = (glass: QyinGlassApi, el: Element) => {
-      if (el.closest(EXCLUDE_SELECTOR)) return;
+    const shouldAttach = (glass: QyinGlassApi, el: Element) => {
+      if (el.closest(EXCLUDE_SELECTOR)) return false;
       if (el.matches('[role="tab"], [role="menuitem"], [role="option"]'))
-        return;
+        return false;
       const existing = glass.get(el);
       if (existing) {
         // React may drop the foreign lens node on re-render; re-attach then.
         if (!el.querySelector(":scope > .qg-lens")) {
           existing.destroy();
         } else {
-          return;
+          return false;
         }
       }
-      try {
-        // The lens takes the button's own corner radius, so a round
-        // button gets a round lens and a square one keeps its corners.
-        const radius = getComputedStyle(el).borderTopLeftRadius;
-        if (radius) {
-          (el as HTMLElement).style.setProperty("--qg-radius", radius);
+      return true;
+    };
+
+    const attachBatch = (glass: QyinGlassApi, elements: Array<Element>) => {
+      const eligible = elements.filter((el) => shouldAttach(glass, el));
+      if (eligible.length === 0) return;
+      // Batch style reads before writes to avoid forced synchronous reflows.
+      const radii = eligible.map((el) => getComputedStyle(el).borderTopLeftRadius);
+      eligible.forEach((el, index) => {
+        try {
+          const radius = radii[index];
+          if (radius) {
+            (el as HTMLElement).style.setProperty("--qg-radius", radius);
+          }
+          glass.button(el, {
+            appearance: el.matches(SOLID_SELECTOR) ? "interaction" : "persistent",
+          });
+        } catch {
+          // A button that refuses the lens keeps its original look.
         }
-        glass.button(el, {
-          appearance: el.matches(SOLID_SELECTOR) ? "interaction" : "persistent",
-        });
-      } catch {
-        // A button that refuses the lens keeps its original look.
-      }
+      });
     };
 
     const scan = (
       glass: QyinGlassApi,
       root: Pick<ParentNode, "querySelectorAll">,
     ) => {
-      root.querySelectorAll(BUTTON_SELECTOR).forEach((el) => attach(glass, el));
+      attachBatch(glass, Array.from(root.querySelectorAll(BUTTON_SELECTOR)));
     };
 
-    void (async () => {
-      await import("@/lib/liquid-glass/core.js");
-      await import("@/lib/liquid-glass/button.js");
-      if (cancelled) return;
-      const glass = window.QyinGlass;
-      if (!glass) return;
-      glass.configure({ reflection: "soft", theme: currentTheme() });
-      scan(glass, document);
+    const start = () => {
+      void (async () => {
+        await import("@/lib/liquid-glass/core.js");
+        await import("@/lib/liquid-glass/button.js");
+        if (cancelled) return;
+        const glass = window.QyinGlass;
+        if (!glass) return;
+        glass.configure({ reflection: "soft", theme: currentTheme() });
+        scan(glass, document);
 
-      observer = new MutationObserver((mutations) => {
-        for (const mutation of mutations) {
-          mutation.addedNodes.forEach((node) => {
-            if (!(node instanceof Element)) return;
-            if (node.matches(BUTTON_SELECTOR)) attach(glass, node);
-            scan(glass, node);
-          });
-        }
-      });
-      observer.observe(document.body, { childList: true, subtree: true });
+        observer = new MutationObserver((mutations) => {
+          const added: Array<Element> = [];
+          for (const mutation of mutations) {
+            mutation.addedNodes.forEach((node) => {
+              if (!(node instanceof Element)) return;
+              if (node.matches(BUTTON_SELECTOR)) added.push(node);
+              node.querySelectorAll(BUTTON_SELECTOR).forEach((el) => added.push(el));
+            });
+          }
+          if (added.length > 0) attachBatch(glass, added);
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
 
-      themeObserver = new MutationObserver(() => {
-        glass.configure({ theme: currentTheme() });
-      });
-      themeObserver.observe(document.documentElement, {
-        attributes: true,
-        attributeFilter: ["class"],
-      });
-    })();
+        themeObserver = new MutationObserver(() => {
+          glass.configure({ theme: currentTheme() });
+        });
+        themeObserver.observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ["class"],
+        });
+      })();
+    };
+
+    if (typeof window.requestIdleCallback === "function") {
+      idleId = window.requestIdleCallback(start, { timeout: 600 });
+    } else {
+      timeoutId = window.setTimeout(start, 150);
+    }
 
     return () => {
       cancelled = true;
+      if (idleId !== undefined && typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(idleId);
+      }
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
       observer?.disconnect();
       themeObserver?.disconnect();
       window.QyinGlass?.destroy();

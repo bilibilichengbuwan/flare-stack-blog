@@ -1,15 +1,29 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import { lazy, Suspense } from "react";
 import { PostHistoryEmpty } from "@/features/posts/components/post-editor/post-history-page";
-import { PostEditorSkeleton } from "@/features/posts/components/post-editor/post-editor-skeleton";
 import { postByIdQuery, postRevisionListQuery } from "@/features/posts/queries";
 import { m } from "@/paraglide/messages";
+
+const PostEditorSkeleton = lazy(() =>
+  import("@/features/posts/components/post-editor/post-editor-skeleton").then(
+    (mod) => ({ default: mod.PostEditorSkeleton }),
+  ),
+);
+
+function PendingPostEditor() {
+  return (
+    <Suspense fallback={null}>
+      <PostEditorSkeleton />
+    </Suspense>
+  );
+}
 
 // There is no list-only page: this address opens the latest Post Revision,
 // replacing its own history entry so Back returns to the editor.
 export const Route = createFileRoute("/admin/posts/edit/$id/history")({
   ssr: "data-only",
   component: HistoryEmpty,
-  pendingComponent: PostEditorSkeleton,
+  pendingComponent: PendingPostEditor,
   loader: async ({ context, params }) => {
     const postId = Number(params.id);
     const [post, revisions] = await Promise.all([

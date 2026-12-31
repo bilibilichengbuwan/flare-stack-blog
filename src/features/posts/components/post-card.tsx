@@ -237,6 +237,8 @@ function PostCardBox({ post, pinned, popular, index }: PostCardProps) {
             sizes="(min-width: 768px) 28vw, 100vw"
             alt={post.title}
             loading={coverLoading(index)}
+            fetchPriority={index === 0 ? "high" : undefined}
+            decoding={index !== undefined && index >= EAGER_COVER_COUNT ? "async" : undefined}
             width={post.cover.width ?? undefined}
             height={post.cover.height ?? undefined}
             className="w-full h-full object-cover"
@@ -330,8 +332,15 @@ function PostRow({ post, pinned, popular, index }: PostCardProps) {
         >
           <img
             src={getPublicImageSrc(post.cover.url, PUBLIC_IMAGE_WIDTH.cover)}
+            srcSet={getPublicImageSrcSet(post.cover.url, [
+              PUBLIC_IMAGE_WIDTH.rowCover,
+              PUBLIC_IMAGE_WIDTH.cover,
+            ])}
+            sizes="(min-width: 768px) 176px, (min-width: 640px) 128px, 96px"
             alt={post.title}
             loading={coverLoading(index)}
+            fetchPriority={index === 0 ? "high" : undefined}
+            decoding="async"
             width={post.cover.width ?? undefined}
             height={post.cover.height ?? undefined}
             className="size-full object-cover"

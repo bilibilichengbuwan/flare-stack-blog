@@ -44,6 +44,7 @@ function BrandMark() {
       alt=""
       width={BRAND_MARK_SIZE}
       height={BRAND_MARK_SIZE}
+      decoding="async"
       className="public-brand-mark"
       data-mark={image.kind}
     />

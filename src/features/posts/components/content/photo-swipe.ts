@@ -30,64 +30,120 @@ export function usePhotoSwipeGallery(
     const gallery = galleryRef.current;
     if (!gallery) return;
 
-    let lightbox: { destroy: () => void } | null = null;
+    let lightbox: PhotoSwipeLightbox | null = null;
+    let loadPromise: Promise<PhotoSwipeLightbox | null> | null = null;
     let cancelled = false;
 
-    void import("photoswipe/lightbox").then(
-      ({ default: PhotoSwipeLightbox }) => {
-        if (cancelled) return;
-        const instance = new PhotoSwipeLightbox({
-          gallery,
-          children: ZOOMABLE_IMAGE_SELECTOR,
-          pswpModule: () => import("./photo-swipe-module"),
-          showHideAnimationType: "zoom",
-          bgOpacity: 0.92,
-          wheelToZoom: true,
-          // A click on the image goes to its original pixels.
-          secondaryZoomLevel: 1,
-          maxZoomLevel: 2,
-          closeTitle: m.common_close(),
-          zoomTitle: m.post_image_zoom(),
-          arrowPrevTitle: m.post_image_prev(),
-          arrowNextTitle: m.post_image_next(),
-          errorMsg: m.post_image_error(),
-        });
-
-        // Images saved without a size fall back to the inline image's.
-        instance.addFilter("itemData", (itemData) => {
-          if (itemData.width && itemData.height) return itemData;
-          const img = itemData.element?.querySelector("img");
-          if (img?.naturalWidth) {
-            itemData.width = img.naturalWidth;
-            itemData.height = img.naturalHeight;
-          }
-          return itemData;
-        });
-
-        instance.on("uiRegister", () => {
-          instance.pswp?.ui?.registerElement({
-            name: "post-caption",
-            className: "pswp__post-caption",
-            appendTo: "root",
-            onInit: (element, pswp) => {
-              const update = () => {
-                element.textContent =
-                  pswp.currSlide?.data.element?.dataset.caption ?? "";
-              };
-              pswp.on("change", update);
-              update();
-            },
+    const ensureLightbox = () => {
+      if (loadPromise) return loadPromise;
+      loadPromise = import("photoswipe/lightbox").then(
+        ({ default: PhotoSwipeLightbox }) => {
+          if (cancelled) return null;
+          const instance = new PhotoSwipeLightbox({
+            gallery,
+            children: ZOOMABLE_IMAGE_SELECTOR,
+            pswpModule: () => import("./photo-swipe-module"),
+            showHideAnimationType: "zoom",
+            bgOpacity: 0.92,
+            wheelToZoom: true,
+            // A click on the image goes to its original pixels.
+            secondaryZoomLevel: 1,
+            maxZoomLevel: 2,
+            closeTitle: m.common_close(),
+            zoomTitle: m.post_image_zoom(),
+            arrowPrevTitle: m.post_image_prev(),
+            arrowNextTitle: m.post_image_next(),
+            errorMsg: m.post_image_error(),
           });
-        });
 
-        extend?.(instance);
-        instance.init();
-        lightbox = instance;
-      },
-    );
+          // Images saved without a size fall back to the inline image's.
+          instance.addFilter("itemData", (itemData) => {
+            if (itemData.width && itemData.height) return itemData;
+            const img = itemData.element?.querySelector("img");
+            if (img?.naturalWidth) {
+              itemData.width = img.naturalWidth;
+              itemData.height = img.naturalHeight;
+            }
+            return itemData;
+          });
+
+          instance.on("uiRegister", () => {
+            instance.pswp?.ui?.registerElement({
+              name: "post-caption",
+              className: "pswp__post-caption",
+              appendTo: "root",
+              onInit: (element, pswp) => {
+                const update = () => {
+                  element.textContent =
+                    pswp.currSlide?.data.element?.dataset.caption ?? "";
+                };
+                pswp.on("change", update);
+                update();
+              },
+            });
+          });
+
+          extend?.(instance);
+          instance.init();
+          lightbox = instance;
+          return instance;
+        },
+      );
+      return loadPromise;
+    };
+
+    const preloadOnIntent = (event: Event) => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest(ZOOMABLE_IMAGE_SELECTOR)
+      ) {
+        void ensureLightbox();
+      }
+    };
+
+    const openOnClick = (event: MouseEvent) => {
+      if (
+        lightbox ||
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey ||
+        !(event.target instanceof Element)
+      ) {
+        return;
+      }
+      const link = event.target.closest<HTMLAnchorElement>(
+        ZOOMABLE_IMAGE_SELECTOR,
+      );
+      if (!link || !gallery.contains(link)) return;
+      event.preventDefault();
+      const links = Array.from(
+        gallery.querySelectorAll<HTMLAnchorElement>(ZOOMABLE_IMAGE_SELECTOR),
+      );
+      const index = links.indexOf(link);
+      void ensureLightbox().then((instance) => {
+        if (!cancelled && instance && index >= 0) {
+          instance.loadAndOpen(index);
+        }
+      });
+    };
+
+    gallery.addEventListener("pointerenter", preloadOnIntent, true);
+    gallery.addEventListener("focusin", preloadOnIntent, true);
+    gallery.addEventListener("touchstart", preloadOnIntent, {
+      capture: true,
+      passive: true,
+    });
+    gallery.addEventListener("click", openOnClick);
 
     return () => {
       cancelled = true;
+      gallery.removeEventListener("pointerenter", preloadOnIntent, true);
+      gallery.removeEventListener("focusin", preloadOnIntent, true);
+      gallery.removeEventListener("touchstart", preloadOnIntent, true);
+      gallery.removeEventListener("click", openOnClick);
       lightbox?.destroy();
     };
   }, [galleryRef, galleryKey, extend]);

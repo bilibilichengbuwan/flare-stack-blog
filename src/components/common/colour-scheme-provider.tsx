@@ -1,7 +1,7 @@
 import { ScriptOnce } from "@tanstack/react-router";
 import { createClientOnlyFn, createIsomorphicFn } from "@tanstack/react-start";
 import type { ReactNode } from "react";
-import { createContext, use, useEffect, useState } from "react";
+import { createContext, use, useCallback, useEffect, useMemo, useState } from "react";
 import { z } from "zod/mini";
 import { getStoredItem, setStoredItem } from "@/lib/safe-storage";
 
@@ -131,20 +131,26 @@ export function ColourSchemeProvider({ children }: ColourSchemeProviderProps) {
   const colourScheme =
     colourSchemePreference === "system" ? systemScheme : colourSchemePreference;
 
-  const setColourScheme = (newPreference: ColourSchemePreference) => {
-    const validated = ColourSchemePreferenceSchema.parse(newPreference);
-    // The OS scheme is only watched while the preference is "system"; re-read it.
-    const currentSystemScheme = getSystemColourScheme();
-    setColourSchemePreference(validated);
-    setSystemScheme(currentSystemScheme);
-    setStoredPreference(validated);
-    applyColourScheme(validated, currentSystemScheme);
-  };
+  const setColourScheme = useCallback(
+    (newPreference: ColourSchemePreference) => {
+      const validated = ColourSchemePreferenceSchema.parse(newPreference);
+      // The OS scheme is only watched while the preference is "system"; re-read it.
+      const currentSystemScheme = getSystemColourScheme();
+      setColourSchemePreference(validated);
+      setSystemScheme(currentSystemScheme);
+      setStoredPreference(validated);
+      applyColourScheme(validated, currentSystemScheme);
+    },
+    [],
+  );
+
+  const contextValue = useMemo(
+    () => ({ colourSchemePreference, colourScheme, setColourScheme }),
+    [colourSchemePreference, colourScheme, setColourScheme],
+  );
 
   return (
-    <ColourSchemeContext
-      value={{ colourSchemePreference, colourScheme, setColourScheme }}
-    >
+    <ColourSchemeContext value={contextValue}>
       <ScriptOnce>{colourSchemeScript}</ScriptOnce>
 
       {children}

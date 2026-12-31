@@ -4,9 +4,9 @@
 @import "./styles/theme-variables.css";
 @import "./styles/admin-variables.css";
 @import "tw-animate-css";
-@import "@fontsource/roboto/400.css";
-@import "@fontsource/roboto/500.css";
-@import "@fontsource/roboto/700.css";
+@import "@fontsource/roboto/latin-400.css";
+@import "@fontsource/roboto/latin-500.css";
+@import "@fontsource/roboto/latin-700.css";
 @plugin "@tailwindcss/typography";
 @source not "../dist/**/*";
 
@@ -15,9 +15,14 @@
 @custom-variant system (&:is(.system *));
 
 @theme {
+  /* Roboto carries Latin/digits; Chinese falls to the system faces
+     named here instead of a generic sans-serif, so Via/WebView picks
+     PingFang/YaHei/Noto Sans SC deterministically. */
   --font-sans:
-    Roboto, sans-serif, ui-sans-serif, system-ui, "Apple Color Emoji",
-    "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    Roboto, -apple-system, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Noto Sans SC", ui-sans-serif, system-ui,
+    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
+    "Noto Color Emoji", sans-serif;
   --font-serif: ui-serif, Georgia, "Noto Serif SC", "Songti SC", serif;
   --font-mono:
     "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Monaco,

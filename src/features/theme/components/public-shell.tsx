@@ -1,5 +1,5 @@
 import { useLocation, useRouterState } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import type { NavOption, UserInfo } from "@/components/layout/layout-props";
 import { BackToTop } from "@/components/layout/back-to-top";
 import { FloatingActionsProvider } from "@/components/layout/floating-actions";
@@ -65,6 +65,15 @@ export function PublicShell({
   });
   const { shell } = theme;
   const { Shell } = shell;
+  const sidebarCards = useMemo(
+    () => sidebarCardsFor(pageKind, shell),
+    [pageKind, shell],
+  );
+  const footer = useMemo(
+    () => <Footer navOptions={navOptions} />,
+    [navOptions],
+  );
+  const floatingActions = useMemo(() => <BackToTop />, []);
 
   return (
     <ThemeRecipeProvider recipe={theme.recipe}>
@@ -75,12 +84,12 @@ export function PublicShell({
             pageOnScreen={pageOnScreen}
             options={options}
             navOptions={navOptions}
-            sidebarCards={sidebarCardsFor(pageKind, shell)}
+            sidebarCards={sidebarCards}
             user={user}
             isSessionLoading={isSessionLoading}
             logout={logout}
-            footer={<Footer navOptions={navOptions} />}
-            floatingActions={<BackToTop />}
+            footer={footer}
+            floatingActions={floatingActions}
           >
             <PageFade includeSearch={pathname !== "/search"}>
               {children}

@@ -1,8 +1,9 @@
 import { ClientOnly, Link } from "@tanstack/react-router";
 import { Clock, FileText, Pencil } from "lucide-react";
-import { useRef } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { PUBLIC_IMAGE_WIDTH } from "@/features/media/utils/media.utils";
-import { CommentSection } from "@/features/comments/components/comment-section";
+import type { CommentTarget } from "@/features/comments/comment-target";
 import { ContentRenderer } from "@/features/posts/components/content/content-renderer";
 import type { PostWithToc } from "@/features/posts/schema/posts.schema";
 import { useThemeRecipe } from "@/features/theme/components/theme-recipe";
@@ -24,6 +25,77 @@ interface PostPageProps {
   post: Exclude<PostWithToc, null>;
   /** The post's canonical address, as the route's head has it. */
   canonicalHref: string;
+}
+
+const CommentSection = lazy(() =>
+  import("@/features/comments/components/comment-section").then((mod) => ({
+    default: mod.CommentSection,
+  })),
+);
+
+function CommentsFallback() {
+  return (
+    <section id="comments" className="min-h-48" aria-busy="true">
+      <Skeleton className="mb-4 h-6 w-24" />
+      <Skeleton className="mb-4 h-20 w-full rounded-xl" />
+      <Skeleton className="h-10 w-40 rounded-lg" />
+    </section>
+  );
+}
+
+/**
+ * Defers loading the comment bundle and query until the section nears the
+ * viewport, or immediately when the URL targets a comment.
+ */
+function LazyCommentSection({ target }: { target: CommentTarget }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [shouldLoad, setShouldLoad] = useState(false);
+
+  useEffect(() => {
+    if (shouldLoad) return;
+    const targetsComment = () =>
+      window.location.hash === "#comments" ||
+      new URLSearchParams(window.location.search).has("comment");
+    if (targetsComment() || typeof IntersectionObserver === "undefined") {
+      setShouldLoad(true);
+      return;
+    }
+    const el = containerRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShouldLoad(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "400px" },
+    );
+    observer.observe(el);
+    const onHashChange = () => {
+      if (targetsComment()) {
+        setShouldLoad(true);
+        observer.disconnect();
+      }
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("hashchange", onHashChange);
+    };
+  }, [shouldLoad]);
+
+  return (
+    <div ref={containerRef}>
+      {shouldLoad ? (
+        <Suspense fallback={<CommentsFallback />}>
+          <CommentSection target={target} />
+        </Suspense>
+      ) : (
+        <CommentsFallback />
+      )}
+    </div>
+  );
 }
 
 function enterDelay(extraMs: number) {
@@ -191,7 +263,7 @@ export function PostPage({ post, canonicalHref }: PostPageProps) {
         className="fuwari-card-base fuwari-card-panel py-6 px-[var(--theme-panel-pad-x,1.5rem)] fuwari-onload-animation"
         style={{ animationDelay: enterDelay(450) }}
       >
-        <CommentSection target={{ type: "post", id: post.id }} />
+        <LazyCommentSection target={{ type: "post", id: post.id }} />
       </div>
     </div>
   );

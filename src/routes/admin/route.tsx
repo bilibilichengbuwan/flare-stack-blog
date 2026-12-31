@@ -7,8 +7,6 @@ import {
   useMatches,
 } from "@tanstack/react-router";
 import { isAdminWorkspace } from "@/components/admin/content-workspace";
-import "@/components/admin/content-workspace.css";
-import "@fontsource-variable/geist/wght.css";
 import { Menu } from "lucide-react";
 import { useRef } from "react";
 import {

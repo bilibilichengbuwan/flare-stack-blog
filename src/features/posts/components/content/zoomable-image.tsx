@@ -84,6 +84,7 @@ export default function ZoomableImage({
         width={width}
         height={height}
         loading={loading}
+        decoding={loading === "lazy" ? "async" : undefined}
         fetchPriority={fetchPriority}
         className={cn(
           className,

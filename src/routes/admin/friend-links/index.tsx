@@ -1,16 +1,30 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { lazy, Suspense } from "react";
 import { adminFriendLinksSearchSchema } from "@/features/friend-links/admin-friend-links-search";
 import { FriendLinkManager } from "@/features/friend-links/components/admin/friend-link-manager";
-import { FriendLinkManagerPageSkeleton } from "@/features/friend-links/components/admin/friend-link-manager/friend-link-manager-skeleton";
 import { allFriendLinksQuery } from "@/features/friend-links/queries";
 import type { FriendLinkStatus } from "@/lib/db/schema";
 import { ADMIN_ITEMS_PER_PAGE } from "@/lib/constants";
 import { m } from "@/paraglide/messages";
 
+const FriendLinkManagerPageSkeleton = lazy(() =>
+  import(
+    "@/features/friend-links/components/admin/friend-link-manager/friend-link-manager-skeleton"
+  ).then((mod) => ({ default: mod.FriendLinkManagerPageSkeleton })),
+);
+
+function PendingFriendLinkManager() {
+  return (
+    <Suspense fallback={null}>
+      <FriendLinkManagerPageSkeleton />
+    </Suspense>
+  );
+}
+
 export const Route = createFileRoute("/admin/friend-links/")({
   ssr: false,
   validateSearch: adminFriendLinksSearchSchema,
-  pendingComponent: FriendLinkManagerPageSkeleton,
+  pendingComponent: PendingFriendLinkManager,
   pendingMs: 0,
   loader: async ({ context }) => {
     await context.queryClient.ensureQueryData(

@@ -73,6 +73,7 @@ export const AI_MODELS: AiModel[] = [
   tier("reasoning", "chat", "Intellect-4", "intellect-4", {
     trainWarning: true,
   }),
+  tier("deepseek", "chat", "DeepSeek V4.1 Flash", "deepseek-v4.1-flash"),
   tier("balanced", "chat", "Gemini 2.5 Flash", "gemini-2.5-flash"),
   tier("lite", "chat", "Gemini 2.5 Flash-Lite", "gemini-2.5-flash-lite"),
   // Owner's own fine-tune (Qwen3-0.6B LoRA, code/UI/realism data),

@@ -1302,6 +1302,7 @@ async function runAiChat(
     "tier-fast",
     "tier-ultra",
     "tier-lite",
+    "tier-deepseek",
     "tier-balanced",
     "tier-long",
     "tier-omni",

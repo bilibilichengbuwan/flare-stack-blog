@@ -36,6 +36,11 @@ export const AI_TIER_ROUTES: Record<string, AiTierRoute> = {
     provider: "kilo",
     model: "prime-intellect/intellect-4:free",
   },
+  // NVIDIA NIM free endpoint (owner request 2026-12-31).
+  "tier-deepseek": {
+    provider: "nvidia",
+    model: "deepseek-ai/deepseek-v4.1-flash",
+  },
   "tier-balanced": { provider: "google", model: "gemini-2.5-flash" },
   "tier-lite": { provider: "google", model: "gemini-2.5-flash-lite" },
   // Self-hosted on Altare (llama-server, GGUF Q4) via the hosting

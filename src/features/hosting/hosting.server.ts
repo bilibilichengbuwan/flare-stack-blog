@@ -871,11 +871,16 @@ async function cloudPreModerate(
     // modest confidence passes (keyword prescreen already ran over
     // the full text on the origin). Violations still need 0.7.
     if (cat === "normal" && conf >= 0.4) continue;
+    // Owner direction 2026-12-31: a model verdict alone never discards
+    // a publish. High-confidence violations go to manual review with
+    // the staged version kept (wsx's login page was repeatedly judged
+    // illegal and thrown away with nothing for an admin to approve).
+    // Keyword/credential hits on the origin still reject outright.
     if (["porn", "gambling", "fraud", "illegal"].includes(cat) && conf >= 0.7) {
       return {
-        verdict: "reject",
+        verdict: "pending",
         category: cat,
-        detail: `云端模型判定 ${cat} conf=${conf}`,
+        detail: `云端模型判定 ${cat} conf=${conf}，转人工审核`,
       };
     }
     return {

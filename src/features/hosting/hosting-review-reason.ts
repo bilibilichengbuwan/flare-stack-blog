@@ -35,8 +35,12 @@ export function userReviewReason(args: {
   const { verdict, category, detail, originReason, oldVersionLive } = args;
   if (verdict === "pass") return "";
 
-  const confMatch = detail.match(/conf=([0-9.]+)/);
-  const conf = confMatch ? confMatch[1] : null;
+  // Detail can carry two verdicts (local unsure conf=0.0, then cloud
+  // conf=0.85); the last one decided, so read that confidence.
+  const confMatches = [...detail.matchAll(/conf=([0-9.]+)/g)];
+  const conf = confMatches.length
+    ? confMatches[confMatches.length - 1][1]
+    : null;
   const modelNote = conf
     ? `模型类别 ${category || "unsure"}，置信度 ${conf}`
     : null;
@@ -51,8 +55,8 @@ export function userReviewReason(args: {
     } else if (specific) {
       reason = `${specific}，已转人工审核，通过后自动上线`;
     } else if (category && category !== "unsure" && category !== "normal") {
-      reason = `自动审核模型疑似判定为「${CATEGORY_ZH[category] ?? category}」但置信度不足${
-        conf ? `（${conf}）` : ""
+      reason = `自动审核模型疑似判定为「${CATEGORY_ZH[category] ?? category}」${
+        conf ? `（置信度 ${conf}）` : ""
       }，已转人工审核，通过后自动上线`;
     } else {
       reason = `自动审核模型未能判定${

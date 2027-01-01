@@ -83,9 +83,27 @@ export async function handleCapChallenge(
           instrumentation: { noWasm: true },
         }
       : { scope, instrumentation: true as const };
-  return Response.json(await generateChallenge(gate.secret, options), {
-    headers: { "Cache-Control": "no-store" },
-  });
+  try {
+    return Response.json(await generateChallenge(gate.secret, options), {
+      headers: { "Cache-Control": "no-store" },
+    });
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        message: "Cap challenge generation failed",
+        error: error instanceof Error ? error.message : String(error),
+      }),
+    );
+    return Response.json(
+      {
+        success: false,
+        error: "challenge_failed",
+        detail:
+          error instanceof Error ? error.message.slice(0, 200) : "unknown",
+      },
+      { status: 500, headers: { "Cache-Control": "no-store" } },
+    );
+  }
 }
 
 export async function handleCapRedeem(
@@ -108,14 +126,33 @@ export async function handleCapRedeem(
   }
 
   const { validateChallenge } = await import("capjs-core");
-  const result = await validateChallenge(
-    gate.secret,
-    body as Parameters<typeof validateChallenge>[1],
-    {
-      consumeNonce: (signature, ttlMs) =>
-        consumeCapNonce(env, signature, ttlMs),
-    },
-  );
+  let result;
+  try {
+    result = await validateChallenge(
+      gate.secret,
+      body as Parameters<typeof validateChallenge>[1],
+      {
+        consumeNonce: (signature, ttlMs) =>
+          consumeCapNonce(env, signature, ttlMs),
+      },
+    );
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        message: "Cap redeem failed",
+        error: error instanceof Error ? error.message : String(error),
+      }),
+    );
+    return Response.json(
+      {
+        success: false,
+        error: "redeem_failed",
+        detail:
+          error instanceof Error ? error.message.slice(0, 200) : "unknown",
+      },
+      { status: 500, headers: { "Cache-Control": "no-store" } },
+    );
+  }
   if (!result.success) {
     // Only the reason goes to the browser; the checks that caught the
     // visitor stay in the server log.

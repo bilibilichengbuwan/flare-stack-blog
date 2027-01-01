@@ -8,7 +8,6 @@ import {
   isNotNull,
   isNull,
   lt,
-  ne,
   notExists,
   or,
   sql,
@@ -16,11 +15,10 @@ import {
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { keepUpdatedAt } from "@/features/comments/data/comments.data";
-import { momentStartsWithVideo } from "@/features/moments/data/moments.data";
+import { momentHeadingsByIds } from "@/features/moments/data/moments.data";
 import { unpublishedChangesSql } from "@/features/posts/data/helper";
 import {
   CommentsTable,
-  MomentsTable,
   PostRevisionsTable,
   PostsTable,
   user as UserTable,
@@ -78,9 +76,11 @@ export async function listPublicPostsByIds(db: DB, ids: Array<number>) {
 
 /**
  * A Comment on a page readers see: a public Post, or a Moment, which is
- * always public. Queries using it left join both.
+ * always public. Moments live in TiDB now, so a non-null moment id stands
+ * for the Moment's existence (deleting a Moment deletes its Comments'
+ * target; an orphaned id would count here until cleaned up).
  */
-const onPublicPage = or(postIsPublic, isNotNull(MomentsTable.id));
+const onPublicPage = or(postIsPublic, isNotNull(CommentsTable.momentId));
 
 /** Published Comments on public Posts and on Moments, in total and since `since`. */
 export async function countPublicComments(db: DB, since: Date) {
@@ -91,31 +91,41 @@ export async function countPublicComments(db: DB, since: Date) {
     })
     .from(CommentsTable)
     .leftJoin(PostsTable, eq(CommentsTable.postId, PostsTable.id))
-    .leftJoin(MomentsTable, eq(CommentsTable.momentId, MomentsTable.id))
     .where(and(eq(CommentsTable.status, "published"), onPublicPage));
   return { total: row?.total ?? 0, recent: Number(row?.recent ?? 0) };
 }
 
 const AdminReply = alias(CommentsTable, "admin_reply");
-const AdminReplyAuthor = alias(UserTable, "admin_reply_author");
+
+/**
+ * The Admins' user ids. `user` lives in TiDB while Comments stayed on D1,
+ * so "written by an Admin" is this id set, fetched once per query, rather
+ * than a join. Admins are few; the set stays small.
+ */
+export async function adminUserIds(db: DB): Promise<Array<string>> {
+  const rows = await db
+    .select({ id: UserTable.id })
+    .from(UserTable)
+    .where(eq(UserTable.role, "admin"));
+  return rows.map((row) => row.id);
+}
 
 /**
  * The published Admin Comments that answer a Comment: those that reply to
  * it, and for a root Comment those in its thread without a reply target
  * (rows written before reply targets). Use it with `exists` or `notExists`.
  */
-export function adminAnswers(db: DB) {
+export function adminAnswers(db: DB, adminIds: Array<string>) {
   return db
     .select({ id: AdminReply.id })
     .from(AdminReply)
-    .innerJoin(AdminReplyAuthor, eq(AdminReply.userId, AdminReplyAuthor.id))
     .where(
       and(
         // On the same Post or Moment; IS matches the null of the other.
         sql`${AdminReply.postId} IS ${CommentsTable.postId}`,
         sql`${AdminReply.momentId} IS ${CommentsTable.momentId}`,
         eq(AdminReply.status, "published"),
-        eq(AdminReplyAuthor.role, "admin"),
+        adminIds.length > 0 ? inArray(AdminReply.userId, adminIds) : sql`0`,
         or(
           eq(AdminReply.replyToCommentId, CommentsTable.id),
           and(
@@ -132,15 +142,23 @@ export function adminAnswers(db: DB) {
  * A published Comment by a visitor on a public Post or a Moment that no
  * Admin has handled (replied to or marked handled) and no published Admin
  * Comment answers (`adminAnswers`). A query using it left joins the
- * Comment's Post, Moment and author (`user`).
+ * Comment's Post.
  */
-export function unrepliedVisitorComment(db: DB) {
+export function unrepliedVisitorComment(db: DB, adminIds: Array<string>) {
   return and(
     eq(CommentsTable.status, "published"),
     isNull(CommentsTable.handledAt),
     onPublicPage,
-    or(isNull(UserTable.role), ne(UserTable.role, "admin")),
-    notExists(adminAnswers(db)),
+    adminIds.length > 0
+      ? or(
+          isNull(CommentsTable.userId),
+          sql`${CommentsTable.userId} NOT IN (${sql.join(
+            adminIds.map((id) => sql`${id}`),
+            sql`, `,
+          )})`,
+        )
+      : undefined,
+    notExists(adminAnswers(db, adminIds)),
   );
 }
 
@@ -169,7 +187,8 @@ export async function listUnrepliedComments(
         )
       : lt(CommentsTable.id, options.beforeId);
   }
-  return db
+  const adminIds = await adminUserIds(db);
+  const rows = await db
     .select({
       id: CommentsTable.id,
       postId: CommentsTable.postId,
@@ -177,48 +196,80 @@ export async function listUnrepliedComments(
       content: CommentsTable.content,
       createdAt: CommentsTable.createdAt,
       userId: CommentsTable.userId,
-      userName: UserTable.name,
-      userImage: UserTable.image,
-      userMutedAt: UserTable.mutedAt,
       postTitle: publicPostTitle,
       postSlug: PostsTable.publicSlug,
       momentId: CommentsTable.momentId,
-      momentText: MomentsTable.text,
-      momentStartsWithVideo,
     })
     .from(CommentsTable)
     .leftJoin(PostsTable, eq(CommentsTable.postId, PostsTable.id))
-    .leftJoin(MomentsTable, eq(CommentsTable.momentId, MomentsTable.id))
-    .leftJoin(UserTable, eq(CommentsTable.userId, UserTable.id))
-    .where(and(unrepliedVisitorComment(db), after))
+    .where(and(unrepliedVisitorComment(db, adminIds), after))
     .orderBy(desc(CommentsTable.createdAt), desc(CommentsTable.id))
     .limit(options.limit);
+
+  const authorIds = [
+    ...new Set(rows.flatMap((row) => (row.userId ? [row.userId] : []))),
+  ];
+  const [authors, headings] = await Promise.all([
+    authorIds.length === 0
+      ? []
+      : db
+          .select({
+            id: UserTable.id,
+            name: UserTable.name,
+            image: UserTable.image,
+            mutedAt: UserTable.mutedAt,
+          })
+          .from(UserTable)
+          .where(inArray(UserTable.id, authorIds)),
+    momentHeadingsByIds(
+      db,
+      rows.flatMap((row) => (row.momentId === null ? [] : [row.momentId])),
+    ),
+  ]);
+  const authorById = new Map(authors.map((author) => [author.id, author]));
+  return rows.map((row) => {
+    const author = row.userId ? authorById.get(row.userId) : undefined;
+    const heading =
+      row.momentId === null ? undefined : headings.get(row.momentId);
+    return {
+      ...row,
+      userName: author?.name ?? null,
+      userImage: author?.image ?? null,
+      userMutedAt: author?.mutedAt ?? null,
+      momentText: heading?.text ?? null,
+      momentStartsWithVideo: heading?.startsWithVideo ?? false,
+    };
+  });
 }
 
 export async function countUnrepliedComments(db: DB) {
+  const adminIds = await adminUserIds(db);
   const [row] = await db
     .select({ total: count() })
     .from(CommentsTable)
     .leftJoin(PostsTable, eq(CommentsTable.postId, PostsTable.id))
-    .leftJoin(MomentsTable, eq(CommentsTable.momentId, MomentsTable.id))
-    .leftJoin(UserTable, eq(CommentsTable.userId, UserTable.id))
-    .where(unrepliedVisitorComment(db));
+    .where(unrepliedVisitorComment(db, adminIds));
   return row?.total ?? 0;
 }
 
 /** Marks every unreplied Comment handled; returns how many there were. */
 export async function markUnrepliedCommentsHandled(db: DB, handledAt: Date) {
-  const unreplied = db
+  const adminIds = await adminUserIds(db);
+  const unreplied = await db
     .select({ id: CommentsTable.id })
     .from(CommentsTable)
     .leftJoin(PostsTable, eq(CommentsTable.postId, PostsTable.id))
-    .leftJoin(MomentsTable, eq(CommentsTable.momentId, MomentsTable.id))
-    .leftJoin(UserTable, eq(CommentsTable.userId, UserTable.id))
-    .where(unrepliedVisitorComment(db));
+    .where(unrepliedVisitorComment(db, adminIds));
+  if (unreplied.length === 0) return 0;
   const marked = await db
     .update(CommentsTable)
     .set({ handledAt, ...keepUpdatedAt })
-    .where(inArray(CommentsTable.id, unreplied))
+    .where(
+      inArray(
+        CommentsTable.id,
+        unreplied.map((row) => row.id),
+      ),
+    )
     .returning({ id: CommentsTable.id });
   return marked.length;
 }

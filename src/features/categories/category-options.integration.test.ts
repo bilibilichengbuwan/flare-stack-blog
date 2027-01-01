@@ -1,21 +1,20 @@
 import { env } from "cloudflare:workers";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
-import { drizzle } from "drizzle-orm/d1";
 import { expect, it, vi } from "vitest";
 import { createAdminTestContext, createMockSession } from "tests/test-utils";
+import { getDb } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
 import { getCategoryOptions } from "./data/category-options.data";
 import categoryRouter from "./server/router";
 
 it("lists every Category's ID and name in name order without querying Post counts", async () => {
-  const db = drizzle(env.DB, { schema });
+  const db = getDb(env);
   await db.insert(schema.CategoriesTable).values([
     { id: 1, name: "Zeta unused" },
     { id: 2, name: "Alpha unused" },
   ]);
   const statements: string[] = [];
-  const observedDb = drizzle(env.DB, {
-    schema,
+  const observedDb = getDb(env, {
     logger: { logQuery: (query) => statements.push(query) },
   });
 

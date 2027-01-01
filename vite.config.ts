@@ -52,6 +52,16 @@ const config = defineConfig({
     alias: [
       { find: "@", replacement: path.resolve(__dirname, "./src") },
       {
+        // mysql2 (the TiDB driver) requires lru.min's CJS entry; the
+        // bundler otherwise resolves its ESM entry for require() and
+        // createLRU is undefined at Worker startup.
+        find: /^lru\.min$/,
+        replacement: path.resolve(
+          __dirname,
+          "./node_modules/lru.min/lib/index.js",
+        ),
+      },
+      {
         // See src/lib/http/hashwx-load-stub.ts: capjs-core's wasm import
         // is emitted as an asset, not a Worker module, and breaks Cap.
         find: /^#hashwx-load$/,

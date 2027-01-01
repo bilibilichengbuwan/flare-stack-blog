@@ -74,6 +74,14 @@ const serverEnvSchema = z.object({
   UPDATE_SOURCE_URL: z.string().optional(),
   // AdSense publisher ID (pub-xxxxxxxxxxxxxxxx) for /ads.txt; unset = no ads.
   ADSENSE_PUBLISHER_ID: z.string().optional(),
+  // TiDB (MySQL) holding every table except posts/comments and their
+  // satellites, which stay on D1. All four set = TiDB is live; any unset
+  // = everything stays on D1 (tests, rollback). TIDB_HOST may carry a
+  // port ("host:4000"); the default is TiDB Cloud's 4000.
+  TIDB_HOST: z.string().optional(),
+  TIDB_USER: z.string().optional(),
+  TIDB_PASSWORD: z.string().optional(),
+  TIDB_BLOG_DB: z.string().optional(),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

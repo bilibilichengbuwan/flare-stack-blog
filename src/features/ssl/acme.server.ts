@@ -4,7 +4,7 @@ import {
   sslAcmeAccount,
   sslAcmeOrder,
   sslSecret,
-} from "@/lib/db/schema/ssl.table";
+} from "@/lib/db/tidb/ssl.table";
 import { serverEnv } from "@/lib/env/server.env";
 
 /**
@@ -77,10 +77,7 @@ async function aesKey(env: Env): Promise<CryptoKey> {
   ]);
 }
 
-export async function acmeEncryptText(
-  env: Env,
-  text: string,
-): Promise<string> {
+export async function acmeEncryptText(env: Env, text: string): Promise<string> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(
     await crypto.subtle.encrypt(
@@ -92,10 +89,7 @@ export async function acmeEncryptText(
   return `${b64urlEncode(iv)}.${b64urlEncode(ct)}`;
 }
 
-export async function acmeDecryptText(
-  env: Env,
-  blob: string,
-): Promise<string> {
+export async function acmeDecryptText(env: Env, blob: string): Promise<string> {
   const dot = blob.indexOf(".");
   if (dot < 0) throw new Error("密文格式错误");
   const pt = await crypto.subtle.decrypt(
@@ -298,10 +292,7 @@ async function storedSecret(env: Env, key: string): Promise<string | null> {
   }
 }
 
-export async function acmeCaAvailable(
-  env: Env,
-  ca: string,
-): Promise<boolean> {
+export async function acmeCaAvailable(env: Env, ca: string): Promise<boolean> {
   const c = ACME_CATALOG[ca as AcmeCa];
   if (!c) return false;
   if (!serverEnv(env).FREESSL_INTERNAL_TOKEN) return false;
@@ -312,10 +303,12 @@ export async function acmeCaAvailable(
   }
   // An existing migrated ZeroSSL account needs no fresh EAB.
   const db = getDb(env);
-  const account = await db.query.sslAcmeAccount.findFirst({
-    where: eq(sslAcmeAccount.id, ca),
-    columns: { id: true },
-  }).catch(() => null);
+  const account = await db.query.sslAcmeAccount
+    .findFirst({
+      where: eq(sslAcmeAccount.id, ca),
+      columns: { id: true },
+    })
+    .catch(() => null);
   if (account) return true;
   return !!(await storedSecret(env, "zerossl_api_key"));
 }
@@ -344,7 +337,8 @@ async function ensureEab(
     if (e.ZEROSSL_EAB_KID && e.ZEROSSL_EAB_HMAC_KEY) {
       eab = { kid: e.ZEROSSL_EAB_KID, hmac: e.ZEROSSL_EAB_HMAC_KEY };
     } else {
-      const apiKey = e.ZEROSSL_API_KEY ?? (await storedSecret(env, "zerossl_api_key"));
+      const apiKey =
+        e.ZEROSSL_API_KEY ?? (await storedSecret(env, "zerossl_api_key"));
       if (apiKey) {
         const res = await fetch(
           `https://api.zerossl.com/acme/eab-credentials?access_key=${encodeURIComponent(apiKey)}`,
@@ -726,7 +720,10 @@ export async function createAcmeOrder(
     saveKey?: boolean;
     keyPem?: string;
   },
-): Promise<{ order: ReturnType<typeof publicAcmeOrder>; challenges: ReturnType<typeof publicAcmeChallenges> }> {
+): Promise<{
+  order: ReturnType<typeof publicAcmeOrder>;
+  challenges: ReturnType<typeof publicAcmeChallenges>;
+}> {
   const { domains, ca, method, keyType } = input;
   if (!(await acmeCaAvailable(env, ca))) {
     throw new Error("该证书颁发机构尚未配置凭据，请联系站点管理员");
@@ -741,7 +738,9 @@ export async function createAcmeOrder(
   try {
     sans = extractSansFromCsr(pemToDer(csrB64));
   } catch (e) {
-    throw new Error(`CSR 解析失败：${e instanceof Error ? e.message : String(e)}`);
+    throw new Error(
+      `CSR 解析失败：${e instanceof Error ? e.message : String(e)}`,
+    );
   }
   const wantWild = new Set(
     domains.filter((d) => d.startsWith("*.")).map((d) => d.slice(2)),
@@ -897,10 +896,7 @@ export async function checkAcmeOrder(
     if (a.status === "valid") continue;
     let az: Record<string, unknown>;
     try {
-      az = (await post(ctx, a.authz_url, null)).json as Record<
-        string,
-        unknown
-      >;
+      az = (await post(ctx, a.authz_url, null)).json as Record<string, unknown>;
     } catch (e) {
       a.error = e instanceof Error ? e.message : String(e);
       allValid = false;
@@ -1013,7 +1009,11 @@ export async function checkAcmeOrder(
       .set(
         transient
           ? { error: `等待 CA 就绪：${message}`, updatedAt: now }
-          : { status: "invalid", error: `签发失败：${message}`, updatedAt: now },
+          : {
+              status: "invalid",
+              error: `签发失败：${message}`,
+              updatedAt: now,
+            },
       )
       .where(eq(sslAcmeOrder.id, id));
     const updated = (await loadAcmeOrder(env, id)) as AcmeOrderRow;
@@ -1051,15 +1051,17 @@ export async function serveAcmeHttpChallenge(
   token: string,
 ): Promise<Response | null> {
   const db = getDb(env);
-  const rows = await db.query.sslAcmeOrder.findMany({
-    where: and(
-      eq(sslAcmeOrder.method, "http01"),
-      inArray(sslAcmeOrder.status, ["pending", "processing"]),
-      gt(sslAcmeOrder.createdAt, Date.now() - 14 * 864e5),
-    ),
-    columns: { authzJson: true },
-    limit: 200,
-  }).catch(() => []);
+  const rows = await db.query.sslAcmeOrder
+    .findMany({
+      where: and(
+        eq(sslAcmeOrder.method, "http01"),
+        inArray(sslAcmeOrder.status, ["pending", "processing"]),
+        gt(sslAcmeOrder.createdAt, Date.now() - 14 * 864e5),
+      ),
+      columns: { authzJson: true },
+      limit: 200,
+    })
+    .catch(() => []);
   for (const row of rows) {
     let authz: AcmeChallengeInfo[] = [];
     try {
@@ -1084,9 +1086,11 @@ export async function serveAcmeHttpChallenge(
 export async function runAcmeCleanup(env: Env): Promise<void> {
   const db = getDb(env);
   const now = Date.now();
-  const rows = await db.query.sslAcmeOrder.findMany({
-    columns: { id: true, status: true, expiresAt: true, createdAt: true },
-  }).catch(() => []);
+  const rows = await db.query.sslAcmeOrder
+    .findMany({
+      columns: { id: true, status: true, expiresAt: true, createdAt: true },
+    })
+    .catch(() => []);
   const dead = rows
     .filter(
       (r) =>

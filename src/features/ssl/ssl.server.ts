@@ -1,12 +1,12 @@
 import { and, desc, eq, gt, gte, inArray, isNull } from "drizzle-orm";
 import { getAuth } from "@/lib/auth/auth.server";
 import { getDb } from "@/lib/db";
-import { user as userTable } from "@/lib/db/schema/auth.table";
+import { user as userTable } from "@/lib/db/tidb/auth.table";
 import {
   sslClaimToken,
   sslDeviceClaim,
   sslOrder,
-} from "@/lib/db/schema/ssl.table";
+} from "@/lib/db/tidb/ssl.table";
 import { enforceIpRateLimit } from "@/lib/http/rate-limit";
 import { serverEnv } from "@/lib/env/server.env";
 import { isOwnerDomain } from "@/features/hosting/hosting-guard.server";
@@ -454,9 +454,8 @@ export async function handleSsl(request: Request, env: Env): Promise<Response> {
   // `ssl`, official mobile client). Every write path stays session-only.
   let user: SessionUser | Response;
   if (path === "orders" && method === "GET") {
-    const { authenticateBearer } = await import(
-      "@/features/oauth/oauth.server"
-    );
+    const { authenticateBearer } =
+      await import("@/features/oauth/oauth.server");
     const bearer = await authenticateBearer(request, env, "ssl");
     if (bearer && "response" in bearer) return bearer.response;
     user = bearer

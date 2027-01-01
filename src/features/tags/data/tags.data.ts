@@ -1,5 +1,5 @@
 import { and, asc, count, desc, eq, inArray, ne, sql } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
+import type { DualBatchItem } from "@/lib/db";
 import { hasPublicTag } from "@/features/posts/data/public-assignments.data";
 import {
   newSaveToken,
@@ -192,7 +192,7 @@ export async function setPostTags(
     .returning({ saveToken: PostsTable.saveToken });
   const written = sql`EXISTS (SELECT 1 FROM ${PostsTable} WHERE ${PostsTable.id} = ${postId} AND ${PostsTable.saveToken} = ${saveToken})`;
 
-  const tagWrites: Array<BatchItem<"sqlite">> = [
+  const tagWrites: Array<DualBatchItem> = [
     db
       .delete(PostTagsTable)
       .where(and(eq(PostTagsTable.postId, postId), written)),

@@ -1,14 +1,14 @@
 import { and, desc, eq, gte, inArray, ne } from "drizzle-orm";
 import { Unzip, UnzipInflate, UnzipPassThrough } from "fflate";
 import { getAuth } from "@/lib/auth/auth.server";
-import { getDb } from "@/lib/db";
-import { user as userTable } from "@/lib/db/schema/auth.table";
+import { getDb, isTidbConfigured, tidbRawQuery } from "@/lib/db";
+import { user as userTable } from "@/lib/db/tidb/auth.table";
 import {
   hostedSite,
   hostedSiteCert,
   hostingMeta,
   moderationLog,
-} from "@/lib/db/schema/hosting.table";
+} from "@/lib/db/tidb/hosting.table";
 import {
   decryptText,
   getCert,
@@ -1119,8 +1119,48 @@ async function publishLocked(args: PublishLockedArgs): Promise<Response> {
   // old version stays live until a verdict lands).
   let siteId: number;
   if (!existing) {
-    const row = await env.DB.prepare(
-      `INSERT INTO hosted_site
+    const row = isTidbConfigured(env)
+      ? await tidbRawQuery(
+          env,
+          `INSERT INTO hosted_site
+             (slug, owner_id, status, review_reason, size_bytes, file_count,
+              views, primary_domain, created_at, updated_at,
+              php_version, mysql_version)
+           SELECT ?, ?, 'pending', NULL, ?, ?, 0, ?, ?, ?, ?, ?
+           WHERE (SELECT COUNT(*) FROM hosted_site WHERE owner_id = ?) < ?
+             AND (SELECT COALESCE(SUM(size_bytes), 0) FROM hosted_site
+                  WHERE owner_id = ?) + ? <= ?
+             AND NOT EXISTS (
+               SELECT 1 FROM hosting_meta
+               WHERE \`key\` = ?
+                 AND CAST(JSON_UNQUOTE(JSON_EXTRACT(value, '$.until')) AS SIGNED) > ?
+                 AND JSON_UNQUOTE(JSON_EXTRACT(value, '$.ownerId')) <> ?)`,
+          [
+            slug,
+            user.id,
+            total,
+            collected.length,
+            primary,
+            nowMs,
+            nowMs,
+            phpVersion,
+            mysqlVersion,
+            user.id,
+            benefits.hosting.sites,
+            user.id,
+            total,
+            benefits.hosting.fileBytes,
+            `slug_cooldown:${slug}`,
+            nowMs,
+            user.id,
+          ],
+        )
+          .then(({ insertId, affectedRows }) =>
+            affectedRows > 0 ? { id: insertId } : null,
+          )
+          .catch(() => null)
+      : await env.DB.prepare(
+          `INSERT INTO hosted_site
          (slug, owner_id, status, review_reason, size_bytes, file_count,
           views, primary_domain, created_at, updated_at,
           php_version, mysql_version)
@@ -1134,22 +1174,22 @@ async function publishLocked(args: PublishLockedArgs): Promise<Response> {
              AND CAST(json_extract(value, '$.until') AS INTEGER) > ?6
              AND json_extract(value, '$.ownerId') <> ?2)
        RETURNING id`,
-    )
-      .bind(
-        slug,
-        user.id,
-        total,
-        collected.length,
-        primary,
-        nowMs,
-        benefits.hosting.sites,
-        benefits.hosting.fileBytes,
-        `slug_cooldown:${slug}`,
-        phpVersion,
-        mysqlVersion,
-      )
-      .first<{ id: number }>()
-      .catch(() => null);
+        )
+          .bind(
+            slug,
+            user.id,
+            total,
+            collected.length,
+            primary,
+            nowMs,
+            benefits.hosting.sites,
+            benefits.hosting.fileBytes,
+            `slug_cooldown:${slug}`,
+            phpVersion,
+            mysqlVersion,
+          )
+          .first<{ id: number }>()
+          .catch(() => null);
     if (!row) {
       // Diagnose for the message; the decision was already atomic.
       if (cooldownBlocks(await slugCooldown(env, slug), user.id, nowMs)) {
@@ -1177,28 +1217,56 @@ async function publishLocked(args: PublishLockedArgs): Promise<Response> {
     }
     siteId = row.id;
   } else {
-    const row = await env.DB.prepare(
-      `UPDATE hosted_site
+    const row = isTidbConfigured(env)
+      ? await tidbRawQuery(
+          env,
+          `UPDATE hosted_site
+           SET size_bytes = ?, file_count = ?, primary_domain = ?,
+               updated_at = ?, php_version = ?, mysql_version = ?
+           WHERE id = ? AND owner_id = ?
+             AND (SELECT COALESCE(SUM(size_bytes), 0) FROM hosted_site
+                  WHERE owner_id = ? AND id <> ?) + ? <= ?`,
+          [
+            total,
+            collected.length,
+            primary,
+            nowMs,
+            phpVersion,
+            mysqlVersion,
+            existing.id,
+            user.id,
+            user.id,
+            existing.id,
+            total,
+            benefits.hosting.fileBytes,
+          ],
+        )
+          .then(({ affectedRows }) =>
+            affectedRows > 0 ? { id: existing.id } : null,
+          )
+          .catch(() => null)
+      : await env.DB.prepare(
+          `UPDATE hosted_site
        SET size_bytes = ?1, file_count = ?2, primary_domain = ?3,
            updated_at = ?4, php_version = ?8, mysql_version = ?9
        WHERE id = ?5 AND owner_id = ?6
          AND (SELECT COALESCE(SUM(size_bytes), 0) FROM hosted_site
               WHERE owner_id = ?6 AND id <> ?5) + ?1 <= ?7
        RETURNING id`,
-    )
-      .bind(
-        total,
-        collected.length,
-        primary,
-        nowMs,
-        existing.id,
-        user.id,
-        benefits.hosting.fileBytes,
-        phpVersion,
-        mysqlVersion,
-      )
-      .first<{ id: number }>()
-      .catch(() => null);
+        )
+          .bind(
+            total,
+            collected.length,
+            primary,
+            nowMs,
+            existing.id,
+            user.id,
+            benefits.hosting.fileBytes,
+            phpVersion,
+            mysqlVersion,
+          )
+          .first<{ id: number }>()
+          .catch(() => null);
     if (!row) {
       return fail(
         benefits.plan === "free"
@@ -1521,26 +1589,51 @@ async function handleInstallWordpress(
   }
   try {
     const nowMs = Date.now();
-    const row = await env.DB.prepare(
-      `INSERT INTO hosted_site
+    const row = isTidbConfigured(env)
+      ? await tidbRawQuery(
+          env,
+          `INSERT INTO hosted_site
+             (slug, owner_id, status, review_reason, size_bytes, file_count,
+              views, primary_domain, created_at, updated_at,
+              php_version, mysql_version)
+           SELECT ?, ?, 'pending', NULL, 0, 0, 0, ?, ?, ?, ?, ?
+           WHERE (SELECT COUNT(*) FROM hosted_site WHERE owner_id = ?) < ?`,
+          [
+            slug,
+            user.id,
+            primary,
+            nowMs,
+            nowMs,
+            phpVersion ?? DEFAULT_PHP_VERSION,
+            DEFAULT_MYSQL_VERSION,
+            user.id,
+            benefits.hosting.sites,
+          ],
+        )
+          .then(({ insertId, affectedRows }) =>
+            affectedRows > 0 ? { id: insertId } : null,
+          )
+          .catch(() => null)
+      : await env.DB.prepare(
+          `INSERT INTO hosted_site
          (slug, owner_id, status, review_reason, size_bytes, file_count,
           views, primary_domain, created_at, updated_at,
           php_version, mysql_version)
        SELECT ?1, ?2, 'pending', NULL, 0, 0, 0, ?3, ?4, ?4, ?5, ?6
        WHERE (SELECT COUNT(*) FROM hosted_site WHERE owner_id = ?2) < ?7
        RETURNING id`,
-    )
-      .bind(
-        slug,
-        user.id,
-        primary,
-        nowMs,
-        phpVersion ?? DEFAULT_PHP_VERSION,
-        DEFAULT_MYSQL_VERSION,
-        benefits.hosting.sites,
-      )
-      .first<{ id: number }>()
-      .catch(() => null);
+        )
+          .bind(
+            slug,
+            user.id,
+            primary,
+            nowMs,
+            phpVersion ?? DEFAULT_PHP_VERSION,
+            DEFAULT_MYSQL_VERSION,
+            benefits.hosting.sites,
+          )
+          .first<{ id: number }>()
+          .catch(() => null);
     if (!row) {
       return fail(
         `当前套餐最多 ${benefits.hosting.sites} 个站点，先删掉一个再安装。`,

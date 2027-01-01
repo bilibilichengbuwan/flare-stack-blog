@@ -1,6 +1,6 @@
 import type { JSONContent } from "@tiptap/react";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
+import type { DualBatchItem } from "@/lib/db";
 import { extractAllImageKeys } from "@/features/posts/utils/content";
 import {
   MediaTable,
@@ -75,7 +75,7 @@ export async function syncPostMedia(db: DB, post: PostMediaSource) {
   if (sameMediaIdSet(existingIds, mediaIds)) return;
 
   const readCurrent = sql`EXISTS (SELECT 1 FROM ${PostsTable} WHERE ${PostsTable.id} = ${post.id} AND ${PostsTable.saveToken} = ${post.saveToken})`;
-  const statements: Array<BatchItem<"sqlite">> = [];
+  const statements: Array<DualBatchItem> = [];
   if (existingIds.length > 0) {
     statements.push(
       db
@@ -83,15 +83,14 @@ export async function syncPostMedia(db: DB, post: PostMediaSource) {
         .where(and(eq(PostMediaTable.postId, post.id), readCurrent)),
     );
   }
-  if (mediaIds.size > 0) {
-    // From `media`, so an item deleted since it was looked up is left out
-    // instead of failing the foreign key.
+  // The Media ids were looked up in TiDB above; `post_media` is on D1, so
+  // each row is recorded by id under the same saveToken guard. A Media
+  // deleted since the lookup leaves a row the next sync drops.
+  for (const mediaId of mediaIds) {
     statements.push(
       db
         .insert(PostMediaTable)
-        .select(
-          sql`SELECT ${post.id}, ${MediaTable.id} FROM ${MediaTable} WHERE ${inArray(MediaTable.id, [...mediaIds])} AND ${readCurrent}`,
-        ),
+        .select(sql`SELECT ${post.id}, ${mediaId} WHERE ${readCurrent}`),
     );
   }
   const [head, ...rest] = statements;
@@ -117,34 +116,48 @@ export async function findMissingMediaKeys(db: DB, keys: Array<string>) {
  * Statements, for the batch that writes a Post, that record the Post as
  * using the Media with `keys` and `mediaIds`. They apply once the Post
  * (`postId`, when the write knows it) carries `saveToken`, the token that
- * write sets, and each one fails the
- * whole batch with a NOT NULL constraint failure on `post_media.media_id`
- * (see `isMediaGone`) if its Media no longer exists. Deleting Media is one
- * statement that refuses Media in `post_media`, so either the write commits
- * first and the delete refuses, or the delete commits first and the write
- * fails: no Post is left referring to deleted Media.
+ * write sets. `media` lives in TiDB while the batch runs on D1, so the
+ * keys are resolved to ids first and a Media that no longer exists fails
+ * here, as the batch's NOT NULL failure did before the split
+ * (`isMediaGone`). A delete landing between the resolve and the batch can
+ * still leave a `post_media` row naming deleted Media; the delete checks
+ * `post_media` first, and the next sync drops the row.
  */
-export function mediaReferenceGuards(
+export async function mediaReferenceGuards(
   db: DB,
   written: { postId?: number; saveToken: string },
   refs: { keys: Array<string>; mediaIds: Array<number> },
-): Array<BatchItem<"sqlite">> {
+): Promise<Array<DualBatchItem>> {
+  const keys = [...new Set(refs.keys)];
+  const ids = [...new Set(refs.mediaIds)];
+  const found =
+    keys.length === 0 && ids.length === 0
+      ? []
+      : await db
+          .select({ id: MediaTable.id, key: MediaTable.key })
+          .from(MediaTable)
+          .where(
+            keys.length > 0 && ids.length > 0
+              ? sql`${inArray(MediaTable.key, keys)} OR ${inArray(MediaTable.id, ids)}`
+              : keys.length > 0
+                ? inArray(MediaTable.key, keys)
+                : inArray(MediaTable.id, ids),
+          );
+  const foundKeys = new Set(found.map((row) => row.key));
+  const foundIds = new Set(found.map((row) => row.id));
+  if (
+    keys.some((key) => !foundKeys.has(key)) ||
+    ids.some((id) => !foundIds.has(id))
+  ) {
+    throw new Error("NOT NULL constraint failed: post_media.media_id");
+  }
+  const mediaIds = [...new Set(found.map((row) => row.id))];
   const post = sql`(SELECT ${PostsTable.id} FROM ${PostsTable} WHERE ${
     written.postId === undefined
       ? sql`true`
       : sql`${PostsTable.id} = ${written.postId}`
   } AND ${PostsTable.saveToken} = ${written.saveToken})`;
-  const media = [
-    ...[...new Set(refs.keys)].map(
-      (key) =>
-        sql`(SELECT ${MediaTable.id} FROM ${MediaTable} WHERE ${MediaTable.key} = ${key})`,
-    ),
-    ...[...new Set(refs.mediaIds)].map(
-      (id) =>
-        sql`(SELECT ${MediaTable.id} FROM ${MediaTable} WHERE ${MediaTable.id} = ${id})`,
-    ),
-  ];
-  return media.map((mediaId) =>
+  return mediaIds.map((mediaId) =>
     db
       .insert(PostMediaTable)
       .select(sql`SELECT ${post}, ${mediaId} WHERE ${post} IS NOT NULL`)
@@ -167,6 +180,12 @@ export function isMediaGone(error: unknown) {
 }
 
 export async function getPostsByMediaKey(db: DB, key: string) {
+  const [media] = await db
+    .select({ id: MediaTable.id })
+    .from(MediaTable)
+    .where(eq(MediaTable.key, key))
+    .limit(1);
+  if (!media) return [];
   const [posts, revisionPosts] = await Promise.all([
     db
       .select({
@@ -181,12 +200,11 @@ export async function getPostsByMediaKey(db: DB, key: string) {
         snapshotCoverMediaId: sql<
           number | null
         >`json_extract(${PostsTable.publicSnapshotJson}, '$.cover.mediaId')`,
-        mediaId: MediaTable.id,
+        mediaId: PostMediaTable.mediaId,
       })
       .from(PostsTable)
       .innerJoin(PostMediaTable, eq(PostsTable.id, PostMediaTable.postId))
-      .innerJoin(MediaTable, eq(MediaTable.id, PostMediaTable.mediaId))
-      .where(eq(MediaTable.key, key)),
+      .where(eq(PostMediaTable.mediaId, media.id)),
     db
       .selectDistinct({
         id: PostsTable.id,
@@ -195,13 +213,12 @@ export async function getPostsByMediaKey(db: DB, key: string) {
         status: PostsTable.status,
       })
       .from(PostRevisionMediaTable)
-      .innerJoin(MediaTable, eq(MediaTable.id, PostRevisionMediaTable.mediaId))
       .innerJoin(
         PostRevisionsTable,
         eq(PostRevisionsTable.id, PostRevisionMediaTable.revisionId),
       )
       .innerJoin(PostsTable, eq(PostsTable.id, PostRevisionsTable.postId))
-      .where(eq(MediaTable.key, key)),
+      .where(eq(PostRevisionMediaTable.mediaId, media.id)),
   ]);
 
   const linked = posts.map((post) => ({
@@ -228,24 +245,27 @@ export async function getPostsByMediaKey(db: DB, key: string) {
 // Media a Moment shows as in use.
 
 export async function isMediaInUse(db: DB, key: string): Promise<boolean> {
+  const [media] = await db
+    .select({ id: MediaTable.id })
+    .from(MediaTable)
+    .where(eq(MediaTable.key, key))
+    .limit(1);
+  if (!media) return false;
   const [inPost, inRevision, inMoment] = await Promise.all([
     db
       .select({ id: PostMediaTable.postId })
       .from(PostMediaTable)
-      .innerJoin(MediaTable, eq(MediaTable.id, PostMediaTable.mediaId))
-      .where(eq(MediaTable.key, key))
+      .where(eq(PostMediaTable.mediaId, media.id))
       .limit(1),
     db
       .select({ id: PostRevisionMediaTable.revisionId })
       .from(PostRevisionMediaTable)
-      .innerJoin(MediaTable, eq(MediaTable.id, PostRevisionMediaTable.mediaId))
-      .where(eq(MediaTable.key, key))
+      .where(eq(PostRevisionMediaTable.mediaId, media.id))
       .limit(1),
     db
       .select({ id: MomentImagesTable.momentId })
       .from(MomentImagesTable)
-      .innerJoin(MediaTable, eq(MediaTable.id, MomentImagesTable.mediaId))
-      .where(eq(MediaTable.key, key))
+      .where(eq(MomentImagesTable.mediaId, media.id))
       .limit(1),
   ]);
 
@@ -258,31 +278,28 @@ export async function getLinkedMediaKeys(
 ): Promise<Array<string>> {
   if (keys.length === 0) return [];
 
+  const media = await db
+    .select({ id: MediaTable.id, key: MediaTable.key })
+    .from(MediaTable)
+    .where(inArray(MediaTable.key, keys));
+  if (media.length === 0) return [];
+  const ids = media.map((row) => row.id);
   const [inPosts, inRevisions, inMoments] = await Promise.all([
     db
-      .selectDistinct({ key: MediaTable.key })
-      .from(MediaTable)
-      .innerJoin(PostMediaTable, eq(MediaTable.id, PostMediaTable.mediaId))
-      .where(inArray(MediaTable.key, keys)),
+      .selectDistinct({ mediaId: PostMediaTable.mediaId })
+      .from(PostMediaTable)
+      .where(inArray(PostMediaTable.mediaId, ids)),
     db
-      .selectDistinct({ key: MediaTable.key })
-      .from(MediaTable)
-      .innerJoin(
-        PostRevisionMediaTable,
-        eq(MediaTable.id, PostRevisionMediaTable.mediaId),
-      )
-      .where(inArray(MediaTable.key, keys)),
+      .selectDistinct({ mediaId: PostRevisionMediaTable.mediaId })
+      .from(PostRevisionMediaTable)
+      .where(inArray(PostRevisionMediaTable.mediaId, ids)),
     db
-      .selectDistinct({ key: MediaTable.key })
-      .from(MediaTable)
-      .innerJoin(
-        MomentImagesTable,
-        eq(MediaTable.id, MomentImagesTable.mediaId),
-      )
-      .where(inArray(MediaTable.key, keys)),
+      .selectDistinct({ mediaId: MomentImagesTable.mediaId })
+      .from(MomentImagesTable)
+      .where(inArray(MomentImagesTable.mediaId, ids)),
   ]);
-
-  return [
-    ...new Set([...inPosts, ...inRevisions, ...inMoments].map((r) => r.key)),
-  ];
+  const linked = new Set(
+    [...inPosts, ...inRevisions, ...inMoments].map((row) => row.mediaId),
+  );
+  return media.filter((row) => linked.has(row.id)).map((row) => row.key);
 }

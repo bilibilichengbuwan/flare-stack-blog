@@ -1,5 +1,5 @@
 import { count, desc, eq, inArray, like, max, or } from "drizzle-orm";
-import { alias } from "drizzle-orm/sqlite-core";
+import { alias } from "drizzle-orm/mysql-core";
 import { account, session, user, userBanLog, userPlan } from "@/lib/db/schema";
 
 export async function findUserById(db: DB, userId: string) {

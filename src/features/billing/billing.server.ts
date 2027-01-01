@@ -1,14 +1,14 @@
 import { and, desc, eq, isNull, lt } from "drizzle-orm";
 import { getAuth } from "@/lib/auth/auth.server";
 import { getDb } from "@/lib/db";
-import { user as userTable } from "@/lib/db/schema/auth.table";
+import { user as userTable } from "@/lib/db/tidb/auth.table";
 import {
   billingConfig,
   billingLog,
   billingOrder,
   billingWaitlist,
   userPlan,
-} from "@/lib/db/schema/billing.table";
+} from "@/lib/db/tidb/billing.table";
 import {
   addMonths,
   adjustedExpiry,
@@ -402,7 +402,9 @@ function waffoConfig(env: Env): WaffoConfig | null {
 }
 
 /** Env config merged with admin-created product IDs from the DB. */
-export async function waffoConfigWithProducts(env: Env): Promise<WaffoConfig | null> {
+export async function waffoConfigWithProducts(
+  env: Env,
+): Promise<WaffoConfig | null> {
   const config = waffoConfig(env);
   if (!config) return null;
   try {
@@ -671,8 +673,7 @@ async function handleWaffoWebhook(
   // Built-in shop orders ride the same store/webhook; they carry
   // metadata.source=blog-shop and fulfil in the shop module.
   if (data.orderMetadata?.source === "blog-shop") {
-    const { fulfillShopWebhook } =
-      await import("@/features/shop/shop.server");
+    const { fulfillShopWebhook } = await import("@/features/shop/shop.server");
     return fulfillShopWebhook(env, event.eventType, data);
   }
   const store = billingStore(env);
@@ -1001,8 +1002,7 @@ async function handleWaffoInternalQuery(
     })
     .catch(() => null);
   const payment =
-    queried?.data?.payments?.find((row) => row.status === "succeeded") ??
-    null;
+    queried?.data?.payments?.find((row) => row.status === "succeeded") ?? null;
   return json({ payment });
 }
 
@@ -1332,7 +1332,8 @@ async function handleAdmin(
       const { product } = await client.onetimeProducts.create({
         storeId: config.storeId,
         name: "chengbuwan shop order",
-        description: "Generic product for shop.chengbuwan.com and fk.chengbuwan.com orders; the amount is set per order.",
+        description:
+          "Generic product for shop.chengbuwan.com and fk.chengbuwan.com orders; the amount is set per order.",
         prices: {
           USD: { amount: "1.00", taxCategory: TaxCategory.DigitalGoods },
           CNY: { amount: "1.00", taxCategory: TaxCategory.DigitalGoods },

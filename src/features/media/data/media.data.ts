@@ -8,6 +8,7 @@ import {
   gt,
   inArray,
   lt,
+  notInArray,
   or,
   sql,
   sum,
@@ -28,17 +29,78 @@ import {
 
 export type Media = typeof MediaTable.$inferSelect;
 
-// An Admin's avatar picked from the media library is a reference, like a Post
-// image. Other users' avatar URLs are not, so they cannot pin media.
-const usedAsAdminAvatar = sql`exists (select 1 from ${user} where ${user.role} = 'admin' and instr(${user.image}, '/images/' || ${MediaTable.key}) > 0)`;
+/**
+ * What references Media, across the split: `post_media` and
+ * `post_revision_media` stayed on D1, `media`, `moment_images` and `user`
+ * moved to TiDB. The referenced id sets are read from each side and folded
+ * together here; a delete still guards itself on the TiDB side (Moment,
+ * Admin avatar) in the deleting statement, and checks the D1 side just
+ * before. The old single-statement guarantee across all four references
+ * cannot survive the split: a Post write recording the Media in the same
+ * instant as a delete can leave a `post_media` row naming deleted Media,
+ * which the next sync drops.
+ */
+async function referencedMediaIds(db: DB): Promise<{
+  current: Set<number>;
+  all: Set<number>;
+  avatarKeys: Set<string>;
+}> {
+  const [postRows, revisionRows, momentRows, admins] = await Promise.all([
+    db.select({ mediaId: PostMediaTable.mediaId }).from(PostMediaTable),
+    db
+      .select({ mediaId: PostRevisionMediaTable.mediaId })
+      .from(PostRevisionMediaTable),
+    db.select({ mediaId: MomentImagesTable.mediaId }).from(MomentImagesTable),
+    // An Admin's avatar picked from the media library is a reference, like
+    // a Post image. Other users' avatar URLs are not, so they cannot pin
+    // media.
+    db.select({ image: user.image }).from(user).where(eq(user.role, "admin")),
+  ]);
+  const avatarKeys = new Set<string>();
+  for (const admin of admins) {
+    const marker = "/images/";
+    const at = admin.image?.lastIndexOf(marker) ?? -1;
+    if (admin.image && at >= 0) {
+      avatarKeys.add(admin.image.slice(at + marker.length).split(/[?#]/)[0]);
+    }
+  }
+  const current = new Set([
+    ...postRows.map((row) => row.mediaId),
+    ...momentRows.map((row) => row.mediaId),
+  ]);
+  const all = new Set([...current, ...revisionRows.map((row) => row.mediaId)]);
+  return { current, all, avatarKeys };
+}
 
-// Nothing current uses the Media: no Post (draft, Public Content Snapshot or
-// cover), no Moment and no Admin's avatar. A Post Revision is not current.
-const unusedNow = sql`not exists (select 1 from ${PostMediaTable} where ${PostMediaTable.mediaId} = ${MediaTable.id}) and not exists (select 1 from ${MomentImagesTable} where ${MomentImagesTable.mediaId} = ${MediaTable.id}) and not ${usedAsAdminAvatar}`;
+/** Whether the D1 side references this Media, currently or in a revision. */
+async function referencedOnD1(
+  db: DB,
+  mediaId: number,
+  includeRevisions: boolean,
+): Promise<boolean> {
+  const [inPost, inRevision] = await Promise.all([
+    db
+      .select({ id: PostMediaTable.postId })
+      .from(PostMediaTable)
+      .where(eq(PostMediaTable.mediaId, mediaId))
+      .limit(1),
+    includeRevisions
+      ? db
+          .select({ id: PostRevisionMediaTable.revisionId })
+          .from(PostRevisionMediaTable)
+          .where(eq(PostRevisionMediaTable.mediaId, mediaId))
+          .limit(1)
+      : [],
+  ]);
+  return inPost.length > 0 || inRevision.length > 0;
+}
 
-// A Post Revision's images count too, so restoring it never brings back a
-// deleted image.
-const unreferenced = sql`${unusedNow} and not exists (select 1 from ${PostRevisionMediaTable} where ${PostRevisionMediaTable.mediaId} = ${MediaTable.id})`;
+/**
+ * The TiDB-side guard a Media delete carries in its own statement: no
+ * Moment shows it and no Admin avatar names it. (`instr` with the key
+ * after `/images/`, spelled without `||` so MySQL reads it the same.)
+ */
+const unusedOnTidb = sql`not exists (select 1 from ${MomentImagesTable} where ${MomentImagesTable.mediaId} = ${MediaTable.id}) and not exists (select 1 from ${user} where ${user.role} = 'admin' and instr(${user.image}, ${MediaTable.key}) > instr(${user.image}, '/images/'))`;
 
 export type MediaListItem = Media & {
   postCount: number;
@@ -80,14 +142,15 @@ export async function findMediaByKey(
 /**
  * Deletes the Media with `key` unless something uses it: a Post (draft,
  * Public Content Snapshot or cover), a Post Revision, a Moment or an Admin's
- * avatar. The check and the delete are one statement, so a Post or Moment
- * write that records the Media in the meantime (`mediaReferenceGuards`,
- * `moments.data.ts`) makes it refuse. Returns whether it deleted.
+ * avatar. Returns whether it deleted.
  */
 export async function deleteMediaIfUnused(db: DB, key: string) {
+  const media = await findMediaByKey(db, key);
+  if (!media) return false;
+  if (await referencedOnD1(db, media.id, true)) return false;
   const deleted = await db
     .delete(MediaTable)
-    .where(and(eq(MediaTable.key, key), unreferenced))
+    .where(and(eq(MediaTable.key, key), unusedOnTidb))
     .returning({ id: MediaTable.id });
   return deleted.length > 0;
 }
@@ -97,39 +160,30 @@ export async function deleteMediaIfUnused(db: DB, key: string) {
  * something current uses it: a Post (draft, Public Content Snapshot or
  * cover), a Moment or an Admin's avatar. A Post's other revisions stay; the
  * deleted revisions' image records go with them through the foreign key.
- * Every statement of the batch carries the check, so a draft that starts
- * using the image meanwhile makes it delete nothing at all. Returns null
- * when it deleted nothing, else how many revisions it deleted.
+ * Returns null when it deleted nothing, else how many revisions it deleted.
  */
 export async function deleteMediaWithRevisions(db: DB, key: string) {
-  const stillUnusedNow = sql`exists (select 1 from ${MediaTable} where ${MediaTable.key} = ${key} and ${unusedNow})`;
-  const [revisions, deleted] = await db.batch([
-    db
+  const media = await findMediaByKey(db, key);
+  if (!media) return null;
+  if (await referencedOnD1(db, media.id, false)) return null;
+  const revisionRows = await db
+    .select({ revisionId: PostRevisionMediaTable.revisionId })
+    .from(PostRevisionMediaTable)
+    .where(eq(PostRevisionMediaTable.mediaId, media.id));
+  const revisionIds = [...new Set(revisionRows.map((row) => row.revisionId))];
+  // Delete the Media first, guarded on the TiDB side: if a Moment or an
+  // Admin avatar claims it meanwhile, the revisions stay untouched.
+  const deleted = await db
+    .delete(MediaTable)
+    .where(and(eq(MediaTable.key, key), unusedOnTidb))
+    .returning({ id: MediaTable.id });
+  if (deleted.length === 0) return null;
+  if (revisionIds.length > 0) {
+    await db
       .delete(PostRevisionsTable)
-      .where(
-        and(
-          inArray(
-            PostRevisionsTable.id,
-            db
-              .select({ id: PostRevisionMediaTable.revisionId })
-              .from(PostRevisionMediaTable)
-              .innerJoin(
-                MediaTable,
-                eq(MediaTable.id, PostRevisionMediaTable.mediaId),
-              )
-              .where(eq(MediaTable.key, key)),
-          ),
-          stillUnusedNow,
-        ),
-      )
-      .returning({ id: PostRevisionsTable.id }),
-    // Once the revisions are gone, only a current use could stop this.
-    db
-      .delete(MediaTable)
-      .where(and(eq(MediaTable.key, key), unreferenced))
-      .returning({ id: MediaTable.id }),
-  ]);
-  return deleted.length > 0 ? { revisionCount: revisions.length } : null;
+      .where(inArray(PostRevisionsTable.id, revisionIds));
+  }
+  return { revisionCount: revisionIds.length };
 }
 
 /** Returns false when no Media has `key`. */
@@ -237,7 +291,13 @@ export async function getMediaList(
   }
 
   if (unusedOnly) {
-    conditions.push(unreferenced);
+    const { all, avatarKeys } = await referencedMediaIds(db);
+    if (all.size > 0) {
+      conditions.push(notInArray(MediaTable.id, [...all]));
+    }
+    if (avatarKeys.size > 0) {
+      conditions.push(notInArray(MediaTable.key, [...avatarKeys]));
+    }
   }
 
   const items: Array<Media> = await db
@@ -258,10 +318,16 @@ export async function getMediaList(
 }
 
 export async function getUnusedMediaKeys(db: DB): Promise<Array<string>> {
+  const { all, avatarKeys } = await referencedMediaIds(db);
+  const conditions: Array<SQL> = [];
+  if (all.size > 0) conditions.push(notInArray(MediaTable.id, [...all]));
+  if (avatarKeys.size > 0) {
+    conditions.push(notInArray(MediaTable.key, [...avatarKeys]));
+  }
   const rows = await db
     .select({ key: MediaTable.key })
     .from(MediaTable)
-    .where(unreferenced);
+    .where(conditions.length > 0 ? and(...conditions) : undefined);
   return rows.map((row) => row.key);
 }
 
@@ -273,10 +339,16 @@ export async function getMediaStats(db: DB) {
     })
     .from(MediaTable);
 
+  const { all, avatarKeys } = await referencedMediaIds(db);
+  const unusedConditions: Array<SQL> = [];
+  if (all.size > 0) unusedConditions.push(notInArray(MediaTable.id, [...all]));
+  if (avatarKeys.size > 0) {
+    unusedConditions.push(notInArray(MediaTable.key, [...avatarKeys]));
+  }
   const [unused] = await db
     .select({ unusedCount: count() })
     .from(MediaTable)
-    .where(unreferenced);
+    .where(unusedConditions.length > 0 ? and(...unusedConditions) : undefined);
 
   return {
     totalCount: Number(totals.totalCount ?? 0),
@@ -408,9 +480,15 @@ async function withUsage(
 }
 
 export async function deleteUnusedMedia(db: DB): Promise<Array<string>> {
+  const { all, avatarKeys } = await referencedMediaIds(db);
+  const conditions: Array<SQL> = [unusedOnTidb];
+  if (all.size > 0) conditions.push(notInArray(MediaTable.id, [...all]));
+  if (avatarKeys.size > 0) {
+    conditions.push(notInArray(MediaTable.key, [...avatarKeys]));
+  }
   const rows = await db
     .delete(MediaTable)
-    .where(unreferenced)
+    .where(and(...conditions))
     .returning({ key: MediaTable.key });
   return rows.map((row) => row.key);
 }

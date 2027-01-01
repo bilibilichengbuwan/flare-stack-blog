@@ -20,9 +20,9 @@ import {
   buildCommentWhereClause,
   targetCondition,
 } from "@/features/comments/data/helper";
-import { momentStartsWithVideo } from "@/features/moments/data/moments.data";
+import { momentHeadingsByIds } from "@/features/moments/data/moments.data";
 import type { CommentStatus } from "@/lib/db/schema";
-import { CommentsTable, MomentsTable, PostsTable, user } from "@/lib/db/schema";
+import { CommentsTable, PostsTable, user } from "@/lib/db/schema";
 
 /**
  * What a public Comment list reads. `user.role` / `user.mutedAt` are read
@@ -39,14 +39,51 @@ const commentListColumns = {
   status: CommentsTable.status,
   createdAt: CommentsTable.createdAt,
   updatedAt: CommentsTable.updatedAt,
-  user: {
-    id: user.id,
-    name: user.name,
-    image: user.image,
-    role: user.role,
-    mutedAt: user.mutedAt,
-  },
+  userId: CommentsTable.userId,
 };
+
+type CommentListRow = {
+  id: number;
+  content: string | null;
+  rootId: number | null;
+  replyToCommentId: number | null;
+  postId: number | null;
+  momentId: number | null;
+  status: CommentStatus;
+  createdAt: Date;
+  updatedAt: Date;
+  userId: string | null;
+};
+
+/**
+ * Attaches each row's author. Comments stayed on D1 while `user` moved to
+ * TiDB, so authors are one second query for the page's user ids; a deleted
+ * author reads as the left join's nulls did.
+ */
+async function withAuthors<T extends CommentListRow>(db: DB, rows: Array<T>) {
+  const ids = [
+    ...new Set(rows.flatMap((row) => (row.userId ? [row.userId] : []))),
+  ];
+  const authors =
+    ids.length === 0
+      ? []
+      : await db
+          .select({
+            id: user.id,
+            name: user.name,
+            image: user.image,
+            role: user.role,
+            mutedAt: user.mutedAt,
+          })
+          .from(user)
+          .where(inArray(user.id, ids));
+  const byId = new Map(authors.map((author) => [author.id, author]));
+  return rows.map(({ userId, ...row }) => ({
+    ...row,
+    // A deleted author's join came back null; keep it null.
+    user: (userId ? byId.get(userId) : undefined) ?? null,
+  }));
+}
 
 export async function insertComment(
   db: DB,
@@ -100,13 +137,12 @@ export async function getRootComments(
   const comments = await db
     .select(commentListColumns)
     .from(CommentsTable)
-    .leftJoin(user, eq(CommentsTable.userId, user.id))
     .where(visibleRootCondition(db, target))
     .orderBy(desc(CommentsTable.createdAt))
     .limit(Math.min(limit, 100))
     .offset(offset);
 
-  return comments;
+  return withAuthors(db, comments);
 }
 
 export async function getVisibleRootById(
@@ -117,11 +153,11 @@ export async function getVisibleRootById(
   const comments = await db
     .select(commentListColumns)
     .from(CommentsTable)
-    .leftJoin(user, eq(CommentsTable.userId, user.id))
     .where(and(visibleRootCondition(db, target), eq(CommentsTable.id, rootId)))
     .limit(1);
 
-  return comments[0] ?? null;
+  const [comment] = await withAuthors(db, comments);
+  return comment ?? null;
 }
 
 export async function getPublishedCommentsCount(db: DB, target: CommentTarget) {
@@ -190,24 +226,53 @@ export async function getReplyCountByRootId(
   return result[0].count;
 }
 
-/** A reply also carries who it answers, resolved in the same query. */
-const replyToComment = alias(CommentsTable, "reply_to_comment");
-const replyToUser = alias(user, "reply_to_user");
-const replyListColumns = {
-  ...commentListColumns,
-  replyTo: { id: replyToUser.id, name: replyToUser.name },
-};
+/**
+ * A reply also carries who it answers. The answered Comment is on D1 with
+ * it, its author in TiDB, so both resolve after the page query.
+ */
+async function withReplyTo<T extends CommentListRow>(db: DB, rows: Array<T>) {
+  const replyIds = [
+    ...new Set(
+      rows.flatMap((row) =>
+        row.replyToCommentId === null ? [] : [row.replyToCommentId],
+      ),
+    ),
+  ];
+  const targets =
+    replyIds.length === 0
+      ? []
+      : await db
+          .select({ id: CommentsTable.id, userId: CommentsTable.userId })
+          .from(CommentsTable)
+          .where(inArray(CommentsTable.id, replyIds));
+  const authorIds = [
+    ...new Set(targets.flatMap((row) => (row.userId ? [row.userId] : []))),
+  ];
+  const authors =
+    authorIds.length === 0
+      ? []
+      : await db
+          .select({ id: user.id, name: user.name })
+          .from(user)
+          .where(inArray(user.id, authorIds));
+  const authorById = new Map(authors.map((author) => [author.id, author]));
+  const targetById = new Map(targets.map((row) => [row.id, row.userId]));
+  const withAuthor = await withAuthors(db, rows);
+  return withAuthor.map((row) => {
+    const authorId =
+      row.replyToCommentId === null
+        ? null
+        : (targetById.get(row.replyToCommentId) ?? null);
+    const author = authorId ? authorById.get(authorId) : undefined;
+    return {
+      ...row,
+      replyTo: author ?? null,
+    };
+  });
+}
 
 function selectReplies(db: DB) {
-  return db
-    .select(replyListColumns)
-    .from(CommentsTable)
-    .leftJoin(user, eq(CommentsTable.userId, user.id))
-    .leftJoin(
-      replyToComment,
-      eq(CommentsTable.replyToCommentId, replyToComment.id),
-    )
-    .leftJoin(replyToUser, eq(replyToComment.userId, replyToUser.id));
+  return db.select(commentListColumns).from(CommentsTable);
 }
 
 export async function getRepliesByRootId(
@@ -221,11 +286,12 @@ export async function getRepliesByRootId(
 ) {
   const { offset = 0, limit = COMMENT_PAGE_SIZE } = options;
 
-  return await selectReplies(db)
+  const rows = await selectReplies(db)
     .where(and(targetCondition(target), eq(CommentsTable.rootId, rootId)))
     .orderBy(CommentsTable.createdAt, CommentsTable.id)
     .limit(Math.min(limit, 100))
     .offset(offset);
+  return withReplyTo(db, rows);
 }
 
 /** The first replies of every given root in one query, not one per root. */
@@ -254,10 +320,11 @@ export async function getReplyPreviewsByRootIds(
     .where(and(targetCondition(target), inArray(CommentsTable.rootId, rootIds)))
     .as("ranked_replies");
 
-  const rows = await selectReplies(db)
+  const page = await selectReplies(db)
     .innerJoin(ranked, eq(CommentsTable.id, ranked.id))
     .where(lte(ranked.position, COMMENT_REPLY_PREVIEW_LIMIT))
     .orderBy(CommentsTable.createdAt, CommentsTable.id);
+  const rows = await withReplyTo(db, page);
 
   for (const row of rows) {
     if (row.rootId == null) {
@@ -295,18 +362,31 @@ export async function getCommentsByUserId(
     .select({
       comment: CommentsTable,
       postSlug: PostsTable.publicSlug,
-      momentText: MomentsTable.text,
-      momentStartsWithVideo,
     })
     .from(CommentsTable)
     .leftJoin(PostsTable, eq(CommentsTable.postId, PostsTable.id))
-    .leftJoin(MomentsTable, eq(CommentsTable.momentId, MomentsTable.id))
     .where(conditions)
     .orderBy(desc(CommentsTable.createdAt))
     .limit(Math.min(limit, 100))
     .offset(offset);
 
-  return comments;
+  const headings = await momentHeadingsByIds(
+    db,
+    comments.flatMap((row) =>
+      row.comment.momentId === null ? [] : [row.comment.momentId],
+    ),
+  );
+  return comments.map((row) => {
+    const heading =
+      row.comment.momentId === null
+        ? undefined
+        : headings.get(row.comment.momentId);
+    return {
+      ...row,
+      momentText: heading?.text ?? null,
+      momentStartsWithVideo: heading?.startsWithVideo ?? false,
+    };
+  });
 }
 
 export async function updateComment(
@@ -323,32 +403,25 @@ export async function updateComment(
 }
 
 export async function getCommentAuthorWithEmail(db: DB, commentId: number) {
-  const result = await db
-    .select({
-      userId: CommentsTable.userId,
-      userName: user.name,
-      userEmail: user.email,
-      userRole: user.role,
-    })
+  const [comment] = await db
+    .select({ userId: CommentsTable.userId })
     .from(CommentsTable)
-    .leftJoin(user, eq(CommentsTable.userId, user.id))
     .where(eq(CommentsTable.id, commentId))
     .limit(1);
+  if (!comment?.userId) return null;
 
-  if (
-    result.length === 0 ||
-    !result[0].userId ||
-    !result[0].userName ||
-    !result[0].userEmail
-  ) {
-    return null;
-  }
+  const [author] = await db
+    .select({ name: user.name, email: user.email, role: user.role })
+    .from(user)
+    .where(eq(user.id, comment.userId))
+    .limit(1);
+  if (!author?.name || !author.email) return null;
 
   return {
-    id: result[0].userId,
-    name: result[0].userName,
-    email: result[0].userEmail,
-    role: result[0].userRole,
+    id: comment.userId,
+    name: author.name,
+    email: author.email,
+    role: author.role,
   };
 }
 

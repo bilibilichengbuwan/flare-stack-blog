@@ -1,8 +1,8 @@
 import { and, count, desc, eq, gte } from "drizzle-orm";
 import { getAuth } from "@/lib/auth/auth.server";
 import { getDb } from "@/lib/db";
-import { user as userTable } from "@/lib/db/schema/auth.table";
-import { userGame } from "@/lib/db/schema/games.table";
+import { user as userTable } from "@/lib/db/tidb/auth.table";
+import { userGame } from "@/lib/db/tidb/games.table";
 
 /**
  * User-submitted mini games. A signed-in user uploads one HTML file;

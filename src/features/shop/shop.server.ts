@@ -1,14 +1,14 @@
 import { and, asc, desc, eq, inArray, like, lt, or, sql } from "drizzle-orm";
 import { getAuth } from "@/lib/auth/auth.server";
 import { getDb } from "@/lib/db";
-import { user as userTable } from "@/lib/db/schema/auth.table";
+import { user as userTable } from "@/lib/db/tidb/auth.table";
 import {
   shopCard,
   shopCategory,
   shopCoupon,
   shopOrder,
   shopProduct,
-} from "@/lib/db/schema/shop.table";
+} from "@/lib/db/tidb/shop.table";
 import {
   readBillingConfigValue,
   WAFFO_GENERIC_PRODUCT_KEY,
@@ -88,7 +88,10 @@ async function requireUser(
       !(row.banExpires && row.banExpires.getTime() < Date.now())
     ) {
       return json(
-        { error: `您的账号已被封禁。理由：${row.banReason?.trim() || "违反服务条款"}`, code: "BANNED_USER" },
+        {
+          error: `您的账号已被封禁。理由：${row.banReason?.trim() || "违反服务条款"}`,
+          code: "BANNED_USER",
+        },
         403,
       );
     }
@@ -254,7 +257,11 @@ async function createCheckout(
     successUrl: "https://www.chengbuwan.com/shop/orders?paid=1",
     buyerEmail: buyerEmail?.includes("@") ? buyerEmail : undefined,
     orderMerchantExternalId: order.id,
-    metadata: { source: "blog-shop", externalId: order.id, userId: order.userId },
+    metadata: {
+      source: "blog-shop",
+      externalId: order.id,
+      userId: order.userId,
+    },
   });
   return result.checkoutUrl;
 }
@@ -314,7 +321,7 @@ async function deliverPaidOrder(env: Env, order: OrderRow): Promise<void> {
       await db
         .update(shopProduct)
         .set({
-          stock: sql`CASE WHEN ${shopProduct.stock} IS NULL THEN NULL ELSE max(${shopProduct.stock} - ${order.quantity}, 0) END`,
+          stock: sql`CASE WHEN ${shopProduct.stock} IS NULL THEN NULL WHEN ${shopProduct.stock} - ${order.quantity} < 0 THEN 0 ELSE ${shopProduct.stock} - ${order.quantity} END`,
         })
         .where(eq(shopProduct.id, order.productId));
     }
@@ -335,16 +342,18 @@ async function handleCreateOrder(request: Request, env: Env) {
     couponCode?: unknown;
     contactEmail?: unknown;
     buyerNote?: unknown;
-    address?: { name?: unknown; phone?: unknown; region?: unknown; address?: unknown };
+    address?: {
+      name?: unknown;
+      phone?: unknown;
+      region?: unknown;
+      address?: unknown;
+    };
   } | null;
   const productId = Number(body?.productId);
   if (!Number.isInteger(productId)) return fail("商品不对。");
   const db = getDb(env);
   const product = await db.query.shopProduct.findFirst({
-    where: and(
-      eq(shopProduct.id, productId),
-      eq(shopProduct.status, "active"),
-    ),
+    where: and(eq(shopProduct.id, productId), eq(shopProduct.status, "active")),
   });
   if (!product) return fail("商品不存在或已下架。", 404);
 
@@ -467,7 +476,10 @@ async function handleCreateOrder(request: Request, env: Env) {
   );
   if (!checkoutUrl)
     return json(
-      { orderId, error: "支付还没有开通，订单已保存，稍后可在我的订单里继续付款。" },
+      {
+        orderId,
+        error: "支付还没有开通，订单已保存，稍后可在我的订单里继续付款。",
+      },
       503,
     );
   return json({ orderId, checkoutUrl });
@@ -564,7 +576,12 @@ export async function fulfillShopWebhook(
       .where(
         and(
           eq(shopOrder.id, order.id),
-          inArray(shopOrder.status, ["paid", "delivered", "shipped", "completed"]),
+          inArray(shopOrder.status, [
+            "paid",
+            "delivered",
+            "shipped",
+            "completed",
+          ]),
         ),
       );
     return json({ received: true });
@@ -765,10 +782,7 @@ async function handleAdmin(
     const id = int(body?.id, 0);
     try {
       if (id) {
-        await db
-          .update(shopProduct)
-          .set(values)
-          .where(eq(shopProduct.id, id));
+        await db.update(shopProduct).set(values).where(eq(shopProduct.id, id));
         return json({ id });
       }
       const inserted = await db
@@ -830,13 +844,19 @@ async function handleAdmin(
       .map((line) => line.trim())
       .filter(Boolean)
       .slice(0, 5000);
-    if (!productId || !lines.length) return fail("选商品并粘贴卡密，一行一个。");
+    if (!productId || !lines.length)
+      return fail("选商品并粘贴卡密，一行一个。");
     for (let i = 0; i < lines.length; i += 100) {
-      await db.insert(shopCard).values(
-        lines.slice(i, i + 100).map((content) => ({ productId, content })),
-      );
+      await db
+        .insert(shopCard)
+        .values(
+          lines.slice(i, i + 100).map((content) => ({ productId, content })),
+        );
     }
-    return json({ added: lines.length, unused: await cardStock(env, productId) });
+    return json({
+      added: lines.length,
+      unused: await cardStock(env, productId),
+    });
   }
 
   if (action === "admin/cards/clear" && request.method === "POST") {
@@ -845,10 +865,7 @@ async function handleAdmin(
     await db
       .delete(shopCard)
       .where(
-        and(
-          eq(shopCard.productId, productId),
-          eq(shopCard.status, "unused"),
-        ),
+        and(eq(shopCard.productId, productId), eq(shopCard.status, "unused")),
       );
     return json({ ok: true });
   }
@@ -867,9 +884,7 @@ async function handleAdmin(
       value,
       minAmountFen: parseYuanToFen(body?.minAmountYuan) ?? 0,
       maxUses: body?.maxUses ? Math.max(1, int(body.maxUses, 0)) : null,
-      expiresAt: body?.expiresAt
-        ? new Date(String(body.expiresAt))
-        : null,
+      expiresAt: body?.expiresAt ? new Date(String(body.expiresAt)) : null,
       active: body?.active !== false,
     } as const;
     const id = int(body?.id, 0);
@@ -943,7 +958,10 @@ async function handleAdmin(
         .update(shopOrder)
         .set({ status: "refunded" })
         .where(eq(shopOrder.id, orderId));
-      return json({ ok: true, note: "仅标记状态，实际退款请在 Waffo 后台操作。" });
+      return json({
+        ok: true,
+        note: "仅标记状态，实际退款请在 Waffo 后台操作。",
+      });
     }
     return fail("操作不对。");
   }

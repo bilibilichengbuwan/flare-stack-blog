@@ -361,14 +361,15 @@ describe("writing a body that shows Media", () => {
     });
     expect(saved.error?.reason).toBe("MEDIA_NOT_FOUND");
 
-    // The cover's foreign key refuses the write before its guard does.
+    // Media lives in TiDB now, so no foreign key can refuse the cover;
+    // the guard's resolve refuses it instead (`isMediaGone`).
     const write = PostRepo.updatePost(
       context.db,
       id,
       { coverMediaId: media.id },
       { media: { keys: [], mediaIds: [media.id] } },
     );
-    await expect(write).rejects.toThrow(/FOREIGN KEY constraint failed/);
+    await expect(write).rejects.toSatisfy(isMediaGone);
   });
 
   it("creates a draft whose body shows existing Media", async () => {

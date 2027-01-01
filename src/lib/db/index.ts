@@ -647,17 +647,24 @@ function deleteValues<T extends AnyTable>(
  * this; D1 selects build synchronously, so subqueries and `exists`
  * keep working on the posts side.
  */
-function lazySelectBuilder(load: () => Promise<unknown>): unknown {
+export function lazySelectBuilder(
+  load: () => Promise<{ builder: unknown }>,
+): unknown {
   const calls: Array<[string, Array<unknown>]> = [];
   const materialize = async () => {
-    let builder = (await load()) as Record<
+    // The builder arrives wrapped: a Drizzle builder is thenable, so
+    // awaiting it bare would execute the half-built query (no where,
+    // no limit yet) and hand back rows instead of the builder.
+    let builder = (await load()).builder as Record<
       string,
       (...args: Array<unknown>) => unknown
     >;
     for (const [method, args] of calls) {
       builder = builder[method](...args) as typeof builder;
     }
-    return builder;
+    // Wrapped on the way out too: returning the thenable builder from
+    // an async function would execute it before `execute()` could.
+    return { builder };
   };
   const proxy: unknown = new Proxy(
     {},
@@ -669,24 +676,24 @@ function lazySelectBuilder(load: () => Promise<unknown>): unknown {
             onRejected?: ((reason: unknown) => unknown) | null,
           ) =>
             materialize()
-              .then((builder) => builder as unknown as PromiseLike<unknown>)
+              .then(({ builder }) => builder as unknown as PromiseLike<unknown>)
               .then(onFulfilled, onRejected);
         }
         if (prop === "catch") {
           return (onRejected?: ((reason: unknown) => unknown) | null) =>
             materialize()
-              .then((builder) => builder as unknown as PromiseLike<unknown>)
+              .then(({ builder }) => builder as unknown as PromiseLike<unknown>)
               .catch(onRejected);
         }
         if (prop === "finally") {
           return (onFinally?: (() => void) | null) =>
             materialize()
-              .then((builder) => builder as unknown as PromiseLike<unknown>)
+              .then(({ builder }) => builder as unknown as PromiseLike<unknown>)
               .finally(onFinally);
         }
         if (prop === "execute") {
           return async () => {
-            const builder = await materialize();
+            const { builder } = await materialize();
             return (builder.execute as () => Promise<unknown>)();
           };
         }
@@ -723,7 +730,7 @@ function makeDb(targets: Targets): DB {
                 ? tidb.selectDistinct(...(args as [never]))
                 : tidb.select(...(args as [never]))
             ) as { from(t: unknown): unknown };
-            return builder.from(table);
+            return { builder: builder.from(table) };
           });
         }
         const builder = (

@@ -1,11 +1,22 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { MySql2Database } from "drizzle-orm/mysql2";
 import type { Pool } from "mysql2/promise";
 import * as tidbSchema from "./index";
 
 /**
- * The TiDB connection: one mysql2 pool per isolate, created on first use.
+ * The TiDB connection: one mysql2 pool per request, created on first use.
  * TiDB holds every table except posts/comments and their satellites (see
  * `src/lib/db/index.ts` for the routing and the D1 fallback).
+ *
+ * Per request, not per isolate: Workers binds every socket to the
+ * request that created it and refuses I/O on behalf of a different
+ * request, so an isolate-wide pool hands later requests dead sockets
+ * and their first TiDB query fails fast (the intermittent OAuth
+ * authorize 500 / shop 503 after the migration). Entry points wrap
+ * each invocation in `withTidbRequestScope`; queries inside one
+ * request share its pool, and the runtime closes the sockets when
+ * the request ends. Outside a scope (tests, unwrapped paths) a
+ * process-wide pool is kept, as before.
  *
  * Configuration is four Worker secrets. All four set means TiDB is live;
  * any missing means the whole app stays on D1, which is how tests run and
@@ -59,10 +70,17 @@ interface TidbPool {
 }
 
 const pools = new Map<string, Promise<TidbPool>>();
+const requestPools = new AsyncLocalStorage<Map<string, Promise<TidbPool>>>();
+
+/** Runs one Worker invocation with its own TiDB pool (see above). */
+export function withTidbRequestScope<T>(fn: () => Promise<T>): Promise<T> {
+  return requestPools.run(new Map(), fn);
+}
 
 function poolFor(config: TidbConfig): Promise<TidbPool> {
+  const store = requestPools.getStore() ?? pools;
   const key = `${config.host}:${config.port}/${config.database}@${config.user}`;
-  let entry = pools.get(key);
+  let entry = store.get(key);
   if (!entry) {
     entry = (async () => {
       const [{ createPool }, { drizzle }] = await Promise.all([
@@ -103,7 +121,7 @@ function poolFor(config: TidbConfig): Promise<TidbPool> {
         db: drizzle(pool, { schema: tidbSchema, mode: "default" }),
       };
     })();
-    pools.set(key, entry);
+    store.set(key, entry);
   }
   return entry;
 }

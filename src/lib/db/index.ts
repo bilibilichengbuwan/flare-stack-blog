@@ -26,7 +26,11 @@ import * as schema from "./schema";
 import * as tidbSchema from "./tidb";
 import { getTidbDb, isTidbConfigured, type TidbDb } from "./tidb/client";
 
-export { isTidbConfigured, tidbRawQuery } from "./tidb/client";
+export {
+  isTidbConfigured,
+  tidbRawQuery,
+  withTidbRequestScope,
+} from "./tidb/client";
 
 /**
  * The split database. Posts, comments and their satellites (categories,

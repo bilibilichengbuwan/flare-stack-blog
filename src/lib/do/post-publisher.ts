@@ -12,7 +12,7 @@ import "@/features/friend-links/friend-links.cache";
 import "@/features/moments/moments.cache";
 import "@/features/tags/tags.cache";
 import * as PostService from "@/features/posts/services/posts.service";
-import { getDb } from "@/lib/db";
+import { getDb, withTidbRequestScope } from "@/lib/db";
 
 /**
  * Serializes publishing per Post. Saves do not pass through here, so a stated
@@ -20,14 +20,18 @@ import { getDb } from "@/lib/db";
  */
 export class PostPublisher extends DurableObject {
   async publish(postId: number, saveToken?: string) {
-    return PostService.publishPost(this.serviceContext(), {
-      id: postId,
-      saveToken,
-    });
+    return withTidbRequestScope(() =>
+      PostService.publishPost(this.serviceContext(), {
+        id: postId,
+        saveToken,
+      }),
+    );
   }
 
   async unpublish(postId: number) {
-    return PostService.unpublishPost(this.serviceContext(), { id: postId });
+    return withTidbRequestScope(() =>
+      PostService.unpublishPost(this.serviceContext(), { id: postId }),
+    );
   }
 
   private serviceContext() {

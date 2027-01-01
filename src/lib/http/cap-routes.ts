@@ -71,7 +71,6 @@ export async function handleCapChallenge(
   const gate = gateOrError(env);
   if (gate instanceof Response) return gate;
 
-  const { generateChallenge } = await import("capjs-core");
   const options =
     url.searchParams.get("wasm") === "0"
       ? {
@@ -84,6 +83,7 @@ export async function handleCapChallenge(
         }
       : { scope, instrumentation: true as const };
   try {
+    const { generateChallenge } = await import("capjs-core");
     return Response.json(await generateChallenge(gate.secret, options), {
       headers: { "Cache-Control": "no-store" },
     });
@@ -125,9 +125,9 @@ export async function handleCapRedeem(
     );
   }
 
-  const { validateChallenge } = await import("capjs-core");
   let result;
   try {
+    const { validateChallenge } = await import("capjs-core");
     result = await validateChallenge(
       gate.secret,
       body as Parameters<typeof validateChallenge>[1],

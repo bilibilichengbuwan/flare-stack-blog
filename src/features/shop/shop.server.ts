@@ -995,6 +995,6 @@ export async function handleShop(
     console.log(
       `shop ${action} failed err=${error instanceof Error ? error.message : "unknown"}`,
     );
-    return json({ error: "服务暂时不可用，稍后再试。", detail: error instanceof Error ? error.message.slice(0,300) : "unknown" }, 503);
+    return json({ error: "服务暂时不可用，稍后再试。", detail: error instanceof Error ? `${error.message} | cause: ${error.cause instanceof Error ? error.cause.message : String(error.cause ?? "")}`.slice(0,600) : "unknown" }, 503);
   }
 }

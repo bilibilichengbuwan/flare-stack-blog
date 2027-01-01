@@ -22,6 +22,7 @@ import {
 import { tagsQueryOptions } from "@/features/tags/queries";
 import { buildCanonicalUrl, canonicalLink } from "@/lib/seo";
 import { m } from "@/paraglide/messages";
+import { AdsterraBanner } from "@/features/ads/components/adsterra-ads";
 
 export const Route = createFileRoute("/_public/posts")({
   validateSearch: postsPublicSearchSchema,
@@ -124,15 +125,18 @@ function RouteComponent() {
   };
 
   return (
-    <PostsPage
-      posts={posts}
-      tags={tags}
-      selectedTag={tagName}
-      onTagClick={handleTagClick}
-      hasNextPage={hasNextPage}
-      isFetchingNextPage={isFetchingNextPage}
-      fetchNextPage={fetchNextPage}
-    />
+    <>
+      <PostsPage
+        posts={posts}
+        tags={tags}
+        selectedTag={tagName}
+        onTagClick={handleTagClick}
+        hasNextPage={hasNextPage}
+        isFetchingNextPage={isFetchingNextPage}
+        fetchNextPage={fetchNextPage}
+      />
+      <AdsterraBanner />
+    </>
   );
 }
 

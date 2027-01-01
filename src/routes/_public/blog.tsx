@@ -11,6 +11,7 @@ import { popularPostsQuery, homePostsQuery } from "@/features/posts/queries";
 import { pageSearchSchema } from "@/lib/public-search";
 import { buildCanonicalUrl, canonicalLink } from "@/lib/seo";
 import { m } from "@/paraglide/messages";
+import { AdsterraBanner } from "@/features/ads/components/adsterra-ads";
 
 export const Route = createFileRoute("/_public/blog")({
   validateSearch: pageSearchSchema,
@@ -58,11 +59,14 @@ function HomeRoute() {
     popularPostsQuery(POPULAR_POSTS_LIMIT),
   );
   return (
-    <HomePage
-      posts={data.items}
-      popularPosts={popularPosts}
-      page={data.page}
-      totalPages={data.totalPages}
-    />
+    <>
+      <HomePage
+        posts={data.items}
+        popularPosts={popularPosts}
+        page={data.page}
+        totalPages={data.totalPages}
+      />
+      <AdsterraBanner />
+    </>
   );
 }

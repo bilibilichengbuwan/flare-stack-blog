@@ -13,6 +13,7 @@ import { usePhotoSwipeGallery } from "./content/photo-swipe";
 import { useHeadingAnchors } from "./content/use-heading-anchors";
 import ZoomableImage from "./content/zoomable-image";
 import { AdSlot } from "@/features/ads/components/ad-slot";
+import { AdsterraPostAds } from "@/features/ads/components/adsterra-ads";
 import { PostAdjacentNav } from "./post-adjacent-nav";
 import { PostMeta } from "./post-meta";
 import { PostOutdatedNotice } from "./post-outdated-notice";
@@ -253,6 +254,8 @@ export function PostPage({ post, canonicalHref }: PostPageProps) {
           </div>
         </div>
       </div>
+
+      <AdsterraPostAds />
 
       <AdSlot slot="post" />
 

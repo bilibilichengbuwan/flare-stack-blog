@@ -2,6 +2,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { siteDomainQuery } from "@/features/config/queries";
 import { PortalHome } from "@/features/portal/portal-home";
+import { AdsterraBanner } from "@/features/ads/components/adsterra-ads";
 import { homePostsQuery } from "@/features/posts/queries";
 import { pageSearchSchema } from "@/lib/public-search";
 import {
@@ -53,5 +54,10 @@ export const Route = createFileRoute("/_public/")({
 
 function PortalRoute() {
   const { data } = useSuspenseQuery(homePostsQuery(1));
-  return <PortalHome posts={data.items} />;
+  return (
+    <>
+      <PortalHome posts={data.items} />
+      <AdsterraBanner />
+    </>
+  );
 }

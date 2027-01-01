@@ -23,6 +23,7 @@
  *   images and direct-video files, hence `https:` for img/media.
  * - The API reference page loads Scalar from jsDelivr (admin-only, pinned
  *   with SRI in the OpenAPI document plugin).
+ * - Adsterra ad units load their script and iframe from bauval.org.
  */
 
 const HSTS = "max-age=86400";
@@ -46,12 +47,12 @@ function frameAncestorsFor(pathname: string): string {
 function reportOnlyPolicy(pathname: string): string {
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net",
+    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://bauval.org",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
-    "connect-src 'self'",
-    "frame-src 'self' https://player.bilibili.com https://www.youtube-nocookie.com https://www.youtube.com",
+    "connect-src 'self' https://bauval.org",
+    "frame-src 'self' https://player.bilibili.com https://www.youtube-nocookie.com https://www.youtube.com https://bauval.org",
     "media-src 'self' blob: https:",
     "worker-src 'self' blob:",
     "manifest-src 'self'",

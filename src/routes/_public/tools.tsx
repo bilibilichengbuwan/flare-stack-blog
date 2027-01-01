@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ToolsPage } from "@/features/tools/components/tools-page";
+import { AdsterraBanner } from "@/features/ads/components/adsterra-ads";
 import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/_public/tools")({
-  component: ToolsPage,
+  component: ToolsRoute,
   head: () => ({
     meta: [
       { title: m.tools_title() },
@@ -11,3 +12,12 @@ export const Route = createFileRoute("/_public/tools")({
     ],
   }),
 });
+
+function ToolsRoute() {
+  return (
+    <>
+      <ToolsPage />
+      <AdsterraBanner />
+    </>
+  );
+}

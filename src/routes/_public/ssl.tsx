@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SslPage } from "@/features/ssl/components/ssl-page";
+import { AdsterraBanner } from "@/features/ads/components/adsterra-ads";
 import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/_public/ssl")({
-  component: SslPage,
+  component: SslRoute,
   head: () => ({
     meta: [
       { title: m.ssl_title() },
@@ -11,3 +12,12 @@ export const Route = createFileRoute("/_public/ssl")({
     ],
   }),
 });
+
+function SslRoute() {
+  return (
+    <>
+      <SslPage />
+      <AdsterraBanner />
+    </>
+  );
+}

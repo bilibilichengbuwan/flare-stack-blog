@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { HostingPage } from "@/features/hosting/components/hosting-page";
+import { AdsterraBanner } from "@/features/ads/components/adsterra-ads";
 import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/_public/hosting")({
-  component: HostingPage,
+  component: HostingRoute,
   head: () => ({
     meta: [
       { title: m.hosting_title() },
@@ -11,3 +12,12 @@ export const Route = createFileRoute("/_public/hosting")({
     ],
   }),
 });
+
+function HostingRoute() {
+  return (
+    <>
+      <HostingPage />
+      <AdsterraBanner />
+    </>
+  );
+}

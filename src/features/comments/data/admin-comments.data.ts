@@ -4,28 +4,29 @@ import {
   desc,
   eq,
   exists,
-  inArray,
   isNotNull,
   max,
   or,
   sql,
-  type SQL,
 } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import type { AdminCommentView } from "@/features/comments/comments.schema";
 import {
   adminAnswers,
-  adminUserIds,
   unrepliedVisitorComment,
 } from "@/features/dashboard/data/dashboard.data";
-import { momentHeadingsByIds } from "@/features/moments/data/moments.data";
+import { momentStartsWithVideo } from "@/features/moments/data/moments.data";
 import { containsText } from "@/lib/db/text-match";
-import { CommentsTable, PostsTable, user } from "@/lib/db/schema";
+import { CommentsTable, MomentsTable, PostsTable, user } from "@/lib/db/schema";
 
 export interface AdminCommentsFilter {
   view: AdminCommentView;
   search?: string;
   postId?: number;
 }
+
+const ReplyToComment = alias(CommentsTable, "reply_to_comment");
+const ReplyToUser = alias(user, "reply_to_user");
 
 /** A Post's title as readers know it: its Public Content Snapshot's, else its draft's. */
 const postTitle = sql<string>`coalesce(json_extract(${PostsTable.publicSnapshotJson}, '$.title'), ${PostsTable.title})`;
@@ -36,45 +37,25 @@ const postIsPublic = and(
 );
 
 /**
- * The published Comments the view, search and filter match. Comments and
- * Posts are on D1; the author side (Admin ids, a name search) is resolved
- * against `user` in TiDB first and folded in as id sets.
+ * The published Comments the view, search and filter match. The query left
+ * joins the Comment's Post, Moment and author, as the unreplied condition
+ * needs.
  */
-async function matching(
-  db: DB,
-  filter: AdminCommentsFilter,
-): Promise<{ condition: SQL | undefined; adminIds: Array<string> }> {
+function matching(db: DB, filter: AdminCommentsFilter) {
   const search = filter.search?.trim();
-  const adminIds = filter.view === "unreplied" ? await adminUserIds(db) : [];
-  let searchCondition: SQL | undefined;
-  if (search) {
-    const named = await db
-      .select({ id: user.id })
-      .from(user)
-      .where(containsText(user.name, search));
-    searchCondition = or(
-      named.length > 0
-        ? inArray(
-            CommentsTable.userId,
-            named.map((row) => row.id),
-          )
-        : sql`0`,
-      containsText(CommentsTable.content, search),
-    );
-  }
-  return {
-    adminIds,
-    condition: and(
-      eq(CommentsTable.status, "published"),
-      filter.view === "unreplied"
-        ? unrepliedVisitorComment(db, adminIds)
-        : undefined,
-      searchCondition,
-      filter.postId === undefined
-        ? undefined
-        : eq(CommentsTable.postId, filter.postId),
-    ),
-  };
+  return and(
+    eq(CommentsTable.status, "published"),
+    filter.view === "unreplied" ? unrepliedVisitorComment(db) : undefined,
+    search
+      ? or(
+          containsText(user.name, search),
+          containsText(CommentsTable.content, search),
+        )
+      : undefined,
+    filter.postId === undefined
+      ? undefined
+      : eq(CommentsTable.postId, filter.postId),
+  );
 }
 
 /** Matching Comments, newest first, a page at a time. */
@@ -83,9 +64,8 @@ export async function listAdminComments(
   filter: AdminCommentsFilter,
   page: { offset: number; limit: number },
 ) {
-  const adminIds = await adminUserIds(db);
-  const { condition } = await matching(db, filter);
-  const rows = await db
+  const awaitingReply = unrepliedVisitorComment(db);
+  return db
     .select({
       id: CommentsTable.id,
       content: CommentsTable.content,
@@ -95,100 +75,49 @@ export async function listAdminComments(
       replyToCommentId: CommentsTable.replyToCommentId,
       createdAt: CommentsTable.createdAt,
       userId: CommentsTable.userId,
+      userName: user.name,
+      userImage: user.image,
+      userRole: user.role,
+      userMutedAt: user.mutedAt,
+      replyToName: ReplyToUser.name,
       postTitle,
       postSlug: sql<
         string | null
       >`case when ${postIsPublic} then ${PostsTable.publicSlug} end`,
+      momentText: MomentsTable.text,
+      momentStartsWithVideo,
       handled: sql<number>`${CommentsTable.handledAt} IS NOT NULL`.mapWith(
         Boolean,
       ),
-      answered: sql<number>`${exists(adminAnswers(db, adminIds))}`.mapWith(
-        Boolean,
-      ),
+      answered: sql<number>`${exists(adminAnswers(db))}`.mapWith(Boolean),
       awaitingReply:
-        sql<number>`case when ${unrepliedVisitorComment(db, adminIds)} then 1 else 0 end`.mapWith(
+        sql<number>`case when ${awaitingReply} then 1 else 0 end`.mapWith(
           Boolean,
         ),
     })
     .from(CommentsTable)
     .leftJoin(PostsTable, eq(CommentsTable.postId, PostsTable.id))
-    .where(condition)
+    .leftJoin(MomentsTable, eq(CommentsTable.momentId, MomentsTable.id))
+    .leftJoin(user, eq(CommentsTable.userId, user.id))
+    .leftJoin(
+      ReplyToComment,
+      eq(CommentsTable.replyToCommentId, ReplyToComment.id),
+    )
+    .leftJoin(ReplyToUser, eq(ReplyToComment.userId, ReplyToUser.id))
+    .where(matching(db, filter))
     .orderBy(desc(CommentsTable.createdAt), desc(CommentsTable.id))
     .limit(page.limit)
     .offset(page.offset);
-
-  const replyIds = [
-    ...new Set(
-      rows.flatMap((row) =>
-        row.replyToCommentId === null ? [] : [row.replyToCommentId],
-      ),
-    ),
-  ];
-  const replyTargets =
-    replyIds.length === 0
-      ? []
-      : await db
-          .select({ id: CommentsTable.id, userId: CommentsTable.userId })
-          .from(CommentsTable)
-          .where(inArray(CommentsTable.id, replyIds));
-  const userIds = [
-    ...new Set([
-      ...rows.flatMap((row) => (row.userId ? [row.userId] : [])),
-      ...replyTargets.flatMap((row) => (row.userId ? [row.userId] : [])),
-    ]),
-  ];
-  const [users, headings] = await Promise.all([
-    userIds.length === 0
-      ? []
-      : db
-          .select({
-            id: user.id,
-            name: user.name,
-            image: user.image,
-            role: user.role,
-            mutedAt: user.mutedAt,
-          })
-          .from(user)
-          .where(inArray(user.id, userIds)),
-    momentHeadingsByIds(
-      db,
-      rows.flatMap((row) => (row.momentId === null ? [] : [row.momentId])),
-    ),
-  ]);
-  const userById = new Map(users.map((row) => [row.id, row]));
-  const replyAuthorByComment = new Map(
-    replyTargets.map((row) => [row.id, row.userId]),
-  );
-  return rows.map((row) => {
-    const author = row.userId ? userById.get(row.userId) : undefined;
-    const replyAuthorId =
-      row.replyToCommentId === null
-        ? null
-        : (replyAuthorByComment.get(row.replyToCommentId) ?? null);
-    const heading =
-      row.momentId === null ? undefined : headings.get(row.momentId);
-    return {
-      ...row,
-      userName: author?.name ?? null,
-      userImage: author?.image ?? null,
-      userRole: author?.role ?? null,
-      userMutedAt: author?.mutedAt ?? null,
-      replyToName: replyAuthorId
-        ? (userById.get(replyAuthorId)?.name ?? null)
-        : null,
-      momentText: heading?.text ?? null,
-      momentStartsWithVideo: heading?.startsWithVideo ?? false,
-    };
-  });
 }
 
 export async function countAdminComments(db: DB, filter: AdminCommentsFilter) {
-  const { condition } = await matching(db, filter);
   const [row] = await db
     .select({ total: count() })
     .from(CommentsTable)
     .leftJoin(PostsTable, eq(CommentsTable.postId, PostsTable.id))
-    .where(condition);
+    .leftJoin(MomentsTable, eq(CommentsTable.momentId, MomentsTable.id))
+    .leftJoin(user, eq(CommentsTable.userId, user.id))
+    .where(matching(db, filter));
   return row?.total ?? 0;
 }
 

@@ -19,9 +19,7 @@ import {
 } from "@/lib/auth/api-key-guard";
 import { createAuthConfig } from "@/lib/auth/auth.config";
 import { getRateLimiter } from "@/lib/do/rate-limiter-binding";
-import { isTidbConfigured } from "@/lib/db";
-import * as sqliteAuthSchema from "@/lib/db/schema/auth.table";
-import * as tidbAuthSchema from "@/lib/db/tidb/auth.table";
+import * as authSchema from "@/lib/db/schema/auth.table";
 import { serverEnv } from "@/lib/env/server.env";
 import { m } from "@/paraglide/messages";
 
@@ -285,12 +283,9 @@ export function getAuth({ db, env }: { db: DB; env: Env }) {
     // Object; Better Auth's per-isolate limiter would answer the Sign-in Code
     // paths first, with a different 429 shape.
     rateLimit: { enabled: false },
-    // Auth tables live in TiDB once it is configured, on D1 until then;
-    // the proxy `db` routes by table object either way, so only the
-    // adapter's dialect and schema switch.
-    database: drizzleAdapter(db as never, {
-      provider: isTidbConfigured(env) ? "mysql" : "sqlite",
-      schema: isTidbConfigured(env) ? tidbAuthSchema : sqliteAuthSchema,
+    database: drizzleAdapter(db, {
+      provider: "sqlite",
+      schema: authSchema,
     }),
     databaseHooks: {
       user: {

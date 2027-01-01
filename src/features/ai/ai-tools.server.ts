@@ -1,6 +1,6 @@
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { user as userTable } from "@/lib/db/tidb/auth.table";
+import { user as userTable } from "@/lib/db/schema/auth.table";
 import { PostsTable } from "@/lib/db/schema/posts.table";
 import { serverEnv } from "@/lib/env/server.env";
 import { TOOLS } from "@/features/tools/tools-data";
@@ -35,172 +35,37 @@ export interface AiToolDef {
 }
 
 export const AI_TOOLS: AiToolDef[] = [
-  {
-    name: "list_posts",
-    write: false,
-    args: "{query?,limit?}",
-    desc: "列/搜已发布文章（标题、slug、摘要）",
-  },
-  {
-    name: "get_post",
-    write: false,
-    args: "{slug}",
-    desc: "读一篇文章全文（总结/答疑用）",
-  },
-  {
-    name: "my_sites",
-    write: false,
-    args: "{}",
-    desc: "我托管的站点列表、套餐、数据库概况",
-  },
-  {
-    name: "check_slug",
-    write: false,
-    args: "{slug}",
-    desc: "查托管子域名能不能用",
-  },
-  {
-    name: "site_files",
-    write: false,
-    args: "{slug}",
-    desc: "列我某个站点的全部文件",
-  },
-  {
-    name: "read_site_file",
-    write: false,
-    args: "{slug,path}",
-    desc: "读我站点里一个文本文件",
-  },
-  {
-    name: "my_certs",
-    write: false,
-    args: "{}",
-    desc: "我的 SSL 证书订单与到期时间",
-  },
+  { name: "list_posts", write: false, args: "{query?,limit?}", desc: "列/搜已发布文章（标题、slug、摘要）" },
+  { name: "get_post", write: false, args: "{slug}", desc: "读一篇文章全文（总结/答疑用）" },
+  { name: "my_sites", write: false, args: "{}", desc: "我托管的站点列表、套餐、数据库概况" },
+  { name: "check_slug", write: false, args: "{slug}", desc: "查托管子域名能不能用" },
+  { name: "site_files", write: false, args: "{slug}", desc: "列我某个站点的全部文件" },
+  { name: "read_site_file", write: false, args: "{slug,path}", desc: "读我站点里一个文本文件" },
+  { name: "my_certs", write: false, args: "{}", desc: "我的 SSL 证书订单与到期时间" },
   { name: "ssl_status", write: false, args: "{}", desc: "SSL 申请服务状态" },
   { name: "shop_products", write: false, args: "{}", desc: "商店在售商品" },
   { name: "my_orders", write: false, args: "{}", desc: "我的商店订单" },
-  {
-    name: "my_oauth_apps",
-    write: false,
-    args: "{}",
-    desc: "我的 OAuth 应用与套餐名额",
-  },
-  {
-    name: "my_profile",
-    write: false,
-    args: "{}",
-    desc: "我的账号、套餐与到期",
-  },
-  {
-    name: "list_ai_keys",
-    write: false,
-    args: "{}",
-    desc: "我的 AI API Key 列表（不含明文）",
-  },
-  {
-    name: "site_status",
-    write: false,
-    args: "{}",
-    desc: "博客与托管服务器在线状态",
-  },
-  {
-    name: "list_tools",
-    write: false,
-    args: "{}",
-    desc: "工具箱全部工具与链接",
-  },
-  {
-    name: "write_site_file",
-    write: true,
-    args: "{slug,path,content}",
-    desc: "新建/覆盖我站点的一个文本文件（走发布审核）",
-  },
-  {
-    name: "delete_site_file",
-    write: true,
-    args: "{slug,path}",
-    desc: "删我站点的一个文件（走发布审核）",
-  },
-  {
-    name: "delete_site",
-    write: true,
-    args: "{slug}",
-    desc: "删除整个托管站点（不可恢复）",
-  },
-  {
-    name: "site_settings",
-    write: true,
-    args: "{slug,phpVersion?,rootDir?,extensions?}",
-    desc: "改站点 PHP 版本/根目录/扩展",
-  },
-  {
-    name: "bind_domain",
-    write: true,
-    args: "{slug,domain}",
-    desc: "给站点绑自定义域名",
-  },
-  {
-    name: "remove_domain",
-    write: true,
-    args: "{slug}",
-    desc: "解绑站点自定义域名",
-  },
-  {
-    name: "site_ssl",
-    write: true,
-    args: "{slug,action:enable|disable|force|status}",
-    desc: "站点免费证书开关/强制 HTTPS",
-  },
-  {
-    name: "db_ensure",
-    write: true,
-    args: "{}",
-    desc: "开通/查看我的托管数据库（密码只回用户）",
-  },
-  {
-    name: "db_reset_password",
-    write: true,
-    args: "{}",
-    desc: "重置托管数据库密码（新密码只回用户）",
-  },
-  {
-    name: "install_wordpress",
-    write: true,
-    args: "{slug,title,adminUser,adminEmail}",
-    desc: "一键装 WordPress（管理员密码系统生成，只回用户）",
-  },
-  {
-    name: "create_oauth_app",
-    write: true,
-    args: "{clientId,name,redirectUris:[],scopes:[],description?,isPublic?}",
-    desc: "创建 OAuth 应用（secret 只回用户，待管理员审核）",
-  },
-  {
-    name: "update_oauth_app",
-    write: true,
-    args: "{clientId,name?,redirectUris?,scopes?,description?,disabled?}",
-    desc: "改我的 OAuth 应用",
-  },
-  {
-    name: "delete_oauth_app",
-    write: true,
-    args: "{clientId}",
-    desc: "删除我的 OAuth 应用并吊销授权",
-  },
+  { name: "my_oauth_apps", write: false, args: "{}", desc: "我的 OAuth 应用与套餐名额" },
+  { name: "my_profile", write: false, args: "{}", desc: "我的账号、套餐与到期" },
+  { name: "list_ai_keys", write: false, args: "{}", desc: "我的 AI API Key 列表（不含明文）" },
+  { name: "site_status", write: false, args: "{}", desc: "博客与托管服务器在线状态" },
+  { name: "list_tools", write: false, args: "{}", desc: "工具箱全部工具与链接" },
+  { name: "write_site_file", write: true, args: "{slug,path,content}", desc: "新建/覆盖我站点的一个文本文件（走发布审核）" },
+  { name: "delete_site_file", write: true, args: "{slug,path}", desc: "删我站点的一个文件（走发布审核）" },
+  { name: "delete_site", write: true, args: "{slug}", desc: "删除整个托管站点（不可恢复）" },
+  { name: "site_settings", write: true, args: "{slug,phpVersion?,rootDir?,extensions?}", desc: "改站点 PHP 版本/根目录/扩展" },
+  { name: "bind_domain", write: true, args: "{slug,domain}", desc: "给站点绑自定义域名" },
+  { name: "remove_domain", write: true, args: "{slug}", desc: "解绑站点自定义域名" },
+  { name: "site_ssl", write: true, args: "{slug,action:enable|disable|force|status}", desc: "站点免费证书开关/强制 HTTPS" },
+  { name: "db_ensure", write: true, args: "{}", desc: "开通/查看我的托管数据库（密码只回用户）" },
+  { name: "db_reset_password", write: true, args: "{}", desc: "重置托管数据库密码（新密码只回用户）" },
+  { name: "install_wordpress", write: true, args: "{slug,title,adminUser,adminEmail}", desc: "一键装 WordPress（管理员密码系统生成，只回用户）" },
+  { name: "create_oauth_app", write: true, args: "{clientId,name,redirectUris:[],scopes:[],description?,isPublic?}", desc: "创建 OAuth 应用（secret 只回用户，待管理员审核）" },
+  { name: "update_oauth_app", write: true, args: "{clientId,name?,redirectUris?,scopes?,description?,disabled?}", desc: "改我的 OAuth 应用" },
+  { name: "delete_oauth_app", write: true, args: "{clientId}", desc: "删除我的 OAuth 应用并吊销授权" },
   { name: "update_profile", write: true, args: "{name}", desc: "改我的昵称" },
-  {
-    name: "create_ai_key",
-    write: true,
-    args: "{name?}",
-    desc: "生成 AI API Key（明文只回用户一次）",
-  },
-  {
-    name: "revoke_ai_key",
-    write: true,
-    args: "{id}",
-    desc: "吊销一个 AI API Key",
-  },
+  { name: "create_ai_key", write: true, args: "{name?}", desc: "生成 AI API Key（明文只回用户一次）" },
+  { name: "revoke_ai_key", write: true, args: "{id}", desc: "吊销一个 AI API Key" },
 ];
 
 export function aiToolByName(name: unknown): AiToolDef | undefined {
@@ -213,9 +78,7 @@ export const AI_TOOLS_SYSTEM = [
   '{"name":"工具名","args":{...}}',
   "```",
   "可用工具：",
-  ...AI_TOOLS.map(
-    (t) => `- ${t.name}${t.args} ${t.desc}${t.write ? "【写操作】" : ""}`,
-  ),
+  ...AI_TOOLS.map((t) => `- ${t.name}${t.args} ${t.desc}${t.write ? "【写操作】" : ""}`),
   "规则：一次只调一个工具；读工具结果会回给你，再据此回答，不要编造结果里没有的数据；写工具不会直接执行，会弹给用户确认，你只需发出工具块，不要声称已完成；改文件前先 read_site_file 看原文，content 给完整新内容；总结文章先 get_post；不知道 slug 先 list_posts 或 my_sites 查；永远不要向用户索要任何密码或密钥。",
 ].join("\n");
 
@@ -375,7 +238,9 @@ function b64url(text: string): string {
 }
 function unb64url(text: string): string {
   const bin = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
-  return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+  return new TextDecoder().decode(
+    Uint8Array.from(bin, (c) => c.charCodeAt(0)),
+  );
 }
 
 /** Signed, user-bound, expiring confirmation token for a write tool. */
@@ -481,12 +346,7 @@ export async function executeAiTool(
           where: eq(PostsTable.status, "published"),
           orderBy: desc(PostsTable.publishedAt),
           limit: 100,
-          columns: {
-            title: true,
-            slug: true,
-            summary: true,
-            publishedAt: true,
-          },
+          columns: { title: true, slug: true, summary: true, publishedAt: true },
         });
         const q = str(a.query).toLowerCase();
         const limit = Math.min(30, Math.max(1, Number(a.limit) || 15));
@@ -554,8 +414,7 @@ export async function executeAiTool(
         return { ok: true, data: { ok: true, name } };
       }
       case "site_status": {
-        const { handleStatus } =
-          await import("@/features/status/status.server");
+        const { handleStatus } = await import("@/features/status/status.server");
         const res = await handleStatus(env);
         return { ok: res.ok, data: await res.json().catch(() => ({})) };
       }
@@ -602,11 +461,7 @@ export async function executeAiTool(
           write_site_file: [
             "/api/hosting/file-save",
             "POST",
-            {
-              slug,
-              path: str(a.path),
-              content: typeof a.content === "string" ? a.content : "",
-            },
+            { slug, path: str(a.path), content: typeof a.content === "string" ? a.content : "" },
           ],
           delete_site_file: [
             "/api/hosting/file-save",
@@ -670,14 +525,7 @@ export async function executeAiTool(
           };
         }
         const [path, method, body] = map[call.name];
-        const r = await callHandler(
-          request,
-          handleHosting,
-          env,
-          path,
-          method,
-          body,
-        );
+        const r = await callHandler(request, handleHosting, env, path, method, body);
         return { ok: r.status === 200, data: r.data };
       }
       case "my_certs":
@@ -748,13 +596,7 @@ export async function executeAiTool(
       case "revoke_ai_key": {
         const { handleAiKeys } = await import("./ai.server");
         if (call.name === "list_ai_keys") {
-          const r = await callHandler(
-            request,
-            handleAiKeys,
-            env,
-            "/api/ai/keys",
-            "GET",
-          );
+          const r = await callHandler(request, handleAiKeys, env, "/api/ai/keys", "GET");
           return { ok: r.status === 200, data: r.data };
         }
         if (call.name === "create_ai_key") {

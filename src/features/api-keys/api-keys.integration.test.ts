@@ -8,7 +8,7 @@ import {
 } from "tests/test-utils";
 import { describe, expect, it } from "vitest";
 import { getAuth } from "@/lib/auth/auth.server";
-import { apikey } from "@/lib/db/tidb/auth.table";
+import { apikey } from "@/lib/db/schema/auth.table";
 import { adminProcedure } from "@/lib/orpc/procedure";
 
 describe("Admin API Keys", () => {

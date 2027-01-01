@@ -8,7 +8,7 @@ import {
   notInArray,
   sql,
 } from "drizzle-orm";
-import type { DualBatchItem } from "@/lib/db";
+import type { BatchItem } from "drizzle-orm/batch";
 import {
   type PostRevisionReason,
   type PostRevisionSnapshot,
@@ -177,10 +177,7 @@ export async function restorePostSnapshot(
   // even if another write lands before the Post is read back.
   const saveToken = newSaveToken();
   const restored = sql`EXISTS (SELECT 1 FROM posts WHERE id = ${data.postId} AND save_token = ${saveToken})`;
-  const batchQueries: [
-    DualBatchItem<Array<{ id: number }>>,
-    ...Array<DualBatchItem>,
-  ] = [
+  const batchQueries: [BatchItem<"sqlite">, ...Array<BatchItem<"sqlite">>] = [
     db
       .update(PostsTable)
       .set({

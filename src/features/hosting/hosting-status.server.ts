@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { hostingMeta } from "@/lib/db/tidb/hosting.table";
+import { hostingMeta } from "@/lib/db/schema/hosting.table";
 import { serverEnv } from "@/lib/env/server.env";
 
 /**

@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
-import { getDb, isTidbConfigured, tidbRawQuery } from "@/lib/db";
-import { hostingMeta } from "@/lib/db/tidb/hosting.table";
+import { getDb } from "@/lib/db";
+import { hostingMeta } from "@/lib/db/schema/hosting.table";
 
 /**
  * Abuse guards for free hosting: owner-domain blacklist, capped JSON
@@ -248,32 +248,6 @@ export async function acquireLock(
   const now = Date.now();
   const value = JSON.stringify({ id: holderId, expiresAt: now + ttlMs });
   try {
-    if (isTidbConfigured(env)) {
-      // The same conditional upsert in MySQL: take the lock only when the
-      // stored one has expired (or is unreadable). The winner is read
-      // back rather than judged by affectedRows, whose meaning shifts
-      // with the pool's FOUND_ROWS flag.
-      await tidbRawQuery(
-        env,
-        `INSERT INTO hosting_meta (\`key\`, value, updated_at) VALUES (?, ?, ?)
-         ON DUPLICATE KEY UPDATE
-           value = IF(
-             JSON_UNQUOTE(JSON_EXTRACT(value, '$.expiresAt')) IS NULL
-               OR CAST(JSON_UNQUOTE(JSON_EXTRACT(value, '$.expiresAt')) AS SIGNED) < ?,
-             VALUES(value), value),
-           updated_at = IF(
-             JSON_UNQUOTE(JSON_EXTRACT(value, '$.expiresAt')) IS NULL
-               OR CAST(JSON_UNQUOTE(JSON_EXTRACT(value, '$.expiresAt')) AS SIGNED) < ?,
-             VALUES(updated_at), updated_at)`,
-        [key, value, now, now, now],
-      );
-      const { rows } = await tidbRawQuery<{ value: string }>(
-        env,
-        "SELECT value FROM hosting_meta WHERE `key` = ?",
-        [key],
-      );
-      return rows[0]?.value === value;
-    }
     const row = await env.DB.prepare(
       `INSERT INTO hosting_meta (key, value, updated_at) VALUES (?1, ?2, ?3)
        ON CONFLICT(key) DO UPDATE SET value = excluded.value,
@@ -299,15 +273,6 @@ export async function releaseLock(
   holderId: string,
 ): Promise<void> {
   try {
-    if (isTidbConfigured(env)) {
-      await tidbRawQuery(
-        env,
-        `DELETE FROM hosting_meta WHERE \`key\` = ?
-           AND JSON_UNQUOTE(JSON_EXTRACT(value, '$.id')) = ?`,
-        [key, holderId],
-      );
-      return;
-    }
     await env.DB.prepare(
       `DELETE FROM hosting_meta WHERE key = ?1
          AND json_extract(value, '$.id') = ?2`,

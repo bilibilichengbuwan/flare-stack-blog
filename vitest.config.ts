@@ -41,9 +41,6 @@ export default defineConfig(async () => {
     resolve: {
       tsconfigPaths: true,
       alias: {
-        // mysql2 requires lru.min's CJS entry; the bundler otherwise
-        // resolves its ESM entry for require() and createLRU is undefined.
-        "lru.min": path.join(__dirname, "./node_modules/lru.min/lib/index.js"),
         "@tanstack/react-start/server-entry": path.join(
           __dirname,
           "./tests/mocks/tanstack-start-mock.ts",

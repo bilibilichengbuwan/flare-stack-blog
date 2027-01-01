@@ -10,7 +10,7 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
-import type { DualBatchItem } from "@/lib/db";
+import type { BatchItem } from "drizzle-orm/batch";
 import {
   CommentsTable,
   MediaTable,
@@ -46,42 +46,21 @@ export type MomentAttachmentWrite =
   | { type: "image"; mediaId: number }
   | { type: "video"; video: MomentVideo };
 
-const momentColumns = getTableColumns(MomentsTable);
-
 /**
  * A Moment's published Comments, roots and replies, as a Post's public count
- * is made (ADR 0014): deleted placeholders are not counted. Comments stayed
- * on D1 while Moments moved to TiDB, so the count is a second query keyed
- * by the page's Moment ids.
+ * is made (ADR 0014): deleted placeholders are not counted. The Moment's id
+ * is written out with its table: a query on one table leaves its columns
+ * unqualified, and a bare `id` here would be the Comment's.
  */
-async function withCommentCounts<TMoment extends Moment>(
-  db: DB,
-  moments: Array<TMoment>,
-): Promise<Array<TMoment & { commentCount: number }>> {
-  if (moments.length === 0) return [];
-  const rows = await db
-    .select({ momentId: CommentsTable.momentId, value: count() })
-    .from(CommentsTable)
-    .where(
-      and(
-        inArray(
-          CommentsTable.momentId,
-          moments.map((moment) => moment.id),
-        ),
-        eq(CommentsTable.status, "published"),
-      ),
-    )
-    .groupBy(CommentsTable.momentId);
-  const counts = new Map(
-    rows.flatMap((row) =>
-      row.momentId === null ? [] : [[row.momentId, row.value] as const],
-    ),
+const publishedCommentCount =
+  sql<number>`(SELECT count(*) FROM ${CommentsTable} WHERE ${CommentsTable.momentId} = ${sql.identifier("moments")}.${sql.identifier("id")} AND ${CommentsTable.status} = 'published')`.mapWith(
+    Number,
   );
-  return moments.map((moment) => ({
-    ...moment,
-    commentCount: counts.get(moment.id) ?? 0,
-  }));
-}
+
+const momentColumns = {
+  ...getTableColumns(MomentsTable),
+  commentCount: publishedCommentCount,
+};
 
 /** What a write sets: the fields it states, the attachments in order. */
 export type MomentWrite = {
@@ -184,7 +163,7 @@ export async function findMoments(
     .orderBy(desc(MomentsTable.postedAt), desc(MomentsTable.id))
     .limit(options.limit)
     .offset(options.offset ?? 0);
-  return withAttachments(db, await withCommentCounts(db, moments));
+  return withAttachments(db, moments);
 }
 
 export async function findMomentById(
@@ -197,10 +176,7 @@ export async function findMomentById(
     .where(eq(MomentsTable.id, id))
     .limit(1);
   if (!moment) return null;
-  const [row] = await withAttachments(
-    db,
-    await withCommentCounts(db, [moment]),
-  );
+  const [row] = await withAttachments(db, [moment]);
   return row;
 }
 
@@ -219,32 +195,6 @@ export async function findMomentHeadingById(db: DB, id: number) {
     .where(eq(MomentsTable.id, id))
     .limit(1);
   return row ?? null;
-}
-
-/**
- * Headings for the given Moments, by id: what a Comment list on D1 needs
- * of Moments in TiDB, fetched in one query for the page's rows.
- */
-export async function momentHeadingsByIds(
-  db: DB,
-  ids: Array<number>,
-): Promise<Map<number, { text: string; startsWithVideo: boolean }>> {
-  const unique = [...new Set(ids)];
-  if (unique.length === 0) return new Map();
-  const rows = await db
-    .select({
-      id: MomentsTable.id,
-      text: MomentsTable.text,
-      startsWithVideo: momentStartsWithVideo,
-    })
-    .from(MomentsTable)
-    .where(inArray(MomentsTable.id, unique));
-  return new Map(
-    rows.map((row) => [
-      row.id,
-      { text: row.text, startsWithVideo: row.startsWithVideo },
-    ]),
-  );
 }
 
 /** The sitemap's rows: the ids after `cursor` in id order, with when each was last written. */
@@ -290,32 +240,47 @@ export async function findMediaByKeys(db: DB, keys: Array<string>) {
  * Records `attachments` as the list of the Moment `moment` selects, once the
  * write before them in the batch has given that Moment its new token: each
  * image in `moment_images` and each video in `moment_videos`, at its place in
- * the list (ADR 0040). One statement per attachment (at most 50), each an
- * insert-select so it applies only while the Moment carries the new token.
- * Each Media id is looked up in `media` again, and one deleted since fails
- * the whole batch on `moment_images.media_id` NOT NULL (`isMomentImageGone`).
- * Deleting Media refuses Media in `moment_images` (`media.data.ts`), so
- * either the write commits first and the delete refuses, or the delete
- * commits first and the write fails.
+ * the list (ADR 0040). Each table's rows travel as one JSON array of
+ * `[position, value]`, so 50 attachments are at most two statements with a
+ * single bound value each. Each Media id is looked up in `media` again, and
+ * one deleted since fails the whole batch on `moment_images.media_id` NOT
+ * NULL (`isMomentImageGone`). Deleting Media is one statement that refuses
+ * Media in `moment_images` (`media.data.ts`), so either the write commits
+ * first and the delete refuses, or the delete commits first and the write
+ * fails.
  */
 function insertAttachments(
   db: DB,
   moment: SQL,
   attachments: Array<MomentAttachmentWrite>,
 ) {
-  return attachments.map((attachment, position) =>
-    attachment.type === "image"
-      ? db
-          .insert(MomentImagesTable)
-          .select(
-            sql`SELECT ${moment}, ${position}, (SELECT ${MediaTable.id} FROM ${MediaTable} WHERE ${MediaTable.id} = ${attachment.mediaId}) WHERE ${moment} IS NOT NULL`,
-          )
-      : db
-          .insert(MomentVideosTable)
-          .select(
-            sql`SELECT ${moment}, ${position}, ${JSON.stringify(attachment.video)} WHERE ${moment} IS NOT NULL`,
-          ),
-  );
+  const images: Array<[number, number]> = [];
+  const videos: Array<[number, MomentVideo]> = [];
+  attachments.forEach((attachment, position) => {
+    if (attachment.type === "image")
+      images.push([position, attachment.mediaId]);
+    else videos.push([position, attachment.video]);
+  });
+  const statements: Array<BatchItem<"sqlite">> = [];
+  if (images.length > 0) {
+    statements.push(
+      db
+        .insert(MomentImagesTable)
+        .select(
+          sql`SELECT ${moment}, json_extract(${sql.raw("image.value")}, '$[0]'), (SELECT ${MediaTable.id} FROM ${MediaTable} WHERE ${MediaTable.id} = json_extract(${sql.raw("image.value")}, '$[1]')) FROM json_each(${JSON.stringify(images)}) AS ${sql.raw("image")} WHERE ${moment} IS NOT NULL`,
+        ),
+    );
+  }
+  if (videos.length > 0) {
+    statements.push(
+      db
+        .insert(MomentVideosTable)
+        .select(
+          sql`SELECT ${moment}, json_extract(${sql.raw("video.value")}, '$[0]'), json_extract(${sql.raw("video.value")}, '$[1]') FROM json_each(${JSON.stringify(videos)}) AS ${sql.raw("video")} WHERE ${moment} IS NOT NULL`,
+        ),
+    );
+  }
+  return statements;
 }
 
 /**
@@ -333,7 +298,7 @@ function legacyVideoColumn(attachments: Array<MomentAttachmentWrite>) {
 export function isMomentImageGone(error: unknown) {
   for (let current = error; current instanceof Error; current = current.cause) {
     if (
-      /NOT NULL constraint failed:\s*moment_images\.media_id|Column 'media_id' cannot be null/i.test(
+      /NOT NULL constraint failed:\s*moment_images\.media_id/i.test(
         current.message,
       )
     ) {
@@ -399,7 +364,7 @@ export async function updateMoment(
     )
     .returning({ saveToken: MomentsTable.saveToken });
 
-  const statements: Array<DualBatchItem> = [];
+  const statements: Array<BatchItem<"sqlite">> = [];
   if (data.attachments !== undefined) {
     const written = sql`(SELECT ${MomentsTable.id} FROM ${MomentsTable} WHERE ${MomentsTable.id} = ${id} AND ${MomentsTable.saveToken} = ${saveToken})`;
     statements.push(

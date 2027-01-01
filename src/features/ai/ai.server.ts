@@ -1,8 +1,8 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { getAuth } from "@/lib/auth/auth.server";
-import { user as userTable } from "@/lib/db/tidb/auth.table";
-import { aiApiKey } from "@/lib/db/tidb/ai-api-keys.table";
-import { hostingMeta } from "@/lib/db/tidb/hosting.table";
+import { user as userTable } from "@/lib/db/schema/auth.table";
+import { aiApiKey } from "@/lib/db/schema/ai-api-keys.table";
+import { hostingMeta } from "@/lib/db/schema/hosting.table";
 
 import { getDb } from "@/lib/db";
 import { serverEnv } from "@/lib/env/server.env";

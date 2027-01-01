@@ -115,7 +115,7 @@ export async function insertPost(
     .values({ ...data, slugKey: uniqueKeyOf(data.slug), saveToken })
     .returning();
   const guards = options.media
-    ? await mediaReferenceGuards(db, { saveToken }, options.media)
+    ? mediaReferenceGuards(db, { saveToken }, options.media)
     : [];
   const [post] = guards.length
     ? (await db.batch([insert, ...guards]))[0]
@@ -675,7 +675,7 @@ export async function updatePost(
     .where(postToWrite(id, options.saveToken))
     .returning({ saveToken: PostsTable.saveToken });
   const guards = options.media
-    ? await mediaReferenceGuards(db, { postId: id, saveToken }, options.media)
+    ? mediaReferenceGuards(db, { postId: id, saveToken }, options.media)
     : [];
   const [written] = guards.length
     ? (await db.batch([update, ...guards]))[0]

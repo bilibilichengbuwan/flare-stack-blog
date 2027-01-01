@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { hostedSite, hostedSiteCert } from "@/lib/db/tidb/hosting.table";
+import { hostedSite, hostedSiteCert } from "@/lib/db/schema/hosting.table";
 import { serverEnv } from "@/lib/env/server.env";
 import {
   metaDelete,
@@ -483,7 +483,9 @@ export async function pollSslIssuance(
       await upsertCert(env, cert.siteId, { status: "issuing", error: null });
     }
   }
-  const view = await checkAcmeOrder(env, cert.freesslOrderId).catch(() => null);
+  const view = await checkAcmeOrder(env, cert.freesslOrderId).catch(
+    () => null,
+  );
   const order = view?.order;
   if (!order) return cert.status as SslStatus;
   if (order.status === "issued") {

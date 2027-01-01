@@ -1,6 +1,6 @@
 import type { SQL } from "drizzle-orm";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
-import type { DualBatchItem } from "@/lib/db";
+import type { BatchItem } from "drizzle-orm/batch";
 import type { Tag } from "@/lib/db/schema";
 import {
   CategoriesTable,
@@ -122,9 +122,9 @@ export function replacePublicTags(
   postId: number,
   tagIds: Array<number>,
   saveToken: string,
-): Array<DualBatchItem> {
+): Array<BatchItem<"sqlite">> {
   const written = sql`EXISTS (SELECT 1 FROM ${PostsTable} WHERE ${PostsTable.id} = ${postId} AND ${PostsTable.saveToken} = ${saveToken})`;
-  const statements: Array<DualBatchItem> = [
+  const statements: Array<BatchItem<"sqlite">> = [
     db
       .delete(PostPublicTagsTable)
       .where(and(eq(PostPublicTagsTable.postId, postId), written)),
@@ -147,7 +147,7 @@ export function replacePublicTags(
 }
 
 /** Clears the Post's public Tags, for a batch that unpublishes it. */
-export function clearPublicTags(db: DB, postId: number): DualBatchItem {
+export function clearPublicTags(db: DB, postId: number): BatchItem<"sqlite"> {
   return db
     .delete(PostPublicTagsTable)
     .where(eq(PostPublicTagsTable.postId, postId));

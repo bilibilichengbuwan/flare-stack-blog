@@ -1,13 +1,13 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { getAuth } from "@/lib/auth/auth.server";
 import { getDb } from "@/lib/db";
-import { user as userTable } from "@/lib/db/tidb/auth.table";
+import { user as userTable } from "@/lib/db/schema/auth.table";
 import {
   oauthApp,
   oauthCode,
   oauthGrant,
   oauthToken,
-} from "@/lib/db/tidb/oauth.table";
+} from "@/lib/db/schema/oauth.table";
 import {
   OAUTH_CLIENT_ID,
   OAUTH_SCOPES,
@@ -861,7 +861,8 @@ function htmlPage(
         "referrer-policy": "no-referrer",
         // Clickjacking: the consent page must never render framed.
         "x-frame-options": "DENY",
-        "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; img-src https:; form-action ${formAction}; frame-ancestors 'none'; base-uri 'none'`,
+        "content-security-policy":
+          `default-src 'none'; style-src 'unsafe-inline'; img-src https:; form-action ${formAction}; frame-ancestors 'none'; base-uri 'none'`,
       },
     },
   );

@@ -84,6 +84,9 @@ function poolFor(config: TidbConfig): Promise<TidbPool> {
         waitForConnections: true,
         queueLimit: 0,
         connectTimeout: 10_000,
+        // Workers forbids code generation from strings; mysql2 must not
+        // eval its row parser (menglin adapter learned this first).
+        disableEval: true,
         enableKeepAlive: true,
         // Integer columns are bigint (epoch ms, ids, byte counts): read
         // them as numbers while they fit, which every value this app

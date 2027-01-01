@@ -99,8 +99,16 @@ export function Navbar({
   const [loggingOut, setLoggingOut] = useState(false);
   const styleTriggerRef = useRef<HTMLButtonElement>(null);
   const stylePanelRef = useRef<HTMLDivElement>(null);
-  const { open, mobile, present, toggle, close, openPanel, panelProps } =
-    useMenuPanel(pathname);
+  const {
+    open,
+    mobile,
+    present,
+    toggle,
+    close,
+    openPanel,
+    clickGuarded,
+    panelProps,
+  } = useMenuPanel(pathname);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > SCROLLED_PX);
@@ -159,8 +167,7 @@ export function Navbar({
       tracking =
         open && mobile
           ? true
-          : startX <= window.innerWidth * 0.5 &&
-            !blockedStart(event.target);
+          : startX <= window.innerWidth * 0.5 && !blockedStart(event.target);
     };
     const onMove = (event: TouchEvent) => {
       if (!tracking) return;
@@ -196,7 +203,6 @@ export function Navbar({
       document.removeEventListener("touchcancel", onEnd);
     };
   }, [open, mobile, openPanel, close]);
-
 
   // The style panel closes on a press beside it and on Escape, which gives
   // focus back to its button.
@@ -339,7 +345,6 @@ export function Navbar({
             </Suspense>
           </div>
         ) : null}
-
       </div>
 
       {/* Panel lives outside the bar: the bar's backdrop-filter would
@@ -350,7 +355,9 @@ export function Navbar({
           className="ethereal-drawer-scrim"
           data-state={open ? "open" : "closing"}
           aria-hidden="true"
-          onClick={close}
+          onClick={() => {
+            if (!clickGuarded()) close();
+          }}
         />
       ) : null}
       {present ? (

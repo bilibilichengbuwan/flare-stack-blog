@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type FocusEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type MouseEvent,
+} from "react";
 import { MOTION, useMotionPresence } from "@/hooks/use-motion";
 
 /**
@@ -19,6 +25,14 @@ export function useMenuPanel(
   const present = useMotionPresence(open, MOTION.popover);
   const panelRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  // When a swipe opened the panel. Chrome synthesises a click where the
+  // finger lifts, by then over the scrim or a drawer link, and that click
+  // would close (or navigate) at once; presses and clicks are ignored for
+  // a short window after a gesture-open. Button opens need no guard: the
+  // click that opened it has already been delivered.
+  const gestureOpenedAtRef = useRef(Number.NEGATIVE_INFINITY);
+  const clickGuarded = () =>
+    performance.now() - gestureOpenedAtRef.current < 400;
 
   useEffect(() => {
     setOpen(false);
@@ -30,6 +44,7 @@ export function useMenuPanel(
       ?.querySelector<HTMLElement>("a, button")
       ?.focus({ preventScroll: true });
     const pointer = (event: PointerEvent) => {
+      if (clickGuarded()) return;
       const target = event.target as Node;
       if (
         !panelRef.current?.contains(target) &&
@@ -43,7 +58,15 @@ export function useMenuPanel(
       setOpen(false);
       triggerRef.current?.focus({ preventScroll: true });
     };
-    const resize = () => setOpen(false);
+    // Only a width change closes the panel (crossing a breakpoint, say).
+    // Height-only resizes are Chrome's address bar showing and hiding as
+    // the page moves; closing on those made the drawer bounce shut.
+    let lastWidth = window.innerWidth;
+    const resize = () => {
+      if (window.innerWidth === lastWidth) return;
+      lastWidth = window.innerWidth;
+      setOpen(false);
+    };
     document.addEventListener("pointerdown", pointer);
     document.addEventListener("keydown", key);
     window.addEventListener("resize", resize);
@@ -74,15 +97,22 @@ export function useMenuPanel(
     /** Opens the panel from `button`, or closes it. */
     toggle: (button: HTMLButtonElement, compact: boolean) => {
       triggerRef.current = button;
+      gestureOpenedAtRef.current = Number.NEGATIVE_INFINITY;
       setMobile(compact);
       setOpen((value) => !value);
     },
     close: () => setOpen(false),
     /** Opens the panel without a button (edge-swipe gesture). */
     openPanel: (compact: boolean) => {
+      gestureOpenedAtRef.current = performance.now();
       setMobile(compact);
       setOpen(true);
     },
+    /**
+     * For a scrim beside the panel: true while the click Chrome
+     * synthesises after a swipe-open should be swallowed, not close.
+     */
+    clickGuarded,
     /** For the panel element; add its id and classes. */
     panelProps: {
       ref: panelRef,
@@ -91,6 +121,11 @@ export function useMenuPanel(
       "data-compact": mobile,
       inert: !open,
       "aria-hidden": !open,
+      onClickCapture: (event: MouseEvent<HTMLDivElement>) => {
+        if (!clickGuarded()) return;
+        event.preventDefault();
+        event.stopPropagation();
+      },
       onBlur: (event: FocusEvent<HTMLDivElement>) => {
         if (
           event.relatedTarget &&

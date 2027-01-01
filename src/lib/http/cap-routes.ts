@@ -18,13 +18,13 @@ import { requestIsDatacenter } from "./request-network";
  * - POST /cap/slide/challenge       { action }
  * - POST /cap/slide/verify          { action, challenge, finalX, points }
  *
- * Protocol choice: format 2 with HashWX proof-of-work plus
- * instrumentation. capjs-core >= 0.1.27 ships a precompiled HashWX
- * module for workerd (the `workerd` export condition), so verification
- * no longer hits the `WebAssembly.compile` ban that affected 0.1.3;
- * `nodejs_compat` is already enabled in cloudflare.config.ts. Browsers
- * without WebAssembly (`?wasm=0`, sent by the widget) get SHA-256
- * proof-of-work with `noWasm` instrumentation instead.
+ * Protocol choice: format 2 with SHA-256 proof-of-work plus
+ * instrumentation. HashWX would be stronger against GPUs, but its
+ * workerd loader imports `hashwx.wasm`, which this build emits as a
+ * static asset rather than a Worker module, so the deployed Worker
+ * cannot load it (see hashwx-load-stub.ts). Browsers without
+ * WebAssembly (`?wasm=0`, sent by the widget) get `noWasm`
+ * instrumentation.
  */
 
 function scopeOf(value: string | null | undefined): string | null {
@@ -71,17 +71,16 @@ export async function handleCapChallenge(
   const gate = gateOrError(env);
   if (gate instanceof Response) return gate;
 
-  const options =
-    url.searchParams.get("wasm") === "0"
-      ? {
-          scope,
-          format: 2 as const,
-          protocols: ["sha256-pow", "instrumentation"] as Array<
-            "sha256-pow" | "instrumentation"
-          >,
-          instrumentation: { noWasm: true },
-        }
-      : { scope, instrumentation: true as const };
+  const options = {
+    scope,
+    format: 2 as const,
+    protocols: ["sha256-pow", "instrumentation"] as Array<
+      "sha256-pow" | "instrumentation"
+    >,
+    ...(url.searchParams.get("wasm") === "0"
+      ? { instrumentation: { noWasm: true } }
+      : { instrumentation: true as const }),
+  };
   try {
     const { generateChallenge } = await import("capjs-core");
     return Response.json(await generateChallenge(gate.secret, options), {

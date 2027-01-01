@@ -49,9 +49,18 @@ const config = defineConfig({
   },
   resolve: {
     tsconfigPaths: true,
-    alias: {
-      "@": path.resolve(__dirname, "./src"),
-    },
+    alias: [
+      { find: "@", replacement: path.resolve(__dirname, "./src") },
+      {
+        // See src/lib/http/hashwx-load-stub.ts: capjs-core's wasm import
+        // is emitted as an asset, not a Worker module, and breaks Cap.
+        find: /^#hashwx-load$/,
+        replacement: path.resolve(
+          __dirname,
+          "./src/lib/http/hashwx-load-stub.ts",
+        ),
+      },
+    ],
   },
   plugins: [
     paraglideVitePlugin(paraglideOptions),

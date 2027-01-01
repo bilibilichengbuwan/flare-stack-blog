@@ -27,7 +27,7 @@ function post(path: string, body?: unknown, headers?: HeadersInit): Request {
 }
 
 describe("Cap routes in the Worker", () => {
-  it("issues a HashWX + instrumentation challenge same-origin", async () => {
+  it("issues a SHA-256 PoW + instrumentation challenge same-origin", async () => {
     const env = envWithSecret();
     const res = await handleCapChallenge(
       post("/cap/challenge?action=login"),
@@ -40,10 +40,8 @@ describe("Cap routes in the Worker", () => {
       token: string;
     };
     expect(data.format).toBe(2);
-    expect(data.challenges.map((c) => c.protocol)).toContain("hashwx");
-    expect(data.challenges.map((c) => c.protocol)).toContain(
-      "instrumentation",
-    );
+    expect(data.challenges.map((c) => c.protocol)).toContain("sha256-pow");
+    expect(data.challenges.map((c) => c.protocol)).toContain("instrumentation");
     expect(data.token).toBeTruthy();
   });
 

@@ -31,7 +31,7 @@ const serverEnvSchema = z.object({
   UMAMI_API_KEY: z.string().optional(),
   UMAMI_USERNAME: z.string().optional(),
   UMAMI_PASSWORD: z.string().optional(),
-  TURNSTILE_SECRET_KEY: z.string().optional(),
+  CAP_SECRET: z.string().optional(),
   // NVIDIA NIM free API key for the /ai page; unset = Workers AI only.
   NVIDIA_API_KEY: z.string().optional(),
   // Google AI Studio (Gemini) free-tier key for /ai; unset = pending.

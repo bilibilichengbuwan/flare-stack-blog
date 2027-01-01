@@ -3,11 +3,11 @@ import { handleAuthRequest } from "@/lib/http/handle-auth-request";
 
 /**
  * Sign-in for old WebView kernels (Android 8.1 / Chrome 60-something) that
- * cannot run the modern bundle or the Turnstile widget: a plain HTML form,
+ * cannot run the modern bundle or the Cap captcha widget: a plain HTML form,
  * no JavaScript, inline old-kernel CSS. The email code flow is the same one
  * `/login` uses, reached through `handleAuthRequest`, so the per-IP and
  * per-email rate limits still apply; the image captcha stands in for
- * Turnstile as the human check on sending a code. Its token is HMAC-signed
+ * Cap as the human check on sending a code. Its token is HMAC-signed
  * with the auth secret and expires in ten minutes.
  */
 

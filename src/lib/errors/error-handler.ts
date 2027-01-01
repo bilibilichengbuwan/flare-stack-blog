@@ -35,13 +35,13 @@ export function handleServerError(error: unknown): void {
         });
         return;
       }
-      case "TURNSTILE_FAILED": {
+      case "CAPTCHA_FAILED": {
         const detail = defined.data?.detail;
-        toast.error(m.request_error_turnstile_failed_title(), {
+        toast.error(m.request_error_captcha_failed_title(), {
           description:
             detail === "MISSING_TOKEN"
-              ? m.request_error_turnstile_missing_token_desc()
-              : m.request_error_turnstile_failed_desc(),
+              ? m.request_error_captcha_missing_token_desc()
+              : m.request_error_captcha_failed_desc(),
         });
         return;
       }
@@ -75,13 +75,13 @@ export function handleServerError(error: unknown): void {
       });
       break;
     }
-    case "TURNSTILE_FAILED": {
+    case "CAPTCHA_FAILED": {
       const description =
         parsed.detail === "MISSING_TOKEN"
-          ? m.request_error_turnstile_missing_token_desc()
-          : m.request_error_turnstile_failed_desc();
+          ? m.request_error_captcha_missing_token_desc()
+          : m.request_error_captcha_failed_desc();
 
-      toast.error(m.request_error_turnstile_failed_title(), {
+      toast.error(m.request_error_captcha_failed_title(), {
         description,
       });
       break;

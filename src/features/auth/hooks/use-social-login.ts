@@ -54,7 +54,7 @@ export function useSocialLogin(options: UseSocialLoginOptions) {
     loadingProvider,
     googleConfigured: google.data?.googleConfigured === true,
     errorMessage,
-    turnstilePending: false,
+    captchaPending: false,
     handleGithubLogin: () => handleSocialLogin("github"),
     handleGoogleLogin: () => handleSocialLogin("google"),
   };

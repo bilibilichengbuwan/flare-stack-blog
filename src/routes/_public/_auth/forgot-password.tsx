@@ -1,5 +1,5 @@
 import { createFileRoute, useRouteContext } from "@tanstack/react-router";
-import { Turnstile, useTurnstile } from "@/components/common/turnstile";
+import { Captcha, useCaptcha } from "@/components/common/captcha";
 import { ForgotPasswordPage } from "@/features/auth/components/forgot-password-page";
 import { useForgotPasswordForm } from "@/features/auth/hooks/use-forgot-password-form";
 import { m } from "@/paraglide/messages";
@@ -18,21 +18,26 @@ export const Route = createFileRoute("/_public/_auth/forgot-password")({
 function RouteComponent() {
   const { isEmailConfigured } = useRouteContext({ from: "/_public/_auth" });
   const {
-    isPending: turnstilePending,
-    token: turnstileToken,
-    reset: resetTurnstile,
-    turnstileProps,
-  } = useTurnstile("forgot-password");
+    isPending: captchaPending,
+    token: captchaToken,
+    slideToken,
+    reset: resetCaptcha,
+    captchaProps,
+  } = useCaptcha("forgot-password");
 
-  const form = useForgotPasswordForm({ turnstileToken, resetTurnstile });
+  const form = useForgotPasswordForm({
+    captchaToken,
+    slideToken,
+    resetCaptcha,
+  });
 
   return (
     <ForgotPasswordPage
-      form={{ ...form, turnstilePending }}
-      turnstileElement={
+      form={{ ...form, captchaPending }}
+      captchaElement={
         isEmailConfigured ? (
           <div className="flex justify-center">
-            <Turnstile {...turnstileProps} />
+            <Captcha {...captchaProps} />
           </div>
         ) : null
       }

@@ -284,7 +284,7 @@
   "login_validation_invalid_email": "请输入有效的邮箱地址",
   "login_validation_code": "请输入邮件中的 6 位验证码",
   "login_validation_password": "请输入密码",
-  "turnstile_error_failed_desc": "请完成安全验证后再试",
+  "captcha_error_failed_desc": "请完成安全验证后再试",
   "request_error_unauthenticated_title": "未登录",
   "request_error_unauthenticated_desc": "请先登录后继续。",
   "request_error_permission_denied_title": "权限不足",
@@ -298,9 +298,9 @@
       }
     }
   ],
-  "request_error_turnstile_failed_title": "安全验证未通过",
-  "request_error_turnstile_failed_desc": "安全验证未通过，请刷新页面后重试。",
-  "request_error_turnstile_missing_token_desc": "请先完成安全验证后再试。",
+  "request_error_captcha_failed_title": "安全验证未通过",
+  "request_error_captcha_failed_desc": "安全验证未通过，请刷新页面后重试。",
+  "request_error_captcha_missing_token_desc": "请先完成安全验证后再试。",
   "login_toast_success": "欢迎回来",
   "unsubscribe_title": "退订邮件通知",
   "unsubscribe_invalid_title": "无效的退订链接",
@@ -313,7 +313,7 @@
   "unsubscribe_back_home": "返回首页",
   "comments_join_discussion": "登录后参与讨论",
   "comments_login": "登录账号",
-  "comments_turnstile_required": "请先完成安全验证",
+  "comments_captcha_required": "请先完成安全验证",
   "comments_load_more": "加载更多评论",
   "comments_loading": "正在加载...",
   "comments_locating": "正在定位评论",
@@ -1916,5 +1916,12 @@
   "portal_wall_game_text": "能跑多远，看你本事。",
   "portal_wall_shop_text": "Windows 桌面美化教程，自动发货。",
   "status_title": "服务运行状态",
-  "status_desc": "chengbuwan blog 各服务实时运行状态"
+  "status_desc": "chengbuwan blog 各服务实时运行状态",
+  "captcha_initial": "验证你是真人",
+  "captcha_verifying": "验证中…",
+  "captcha_solved": "验证通过",
+  "captcha_error": "验证失败，请重试",
+  "captcha_slide_label": "当前网络需要额外验证：拖动滑块到虚线圈处",
+  "captcha_slide_error": "没对准，再拖一次",
+  "captcha_slide_done": "滑动验证通过"
 }

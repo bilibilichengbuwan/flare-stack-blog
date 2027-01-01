@@ -1,21 +1,21 @@
 import { getAuth } from "@/lib/auth/auth.server";
 import { getDb } from "@/lib/db";
 import { enforceIpRateLimit } from "./rate-limit";
-import { enforceTurnstile } from "./turnstile";
+import { enforceCaptcha } from "./captcha";
 
 // Sending a Sign-in Code or a reset link emails anyone, and a password
 // guess is the cheapest attack there is, so all three need a human.
-const TURNSTILE_PROTECTED_PATHS = new Set([
-  "/api/auth/email-otp/send-verification-otp",
-  "/api/auth/sign-in/email",
-  "/api/auth/request-password-reset",
+const CAPTCHA_PROTECTED_PATHS = new Map([
+  ["/api/auth/email-otp/send-verification-otp", "login"],
+  ["/api/auth/sign-in/email", "login"],
+  ["/api/auth/request-password-reset", "forgot-password"],
 ]);
 
 // Entering a code or a reset token gets the same per-IP budget as sending
-// one, but no Turnstile: the human check already happened when it was sent,
+// one, but no captcha: the human check already happened when it was sent,
 // and the token itself is the secret being presented.
 const HOURLY_LIMITED_PATHS = new Set([
-  ...TURNSTILE_PROTECTED_PATHS,
+  ...CAPTCHA_PROTECTED_PATHS.keys(),
   "/api/auth/sign-in/email-otp",
   "/api/auth/reset-password",
 ]);
@@ -28,18 +28,22 @@ export async function handleAuthRequest(
   const pathname = new URL(request.url).pathname;
 
   if (request.method === "POST") {
-    // The legacy sign-in page cannot run Turnstile; its handler verifies
+    // The legacy sign-in page cannot run the captcha widget; its handler verifies
     // its own captcha first and only then passes this internal flag. It is
     // never read from the request, so visitors cannot set it themselves.
     if (
-      TURNSTILE_PROTECTED_PATHS.has(pathname) &&
+      CAPTCHA_PROTECTED_PATHS.has(pathname) &&
       !(
         options.legacyCaptchaVerified &&
         pathname === "/api/auth/email-otp/send-verification-otp"
       )
     ) {
-      const turnstileResponse = await enforceTurnstile(env, request);
-      if (turnstileResponse) return turnstileResponse;
+      const captchaResponse = await enforceCaptcha(
+        env,
+        request,
+        CAPTCHA_PROTECTED_PATHS.get(pathname) ?? "login",
+      );
+      if (captchaResponse) return captchaResponse;
     }
 
     if (HOURLY_LIMITED_PATHS.has(pathname)) {

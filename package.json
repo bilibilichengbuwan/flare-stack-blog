@@ -46,6 +46,7 @@
   "dependencies": {
     "@better-auth/api-key": "1.7.6",
     "@better-auth/core": "1.7.6",
+    "@cap.js/wasm": "^0.0.8",
     "@floating-ui/dom": "^1.8.0",
     "@fontsource-variable/geist": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
@@ -88,6 +89,8 @@
     "@tiptap/suggestion": "^3.31.4",
     "@waffo/pancake-ts": "^0.30.0",
     "better-auth": "1.7.6",
+    "cap-widget": "^0.1.71",
+    "capjs-core": "^0.1.30",
     "clsx": "^2.1.1",
     "diff": "^9.0.0",
     "drizzle-orm": "^0.45.3",

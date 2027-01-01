@@ -18,7 +18,7 @@
  * - TanStack Start hydrates from inline scripts and the theme inlines
  *   styles, hence `'unsafe-inline'` for both until nonce plumbing exists.
  * - Umami is proxied same-origin (`/stats.js`, beacons to `/api/send`).
- * - Turnstile loads its script and iframe from challenges.cloudflare.com.
+ * - The Cap captcha widget, its WASM and its endpoints are same-origin.
  * - Post and Moment content embeds Bilibili / YouTube players, external
  *   images and direct-video files, hence `https:` for img/media.
  * - The API reference page loads Scalar from jsDelivr (admin-only, pinned
@@ -46,12 +46,12 @@ function frameAncestorsFor(pathname: string): string {
 function reportOnlyPolicy(pathname: string): string {
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://cdn.jsdelivr.net",
+    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
-    "connect-src 'self' https://challenges.cloudflare.com",
-    "frame-src https://challenges.cloudflare.com https://player.bilibili.com https://www.youtube-nocookie.com https://www.youtube.com",
+    "connect-src 'self'",
+    "frame-src 'self' https://player.bilibili.com https://www.youtube-nocookie.com https://www.youtube.com",
     "media-src 'self' blob: https:",
     "worker-src 'self' blob:",
     "manifest-src 'self'",

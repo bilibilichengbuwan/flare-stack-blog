@@ -1,5 +1,5 @@
 import { createFileRoute, useRouteContext } from "@tanstack/react-router";
-import { Turnstile, useTurnstile } from "@/components/common/turnstile";
+import { Captcha, useCaptcha } from "@/components/common/captcha";
 import { loginSearchSchema } from "@/features/auth/auth-search";
 import { LoginPage } from "@/features/auth/components/login-page";
 import { useLoginForm, useSocialLogin } from "@/features/auth/hooks";
@@ -21,17 +21,19 @@ function RouteComponent() {
   const { isEmailConfigured } = useRouteContext({ from: "/_public/_auth" });
   const search = Route.useSearch();
   const {
-    isPending: turnstilePending,
-    token: turnstileToken,
-    reset: resetTurnstile,
-    turnstileProps,
-  } = useTurnstile("login");
+    isPending: captchaPending,
+    token: captchaToken,
+    slideToken,
+    reset: resetCaptcha,
+    captchaProps,
+  } = useCaptcha("login");
 
   const resolvedRedirectTo = search.redirectTo;
 
   const loginForm = useLoginForm({
-    turnstileToken,
-    resetTurnstile,
+    captchaToken,
+    slideToken,
+    resetCaptcha,
     redirectTo: resolvedRedirectTo,
   });
 
@@ -39,9 +41,9 @@ function RouteComponent() {
     redirectTo: resolvedRedirectTo,
   });
 
-  const turnstileElement = isEmailConfigured ? (
+  const captchaElement = isEmailConfigured ? (
     <div className="flex justify-center">
-      <Turnstile {...turnstileProps} />
+      <Captcha {...captchaProps} />
     </div>
   ) : null;
 
@@ -56,10 +58,10 @@ function RouteComponent() {
       isEmailConfigured={isEmailConfigured}
       loginForm={{
         ...loginForm,
-        turnstilePending,
+        captchaPending,
       }}
       socialLogin={socialLogin}
-      turnstileElement={turnstileElement}
+      captchaElement={captchaElement}
     />
   );
 }

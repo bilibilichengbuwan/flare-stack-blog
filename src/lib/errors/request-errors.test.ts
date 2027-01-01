@@ -12,14 +12,14 @@ describe("parseRequestError", () => {
     ["permission denied", { code: "PERMISSION_DENIED" }],
     ["rate limited", { code: "RATE_LIMITED", retryAfterMs: 1500 }],
     ["rate limited at once", { code: "RATE_LIMITED", retryAfterMs: 0 }],
-    ["turnstile failed", { code: "TURNSTILE_FAILED" }],
+    ["captcha failed", { code: "CAPTCHA_FAILED" }],
     [
-      "turnstile without a token",
-      { code: "TURNSTILE_FAILED", detail: "MISSING_TOKEN" },
+      "captcha without a token",
+      { code: "CAPTCHA_FAILED", detail: "MISSING_TOKEN" },
     ],
     [
-      "turnstile that did not verify",
-      { code: "TURNSTILE_FAILED", detail: "VERIFY_FAILED" },
+      "captcha that did not verify",
+      { code: "CAPTCHA_FAILED", detail: "VERIFY_FAILED" },
     ],
   ])("reads %s", (_label, payload) => {
     expect(parseRequestError(envelope(payload))).toEqual(payload);
@@ -44,9 +44,9 @@ describe("parseRequestError", () => {
     ["a fractional wait", { code: "RATE_LIMITED", retryAfterMs: 1.5 }],
     ["a wait that is a string", { code: "RATE_LIMITED", retryAfterMs: "5" }],
     [
-      "a turnstile detail that does not exist",
+      "a captcha detail that does not exist",
       {
-        code: "TURNSTILE_FAILED",
+        code: "CAPTCHA_FAILED",
         detail: "OTHER",
       },
     ],

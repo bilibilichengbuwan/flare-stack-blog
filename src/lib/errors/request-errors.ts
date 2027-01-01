@@ -14,7 +14,7 @@ const RequestErrorPayloadSchema = z.discriminatedUnion("code", [
     retryAfterMs: z.int().check(z.nonnegative()),
   }),
   z.object({
-    code: z.literal("TURNSTILE_FAILED"),
+    code: z.literal("CAPTCHA_FAILED"),
     detail: z.optional(z.enum(["MISSING_TOKEN", "VERIFY_FAILED"])),
   }),
 ]);

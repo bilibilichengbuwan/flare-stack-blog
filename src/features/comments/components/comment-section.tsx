@@ -1,10 +1,9 @@
-import { useMediaQuery } from "@/hooks/use-motion";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useSearch } from "@tanstack/react-router";
 import { CircleAlert, LogIn } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "@/lib/toast";
-import { Turnstile, useTurnstile } from "@/components/common/turnstile";
+import { Captcha, useCaptcha } from "@/components/common/captcha";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useComments } from "@/features/comments/hooks/use-comments";
@@ -53,7 +52,6 @@ export function CommentSection({ target }: CommentSectionProps) {
     isFetchingNextPage,
   } = listQuery;
   const location = useLocation();
-  const compactChallenge = useMediaQuery("(max-width: 380px)");
   const threadQuery = useQuery({
     ...commentThreadQuery(target, commentId ?? 0),
     enabled: commentId != null,
@@ -102,12 +100,12 @@ export function CommentSection({ target }: CommentSectionProps) {
     userId: string;
     userName: string;
   } | null>(null);
-  const turnstileRef = useRef<HTMLDivElement>(null);
+  const captchaRef = useRef<HTMLDivElement>(null);
   const {
-    isPending: turnstilePending,
-    reset: resetTurnstile,
-    turnstileProps,
-  } = useTurnstile("comment");
+    isPending: captchaPending,
+    reset: resetCaptcha,
+    captchaProps,
+  } = useCaptcha("comment");
 
   useScrollToComment(
     localReveal?.commentId ?? (threadQuery.isSuccess ? commentId : undefined),
@@ -135,14 +133,14 @@ export function CommentSection({ target }: CommentSectionProps) {
     toast.error(m.comments_locate_failed());
   }, [threadQuery.isError]);
 
-  const requireTurnstile = () => {
-    if (!turnstilePending) return false;
-    toast.error(m.comments_turnstile_required());
-    turnstileRef.current?.scrollIntoView({
+  const requireCaptcha = () => {
+    if (!captchaPending) return false;
+    toast.error(m.comments_captcha_required());
+    captchaRef.current?.scrollIntoView({
       behavior: "smooth",
       block: "center",
     });
-    throw new Error("TURNSTILE_PENDING");
+    throw new Error("CAPTCHA_PENDING");
   };
 
   const {
@@ -155,7 +153,7 @@ export function CommentSection({ target }: CommentSectionProps) {
     userId: session?.user.id,
     isCreating,
     createComment,
-    challenge: { requireReady: requireTurnstile, reset: resetTurnstile },
+    challenge: { requireReady: requireCaptcha, reset: resetCaptcha },
     onCreated: setLocalReveal,
   });
   const replyTarget = replyComposer.target;
@@ -182,11 +180,8 @@ export function CommentSection({ target }: CommentSectionProps) {
   const canReply = !viewerMuted;
 
   const challenge = (
-    <div ref={turnstileRef}>
-      <Turnstile
-        {...turnstileProps}
-        size={compactChallenge ? "compact" : "normal"}
-      />
+    <div ref={captchaRef}>
+      <Captcha {...captchaProps} />
     </div>
   );
   const replyEditor = replyTarget ? (
@@ -199,7 +194,7 @@ export function CommentSection({ target }: CommentSectionProps) {
           onChange={replyComposer.onChange}
           onSubmit={replyComposer.onSubmit}
           isSubmitting={isCreating}
-          challengePending={turnstilePending}
+          challengePending={captchaPending}
           autoFocus
           onCancel={replyComposer.onCancel}
           submitLabel={m.comments_editor_submit_reply()}
@@ -290,7 +285,7 @@ export function CommentSection({ target }: CommentSectionProps) {
                 onChange={rootComposer.onChange}
                 onSubmit={rootComposer.onSubmit}
                 isSubmitting={isCreating}
-                challengePending={turnstilePending}
+                challengePending={captchaPending}
                 challenge={challenge}
                 autoFocus
                 onCancel={rootComposer.onCancel}

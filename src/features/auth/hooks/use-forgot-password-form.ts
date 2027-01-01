@@ -14,8 +14,9 @@ const createSchema = () =>
 type Schema = z.infer<ReturnType<typeof createSchema>>;
 
 export function useForgotPasswordForm(options: {
-  turnstileToken: string | null;
-  resetTurnstile: () => void;
+  captchaToken: string | null;
+  slideToken: string | null;
+  resetCaptcha: () => void;
 }) {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +32,12 @@ export function useForgotPasswordForm(options: {
           email: data.email,
           redirectTo: "/reset-password",
           fetchOptions: {
-            headers: { "X-Turnstile-Token": options.turnstileToken || "" },
+            headers: {
+              "X-Captcha-Token": options.captchaToken || "",
+              ...(options.slideToken
+                ? { "X-Slide-Token": options.slideToken }
+                : {}),
+            },
           },
         });
       if (requestError) {
@@ -47,7 +53,7 @@ export function useForgotPasswordForm(options: {
     } catch {
       setError(m.auth_error_default_desc());
     } finally {
-      options.resetTurnstile();
+      options.resetCaptcha();
     }
   };
 

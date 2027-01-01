@@ -10,14 +10,14 @@ import { AuthHeading } from "./auth-elements";
 
 interface ForgotPasswordPageProps {
   form: ReturnType<typeof useForgotPasswordForm> & {
-    turnstilePending: boolean;
+    captchaPending: boolean;
   };
-  turnstileElement: ReactNode;
+  captchaElement: ReactNode;
 }
 
 export function ForgotPasswordPage({
   form,
-  turnstileElement,
+  captchaElement,
 }: ForgotPasswordPageProps) {
   if (form.sent) {
     return (
@@ -57,13 +57,13 @@ export function ForgotPasswordPage({
             {form.error}
           </Callout>
         )}
-        <div className="auth-verification">{turnstileElement}</div>
+        <div className="auth-verification">{captchaElement}</div>
         <Button
           type="submit"
           variant="primary"
           size="lg"
           className="auth-action"
-          disabled={form.isSubmitting || form.turnstilePending}
+          disabled={form.isSubmitting || form.captchaPending}
           loading={form.isSubmitting}
         >
           {form.isSubmitting ? m.forgot_sending() : m.forgot_submit()}

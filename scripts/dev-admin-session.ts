@@ -6,7 +6,7 @@
  *   bun scripts/dev-admin-session.ts cleanup --yes  # deletes the Admin, its session and those Posts
  *   bun scripts/dev-admin-session.ts cleanup --yes --keep 12,13  # spares Posts 12 and 13
  *
- * Sign-up needs a Turnstile token, so `seed` writes the user and session rows
+ * Sign-up needs a captcha token, so `seed` writes the user and session rows
  * straight into the local D1 file the dev server uses (the one named after the
  * configured D1 id; `seed` prints which on stderr) and signs the cookie with
  * BETTER_AUTH_SECRET from `.dev.vars`, the way better-auth does. The local database is often a

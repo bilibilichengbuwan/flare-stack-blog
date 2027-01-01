@@ -3,8 +3,14 @@ import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleAuthRequest } from "@/lib/http/handle-auth-request";
 
-vi.mock("@/lib/turnstile", () => ({
-  verifyTurnstileToken: vi.fn(() => Promise.resolve({ success: true })),
+vi.mock("@/lib/captcha", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/captcha")>()),
+  captchaGate: () => ({
+    mode: "enforce",
+    secret: "test-secret-at-least-16-bytes",
+  }),
+  verifyCapToken: vi.fn(() => Promise.resolve(true)),
+  verifySlideToken: vi.fn(() => Promise.resolve(true)),
 }));
 
 describe("Durable Objects Integration", () => {
@@ -292,7 +298,7 @@ describe("Durable Objects Integration", () => {
         method: "POST",
         headers: {
           "cf-connecting-ip": "bad-ip",
-          "X-Turnstile-Token": "test-token",
+          "X-Captcha-Token": "test-token",
         },
       };
 

@@ -5,8 +5,8 @@ import {
   authProcedure,
   publicProcedure,
   rateLimitErrors,
-  turnstileErrors,
-  turnstileMiddleware,
+  captchaErrors,
+  captchaMiddleware,
   withRateLimit,
 } from "@/lib/orpc/procedure";
 import { unwrapResult } from "@/lib/orpc/unwrap-result";
@@ -22,7 +22,7 @@ const listApproved = publicProcedure
   .handler(({ context }) => FriendLinkService.getApprovedFriendLinks(context));
 
 const submit = authProcedure
-  .errors({ ...rateLimitErrors, ...turnstileErrors })
+  .errors({ ...rateLimitErrors, ...captchaErrors })
   .use(
     withRateLimit({
       capacity: 3,
@@ -30,7 +30,7 @@ const submit = authProcedure
       key: "friend-links:submit",
     }),
   )
-  .use(turnstileMiddleware)
+  .use(captchaMiddleware("friend-link"))
   .errors(friendLinkErrors)
   .route({
     method: "POST",

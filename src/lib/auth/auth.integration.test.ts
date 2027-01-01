@@ -8,9 +8,14 @@ import { account, session, user } from "@/lib/db/schema";
 import { handleAuthRequest } from "@/lib/http/handle-auth-request";
 import * as AuthService from "@/features/auth/service/auth.service";
 
-vi.mock("@/lib/turnstile", () => ({
-  turnstileGate: () => ({ mode: "enforce", secretKey: "test-secret" }),
-  verifyTurnstileToken: vi.fn(() => Promise.resolve({ success: true })),
+vi.mock("@/lib/captcha", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/captcha")>()),
+  captchaGate: () => ({
+    mode: "enforce",
+    secret: "test-secret-at-least-16-bytes",
+  }),
+  verifyCapToken: vi.fn(() => Promise.resolve(true)),
+  verifySlideToken: vi.fn(() => Promise.resolve(true)),
 }));
 
 function sendCodeRequest(email: string, ip: string) {
@@ -21,7 +26,7 @@ function sendCodeRequest(email: string, ip: string) {
       headers: {
         "Content-Type": "application/json",
         "cf-connecting-ip": ip,
-        "X-Turnstile-Token": "test-token",
+        "X-Captcha-Token": "test-token",
       },
       body: JSON.stringify({ email, type: "sign-in" }),
     },
@@ -148,7 +153,7 @@ describe("password sign-in", () => {
       headers: {
         "Content-Type": "application/json",
         "cf-connecting-ip": ip,
-        "X-Turnstile-Token": "test-token",
+        "X-Captcha-Token": "test-token",
         ...headers,
       },
       body: JSON.stringify(body),

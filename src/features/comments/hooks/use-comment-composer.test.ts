@@ -35,7 +35,7 @@ it.each(["root", "reply"] as const)(
   "keeps the %s draft untouched when verification is not ready",
   async (kind) => {
     const input = options();
-    const notReady = new Error("TURNSTILE_PENDING");
+    const notReady = new Error("CAPTCHA_PENDING");
     input.challenge.requireReady.mockImplementation(() => {
       throw notReady;
     });

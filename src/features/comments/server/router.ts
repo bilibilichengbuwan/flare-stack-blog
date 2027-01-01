@@ -21,8 +21,8 @@ import {
   authProcedure,
   optionalSessionProcedure,
   rateLimitErrors,
-  turnstileErrors,
-  turnstileUnlessAdmin,
+  captchaErrors,
+  captchaUnlessAdmin,
   withRateLimit,
 } from "@/lib/orpc/procedure";
 import { unwrapResult } from "@/lib/orpc/unwrap-result";
@@ -88,11 +88,11 @@ function createProcedure<
     | typeof CreateMomentCommentInputSchema,
 >(path: RoutePath, input: TInput, text: RouteText) {
   return authProcedure
-    .errors({ ...rateLimitErrors, ...turnstileErrors })
+    .errors({ ...rateLimitErrors, ...captchaErrors })
     .use(
       withRateLimit({ capacity: 10, interval: "1m", key: "comments:create" }),
     )
-    .use(turnstileUnlessAdmin)
+    .use(captchaUnlessAdmin("comment"))
     .errors(commentErrors)
     .route({ method: "POST", path, ...text, tags: ["Comments"] })
     .input(input)

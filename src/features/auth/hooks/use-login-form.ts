@@ -47,13 +47,14 @@ type CodeSchema = z.infer<ReturnType<typeof createCodeSchema>>;
 type PasswordSchema = z.infer<ReturnType<typeof createPasswordSchema>>;
 
 interface UseLoginFormOptions {
-  turnstileToken: string | null;
-  resetTurnstile: () => void;
+  captchaToken: string | null;
+  slideToken: string | null;
+  resetCaptcha: () => void;
   redirectTo?: string;
 }
 
 export function useLoginForm(options: UseLoginFormOptions) {
-  const { turnstileToken, resetTurnstile, redirectTo } = options;
+  const { captchaToken, slideToken, resetCaptcha, redirectTo } = options;
 
   const [step, setStep] = useState<LoginStep>("email");
   const [method, setMethod] = useState<LoginMethod>("code");
@@ -115,7 +116,10 @@ export function useLoginForm(options: UseLoginFormOptions) {
           email: address,
           type: "sign-in",
           fetchOptions: {
-            headers: { "X-Turnstile-Token": turnstileToken || "" },
+            headers: {
+              "X-Captcha-Token": captchaToken || "",
+              ...(slideToken ? { "X-Slide-Token": slideToken } : {}),
+            },
           },
         });
       if (sendError) {
@@ -133,7 +137,7 @@ export function useLoginForm(options: UseLoginFormOptions) {
       setError(m.auth_error_default_desc());
       return false;
     } finally {
-      resetTurnstile();
+      resetCaptcha();
     }
 
     setEmail(address);
@@ -189,7 +193,10 @@ export function useLoginForm(options: UseLoginFormOptions) {
           email: data.email,
           password: data.password,
           fetchOptions: {
-            headers: { "X-Turnstile-Token": turnstileToken || "" },
+            headers: {
+              "X-Captcha-Token": captchaToken || "",
+              ...(slideToken ? { "X-Slide-Token": slideToken } : {}),
+            },
           },
         });
       if (signInError) {
@@ -208,7 +215,7 @@ export function useLoginForm(options: UseLoginFormOptions) {
       setError(m.auth_error_default_desc());
       return;
     } finally {
-      resetTurnstile();
+      resetCaptcha();
     }
 
     finish();

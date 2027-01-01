@@ -1,7 +1,7 @@
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { useTurnstile } from "@/components/common/turnstile";
+import { useCaptcha } from "@/components/common/captcha";
 import { m } from "@/paraglide/messages";
 import type { SubmitFriendLinkInput } from "../friend-links.schema";
 import { createSubmitFriendLinkSchema } from "../friend-links.schema";
@@ -14,10 +14,10 @@ export function useFriendLinkSubmitForm(
   const { submit, isSubmitting } = useFriendLinks();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const {
-    isPending: turnstilePending,
-    reset: resetTurnstile,
-    turnstileProps,
-  } = useTurnstile("friend-link");
+    isPending: captchaPending,
+    reset: resetCaptcha,
+    captchaProps,
+  } = useCaptcha("friend-link");
   const form = useForm<SubmitFriendLinkInput>({
     resolver: standardSchemaResolver(createSubmitFriendLinkSchema()),
     defaultValues: initial ?? {
@@ -47,7 +47,7 @@ export function useFriendLinkSubmitForm(
               : m.friend_apply_failed(),
       );
     } finally {
-      resetTurnstile();
+      resetCaptcha();
     }
   };
   return {
@@ -55,8 +55,8 @@ export function useFriendLinkSubmitForm(
     errors: form.formState.errors,
     handleSubmit: form.handleSubmit(handleSubmit),
     isSubmitting: isSubmitting || form.formState.isSubmitting,
-    turnstilePending,
-    turnstileProps,
+    captchaPending,
+    captchaProps,
     submitError,
     logoUrl: form.watch("logoUrl") || "",
   };

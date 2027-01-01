@@ -8,7 +8,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useRef, useState, type ComponentProps } from "react";
-import { Turnstile } from "@/components/common/turnstile";
+import { Captcha } from "@/components/common/captcha";
 import { Button, buttonClass } from "@/components/ui/button";
 import DropdownMenu from "@/components/ui/dropdown-menu";
 import { FormField } from "@/components/ui/form-field";
@@ -263,7 +263,7 @@ function ApplicationForm({
         </FormField>
       </fieldset>
       <div className="friend-application-verification">
-        <Turnstile {...form.turnstileProps} />
+        <Captcha {...form.captchaProps} />
       </div>
       {form.submitError && (
         <StatusText error className="friend-application-error">
@@ -281,7 +281,7 @@ function ApplicationForm({
           variant="primary"
           size="lg"
           className="friend-application-submit"
-          disabled={form.turnstilePending}
+          disabled={form.captchaPending}
           loading={form.isSubmitting}
         >
           {form.isSubmitting

@@ -19,9 +19,9 @@ interface LoginPageProps {
   /** Set when an OAuth sign-in came back refused for a banned account. */
   banMessage?: string | null;
   isEmailConfigured: boolean;
-  loginForm: ReturnType<typeof useLoginForm> & { turnstilePending: boolean };
+  loginForm: ReturnType<typeof useLoginForm> & { captchaPending: boolean };
   socialLogin: ReturnType<typeof useSocialLogin>;
-  turnstileElement: ReactNode;
+  captchaElement: ReactNode;
 }
 
 export function LoginPage({
@@ -29,7 +29,7 @@ export function LoginPage({
   isEmailConfigured,
   loginForm,
   socialLogin,
-  turnstileElement,
+  captchaElement,
 }: LoginPageProps) {
   const {
     step,
@@ -40,7 +40,7 @@ export function LoginPage({
     isSubmitting,
     isResending,
     resendSecondsLeft,
-    turnstilePending,
+    captchaPending,
   } = loginForm;
   const busy = isSubmitting || signedIn || socialLogin.isLoading || isResending;
   const heading =
@@ -196,7 +196,7 @@ export function LoginPage({
                 {error}
               </Callout>
             )}
-            <div className="auth-verification">{turnstileElement}</div>
+            <div className="auth-verification">{captchaElement}</div>
             {step === "email" ? (
               <>
                 <Button
@@ -204,7 +204,7 @@ export function LoginPage({
                   variant="primary"
                   size="lg"
                   className="auth-action"
-                  disabled={busy || turnstilePending}
+                  disabled={busy || captchaPending}
                   loading={isSubmitting}
                 >
                   {method === "password"
@@ -245,7 +245,7 @@ export function LoginPage({
                   <Button
                     variant="text"
                     onClick={loginForm.resend}
-                    disabled={busy || turnstilePending || resendSecondsLeft > 0}
+                    disabled={busy || captchaPending || resendSecondsLeft > 0}
                     loading={isResending}
                   >
                     {resendSecondsLeft > 0

@@ -199,7 +199,7 @@ describe("errors declared by tag, category and media operations", () => {
   });
 });
 
-describe("rate limit and Turnstile errors", () => {
+describe("rate limit and Captcha errors", () => {
   const adminOperations = Object.entries(doc.paths)
     .filter(([path]) => path.startsWith("/admin/"))
     .flatMap(([path, methods]) =>
@@ -214,7 +214,7 @@ describe("rate limit and Turnstile errors", () => {
     const declaring = adminOperations
       .filter(([method, path]) =>
         declaredErrors(method, path).some((error) =>
-          /RATE_LIMITED|TURNSTILE_FAILED/.test(error),
+          /RATE_LIMITED|CAPTCHA_FAILED/.test(error),
         ),
       )
       .map(([method, path]) => `${method.toUpperCase()} ${path}`);
@@ -223,19 +223,19 @@ describe("rate limit and Turnstile errors", () => {
 
   it("is declared by the public operations that run the middleware", () => {
     expect(declaredErrors("post", "/posts/{postId}/comments")).toEqual(
-      expect.arrayContaining(["400 TURNSTILE_FAILED", "429 RATE_LIMITED"]),
+      expect.arrayContaining(["400 CAPTCHA_FAILED", "429 RATE_LIMITED"]),
     );
     expect(declaredErrors("post", "/moments/{momentId}/comments")).toEqual(
-      expect.arrayContaining(["400 TURNSTILE_FAILED", "429 RATE_LIMITED"]),
+      expect.arrayContaining(["400 CAPTCHA_FAILED", "429 RATE_LIMITED"]),
     );
     expect(declaredErrors("delete", "/comments/{id}")).toContain(
       "429 RATE_LIMITED",
     );
     expect(declaredErrors("delete", "/comments/{id}")).not.toContain(
-      "400 TURNSTILE_FAILED",
+      "400 CAPTCHA_FAILED",
     );
     expect(declaredErrors("post", "/friend-links")).toEqual(
-      expect.arrayContaining(["400 TURNSTILE_FAILED", "429 RATE_LIMITED"]),
+      expect.arrayContaining(["400 CAPTCHA_FAILED", "429 RATE_LIMITED"]),
     );
   });
 

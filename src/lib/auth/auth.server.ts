@@ -189,7 +189,7 @@ export function getAuth({ db, env }: { db: DB; env: Env }) {
             },
             // Password guesses against one account, across every IP. The
             // budget is generous so an attacker cannot easily lock the owner
-            // out of password sign-in; Turnstile and the per-IP limits in
+            // out of password sign-in; Captcha and the per-IP limits in
             // handleAuthRequest carry the rest.
             "/sign-in/email": { scope: "password-sign-in", capacity: 20 },
             // Reset mail is sent only when the email exists, but the answer

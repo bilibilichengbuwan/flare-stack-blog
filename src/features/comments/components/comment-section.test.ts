@@ -58,7 +58,67 @@ const boundary = vi.hoisted(() => ({
   },
   listeners: new Set<() => void>(),
   toastError: vi.fn(),
+  captchaChallenges: new Map<
+    string,
+    { container: HTMLElement; verify: () => void }
+  >(),
+  captchaNext: 0,
+  captchaMax: 0,
+  captchaResets: 0,
 }));
+
+vi.mock("@/components/common/captcha", async () => {
+  const { createElement, useEffect, useState } = await import("react");
+  return {
+    useCaptcha: (action: string) => {
+      const [token, setToken] = useState<string | null>(null);
+      const [resetSignal, setResetSignal] = useState(0);
+      return {
+        isPending: !token,
+        token,
+        slideToken: null,
+        reset: () => {
+          boundary.captchaResets++;
+          setToken(null);
+          setResetSignal((value: number) => value + 1);
+        },
+        captchaProps: {
+          action,
+          enabled: true,
+          slideRequired: false,
+          resetSignal,
+          onVerify: (next: string) => setToken(next),
+          onSlideVerify: () => undefined,
+          onExpire: () => setToken(null),
+        },
+      };
+    },
+    Captcha: (props: {
+      resetSignal: number;
+      onVerify: (token: string) => void;
+    }) => {
+      useEffect(() => {
+        const id = `challenge-${++boundary.captchaNext}`;
+        const container = document.createElement("div");
+        boundary.captchaChallenges.set(id, {
+          container,
+          verify: () => props.onVerify(`token-${id}`),
+        });
+        boundary.captchaMax = Math.max(
+          boundary.captchaMax,
+          boundary.captchaChallenges.size,
+        );
+        return () => {
+          boundary.captchaChallenges.delete(id);
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [props.resetSignal]);
+      return createElement("div", { "data-captcha": true });
+    },
+    getCaptchaToken: () => null,
+    getSlideToken: () => null,
+  };
+});
 
 vi.mock("@/lib/toast", () => ({
   toast: {
@@ -120,13 +180,7 @@ const thread: RootCommentWithReplyCount = {
   ],
 };
 let queryClient: QueryClient;
-const challenges = new Map<
-  string,
-  { container: HTMLElement; verify: () => void }
->();
-let maxChallenges = 0;
-let nextChallenge = 0;
-const resetChallenge = vi.fn();
+const challenges = boundary.captchaChallenges;
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -147,23 +201,9 @@ beforeEach(() => {
     defaultOptions: { queries: { retry: false } },
   });
   challenges.clear();
-  maxChallenges = 0;
-  nextChallenge = 0;
-  vi.stubEnv("VITE_TURNSTILE_SITE_KEY", "test-site-key");
-  vi.stubGlobal("turnstile", {
-    render(container: HTMLElement, options: Record<string, unknown>) {
-      const id = `challenge-${++nextChallenge}`;
-      challenges.set(id, {
-        container,
-        verify: () =>
-          (options.callback as (token: string) => void)(`token-${id}`),
-      });
-      maxChallenges = Math.max(maxChallenges, challenges.size);
-      return id;
-    },
-    remove: (id: string) => challenges.delete(id),
-    reset: resetChallenge,
-  });
+  boundary.captchaMax = 0;
+  boundary.captchaNext = 0;
+  boundary.captchaResets = 0;
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: false,
     media: query,
@@ -263,7 +303,7 @@ async function expectDraft(value: string) {
     expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe(value);
     expect(challenges.size).toBe(1);
   });
-  expect(maxChallenges).toBe(1);
+  expect(boundary.captchaMax).toBe(1);
   for (const inactive of document.querySelectorAll<HTMLTextAreaElement>(
     "[inert] textarea",
   )) {
@@ -380,7 +420,7 @@ it("keeps a failed reply editable with its original draft and requires fresh ver
       name: m.comments_editor_submit_reply(),
     }).disabled,
   ).toBe(true);
-  expect(resetChallenge).toHaveBeenCalledOnce();
+  expect(boundary.captchaResets).toBe(1);
   expect(boundary.client.comments.create).toHaveBeenCalledExactlyOnceWith({
     postId: 1,
     content: "Reply with spacing",
@@ -446,7 +486,7 @@ it("waits for refreshed comments before completing a reply and only clears the s
   expect(screen.getByRole("textbox").getAttribute("aria-label")).toBe(
     m.comments_item_reply_to({ name: "Alice" }),
   );
-  expect(resetChallenge).not.toHaveBeenCalled();
+  expect(boundary.captchaResets).toBe(0);
 
   await act(async () => {
     finishRefresh({

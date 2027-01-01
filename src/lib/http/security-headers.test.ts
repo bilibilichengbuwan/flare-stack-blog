@@ -27,7 +27,8 @@ describe("applySecurityHeaders", () => {
       "Content-Security-Policy-Report-Only",
     );
     expect(reportOnly).toContain("default-src 'self'");
-    expect(reportOnly).toContain("https://challenges.cloudflare.com");
+    expect(reportOnly).not.toContain("challenges.cloudflare.com");
+    expect(reportOnly).toContain("'wasm-unsafe-eval'");
     expect(reportOnly).toContain("frame-ancestors 'self'");
   });
 

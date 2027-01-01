@@ -13,10 +13,14 @@ function createBrowserORPCClient(): AppORPCClient {
     url: `${window.location.origin}/api`,
     interceptors: [async (options) => reviveQueryDates(await options.next())],
     headers: async () => {
-      const { getTurnstileToken } =
-        await import("@/components/common/turnstile");
-      const token = getTurnstileToken();
-      return token ? { "X-Turnstile-Token": token } : {};
+      const { getCaptchaToken, getSlideToken } =
+        await import("@/components/common/captcha");
+      const token = getCaptchaToken();
+      const slideToken = getSlideToken();
+      return {
+        ...(token ? { "X-Captcha-Token": token } : {}),
+        ...(slideToken ? { "X-Slide-Token": slideToken } : {}),
+      };
     },
   });
 

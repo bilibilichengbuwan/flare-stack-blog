@@ -32,7 +32,7 @@ ENVIRONMENT=prod
 # 其他地址用它下面的 /api。需要别的地址时再配。
 # UMAMI_API_URL=https://stats.example.com/api
 
-# --- 可选：Turnstile ---
-# 还需要构建时变量 VITE_TURNSTILE_SITE_KEY。
-# 测试 key：https://developers.cloudflare.com/turnstile/troubleshooting/testing/
-# TURNSTILE_SECRET_KEY=your-turnstile-secret-key
+# --- 人机验证 Cap（自托管，生产必填）---
+# 32 字节以上随机字符串，作为 Worker Secret 设置；无构建时变量。
+# 紧急开关 CAP_ENFORCE=off 可临时关闭验证（会打日志），上线顺序见 src/lib/captcha.ts。
+# CAP_SECRET=replace-with-32-plus-random-bytes

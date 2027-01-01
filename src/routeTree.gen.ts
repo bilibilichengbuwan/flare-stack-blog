@@ -61,6 +61,9 @@ import { Route as ApiSplatRouteImport } from './routes/api.$'
 import { Route as ApiAuthRouteImport } from './routes/api.auth'
 import { Route as ApiSendRouteImport } from './routes/api.send'
 import { Route as ApiStatusRouteImport } from './routes/api.status'
+import { Route as CapChallengeRouteImport } from './routes/cap.challenge'
+import { Route as CapRedeemRouteImport } from './routes/cap.redeem'
+import { Route as CapRiskRouteImport } from './routes/cap.risk'
 import { Route as ImagesSplatRouteImport } from './routes/images.$'
 import { Route as MomentsAtomDotxmlRouteImport } from './routes/moments.atom[.]xml'
 import { Route as MomentsFeedDotjsonRouteImport } from './routes/moments.feed[.]json'
@@ -113,6 +116,8 @@ import { Route as ApiOauthTokenRouteImport } from './routes/api.oauth.token'
 import { Route as ApiOauthUserinfoRouteImport } from './routes/api.oauth.userinfo'
 import { Route as ApiShopSplatRouteImport } from './routes/api.shop.$'
 import { Route as ApiSslSplatRouteImport } from './routes/api.ssl.$'
+import { Route as CapSlideChallengeRouteImport } from './routes/cap.slide.challenge'
+import { Route as CapSlideVerifyRouteImport } from './routes/cap.slide.verify'
 import { Route as PlayUSlugRouteImport } from './routes/play.u.$slug'
 import { Route as V1ChatCompletionsRouteImport } from './routes/v1.chat.completions'
 import { Route as AdminPostsEditIdRouteRouteImport } from './routes/admin/posts/edit.$id/route'
@@ -379,6 +384,21 @@ const ApiStatusRoute = ApiStatusRouteImport.update({
   path: '/api/status',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CapChallengeRoute = CapChallengeRouteImport.update({
+  id: '/cap/challenge',
+  path: '/cap/challenge',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CapRedeemRoute = CapRedeemRouteImport.update({
+  id: '/cap/redeem',
+  path: '/cap/redeem',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CapRiskRoute = CapRiskRouteImport.update({
+  id: '/cap/risk',
+  path: '/cap/risk',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ImagesSplatRoute = ImagesSplatRouteImport.update({
   id: '/images/$',
   path: '/images/$',
@@ -643,6 +663,16 @@ const ApiSslSplatRoute = ApiSslSplatRouteImport.update({
   path: '/api/ssl/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CapSlideChallengeRoute = CapSlideChallengeRouteImport.update({
+  id: '/cap/slide/challenge',
+  path: '/cap/slide/challenge',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CapSlideVerifyRoute = CapSlideVerifyRouteImport.update({
+  id: '/cap/slide/verify',
+  path: '/cap/slide/verify',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PlayUSlugRoute = PlayUSlugRouteImport.update({
   id: '/play/u/$slug',
   path: '/play/u/$slug',
@@ -734,6 +764,9 @@ export interface FileRoutesByFullPath {
   '/api/auth': typeof ApiAuthRouteWithChildren
   '/api/send': typeof ApiSendRoute
   '/api/status': typeof ApiStatusRoute
+  '/cap/challenge': typeof CapChallengeRoute
+  '/cap/redeem': typeof CapRedeemRoute
+  '/cap/risk': typeof CapRiskRoute
   '/images/$': typeof ImagesSplatRoute
   '/moments/atom.xml': typeof MomentsAtomDotxmlRoute
   '/moments/feed.json': typeof MomentsFeedDotjsonRoute
@@ -781,6 +814,8 @@ export interface FileRoutesByFullPath {
   '/api/oauth/userinfo': typeof ApiOauthUserinfoRoute
   '/api/shop/$': typeof ApiShopSplatRoute
   '/api/ssl/$': typeof ApiSslSplatRoute
+  '/cap/slide/challenge': typeof CapSlideChallengeRoute
+  '/cap/slide/verify': typeof CapSlideVerifyRoute
   '/play/u/$slug': typeof PlayUSlugRoute
   '/v1/chat/completions': typeof V1ChatCompletionsRoute
   '/moments/': typeof PublicMomentsIndexRoute
@@ -841,6 +876,9 @@ export interface FileRoutesByTo {
   '/api/auth': typeof ApiAuthRouteWithChildren
   '/api/send': typeof ApiSendRoute
   '/api/status': typeof ApiStatusRoute
+  '/cap/challenge': typeof CapChallengeRoute
+  '/cap/redeem': typeof CapRedeemRoute
+  '/cap/risk': typeof CapRiskRoute
   '/images/$': typeof ImagesSplatRoute
   '/moments/atom.xml': typeof MomentsAtomDotxmlRoute
   '/moments/feed.json': typeof MomentsFeedDotjsonRoute
@@ -888,6 +926,8 @@ export interface FileRoutesByTo {
   '/api/oauth/userinfo': typeof ApiOauthUserinfoRoute
   '/api/shop/$': typeof ApiShopSplatRoute
   '/api/ssl/$': typeof ApiSslSplatRoute
+  '/cap/slide/challenge': typeof CapSlideChallengeRoute
+  '/cap/slide/verify': typeof CapSlideVerifyRoute
   '/play/u/$slug': typeof PlayUSlugRoute
   '/v1/chat/completions': typeof V1ChatCompletionsRoute
   '/moments': typeof PublicMomentsIndexRoute
@@ -954,6 +994,9 @@ export interface FileRoutesById {
   '/api/auth': typeof ApiAuthRouteWithChildren
   '/api/send': typeof ApiSendRoute
   '/api/status': typeof ApiStatusRoute
+  '/cap/challenge': typeof CapChallengeRoute
+  '/cap/redeem': typeof CapRedeemRoute
+  '/cap/risk': typeof CapRiskRoute
   '/images/$': typeof ImagesSplatRoute
   '/moments/atom.xml': typeof MomentsAtomDotxmlRoute
   '/moments/feed.json': typeof MomentsFeedDotjsonRoute
@@ -1002,6 +1045,8 @@ export interface FileRoutesById {
   '/api/oauth/userinfo': typeof ApiOauthUserinfoRoute
   '/api/shop/$': typeof ApiShopSplatRoute
   '/api/ssl/$': typeof ApiSslSplatRoute
+  '/cap/slide/challenge': typeof CapSlideChallengeRoute
+  '/cap/slide/verify': typeof CapSlideVerifyRoute
   '/play/u/$slug': typeof PlayUSlugRoute
   '/v1/chat/completions': typeof V1ChatCompletionsRoute
   '/_public/moments/': typeof PublicMomentsIndexRoute
@@ -1068,6 +1113,9 @@ export interface FileRouteTypes {
     | '/api/auth'
     | '/api/send'
     | '/api/status'
+    | '/cap/challenge'
+    | '/cap/redeem'
+    | '/cap/risk'
     | '/images/$'
     | '/moments/atom.xml'
     | '/moments/feed.json'
@@ -1115,6 +1163,8 @@ export interface FileRouteTypes {
     | '/api/oauth/userinfo'
     | '/api/shop/$'
     | '/api/ssl/$'
+    | '/cap/slide/challenge'
+    | '/cap/slide/verify'
     | '/play/u/$slug'
     | '/v1/chat/completions'
     | '/moments/'
@@ -1175,6 +1225,9 @@ export interface FileRouteTypes {
     | '/api/auth'
     | '/api/send'
     | '/api/status'
+    | '/cap/challenge'
+    | '/cap/redeem'
+    | '/cap/risk'
     | '/images/$'
     | '/moments/atom.xml'
     | '/moments/feed.json'
@@ -1222,6 +1275,8 @@ export interface FileRouteTypes {
     | '/api/oauth/userinfo'
     | '/api/shop/$'
     | '/api/ssl/$'
+    | '/cap/slide/challenge'
+    | '/cap/slide/verify'
     | '/play/u/$slug'
     | '/v1/chat/completions'
     | '/moments'
@@ -1287,6 +1342,9 @@ export interface FileRouteTypes {
     | '/api/auth'
     | '/api/send'
     | '/api/status'
+    | '/cap/challenge'
+    | '/cap/redeem'
+    | '/cap/risk'
     | '/images/$'
     | '/moments/atom.xml'
     | '/moments/feed.json'
@@ -1335,6 +1393,8 @@ export interface FileRouteTypes {
     | '/api/oauth/userinfo'
     | '/api/shop/$'
     | '/api/ssl/$'
+    | '/cap/slide/challenge'
+    | '/cap/slide/verify'
     | '/play/u/$slug'
     | '/v1/chat/completions'
     | '/_public/moments/'
@@ -1367,6 +1427,9 @@ export interface RootRouteChildren {
   ApiAuthRoute: typeof ApiAuthRouteWithChildren
   ApiSendRoute: typeof ApiSendRoute
   ApiStatusRoute: typeof ApiStatusRoute
+  CapChallengeRoute: typeof CapChallengeRoute
+  CapRedeemRoute: typeof CapRedeemRoute
+  CapRiskRoute: typeof CapRiskRoute
   ImagesSplatRoute: typeof ImagesSplatRoute
   MomentsAtomDotxmlRoute: typeof MomentsAtomDotxmlRoute
   MomentsFeedDotjsonRoute: typeof MomentsFeedDotjsonRoute
@@ -1392,6 +1455,8 @@ export interface RootRouteChildren {
   ApiOauthUserinfoRoute: typeof ApiOauthUserinfoRoute
   ApiShopSplatRoute: typeof ApiShopSplatRoute
   ApiSslSplatRoute: typeof ApiSslSplatRoute
+  CapSlideChallengeRoute: typeof CapSlideChallengeRoute
+  CapSlideVerifyRoute: typeof CapSlideVerifyRoute
   PlayUSlugRoute: typeof PlayUSlugRoute
   V1ChatCompletionsRoute: typeof V1ChatCompletionsRoute
 }
@@ -1762,6 +1827,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStatusRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/cap/challenge': {
+      id: '/cap/challenge'
+      path: '/cap/challenge'
+      fullPath: '/cap/challenge'
+      preLoaderRoute: typeof CapChallengeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cap/redeem': {
+      id: '/cap/redeem'
+      path: '/cap/redeem'
+      fullPath: '/cap/redeem'
+      preLoaderRoute: typeof CapRedeemRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cap/risk': {
+      id: '/cap/risk'
+      path: '/cap/risk'
+      fullPath: '/cap/risk'
+      preLoaderRoute: typeof CapRiskRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/images/$': {
       id: '/images/$'
       path: '/images/$'
@@ -2126,6 +2212,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSslSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/cap/slide/challenge': {
+      id: '/cap/slide/challenge'
+      path: '/cap/slide/challenge'
+      fullPath: '/cap/slide/challenge'
+      preLoaderRoute: typeof CapSlideChallengeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cap/slide/verify': {
+      id: '/cap/slide/verify'
+      path: '/cap/slide/verify'
+      fullPath: '/cap/slide/verify'
+      preLoaderRoute: typeof CapSlideVerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/play/u/$slug': {
       id: '/play/u/$slug'
       path: '/play/u/$slug'
@@ -2450,6 +2550,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthRoute: ApiAuthRouteWithChildren,
   ApiSendRoute: ApiSendRoute,
   ApiStatusRoute: ApiStatusRoute,
+  CapChallengeRoute: CapChallengeRoute,
+  CapRedeemRoute: CapRedeemRoute,
+  CapRiskRoute: CapRiskRoute,
   ImagesSplatRoute: ImagesSplatRoute,
   MomentsAtomDotxmlRoute: MomentsAtomDotxmlRoute,
   MomentsFeedDotjsonRoute: MomentsFeedDotjsonRoute,
@@ -2475,6 +2578,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOauthUserinfoRoute: ApiOauthUserinfoRoute,
   ApiShopSplatRoute: ApiShopSplatRoute,
   ApiSslSplatRoute: ApiSslSplatRoute,
+  CapSlideChallengeRoute: CapSlideChallengeRoute,
+  CapSlideVerifyRoute: CapSlideVerifyRoute,
   PlayUSlugRoute: PlayUSlugRoute,
   V1ChatCompletionsRoute: V1ChatCompletionsRoute,
 }

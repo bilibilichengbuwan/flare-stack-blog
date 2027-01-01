@@ -3,8 +3,8 @@ import { m } from "@/paraglide/messages";
 
 const CUSTOM_AUTH_ERROR_CODES = [
   "RATE_LIMITED",
-  "TURNSTILE_MISSING_TOKEN",
-  "TURNSTILE_VERIFICATION_FAILED",
+  "CAPTCHA_MISSING_TOKEN",
+  "CAPTCHA_VERIFICATION_FAILED",
 ] as const;
 
 type CustomAuthErrorCode = (typeof CUSTOM_AUTH_ERROR_CODES)[number];
@@ -54,9 +54,9 @@ function getCustomAuthErrorMessage(
   if (!code || !isCustomAuthErrorCode(code)) return undefined;
 
   switch (code) {
-    case "TURNSTILE_MISSING_TOKEN":
-    case "TURNSTILE_VERIFICATION_FAILED":
-      return m.turnstile_error_failed_desc();
+    case "CAPTCHA_MISSING_TOKEN":
+    case "CAPTCHA_VERIFICATION_FAILED":
+      return m.captcha_error_failed_desc();
     case "RATE_LIMITED": {
       const seconds =
         typeof error?.retryAfterMs === "number"

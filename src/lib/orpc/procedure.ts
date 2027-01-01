@@ -4,9 +4,9 @@ import { z } from "zod";
 import { sendsApiKey } from "@/lib/auth/api-key-guard";
 import type { RateLimitOptions } from "@/lib/do/rate-limiter";
 import { getRateLimiter } from "@/lib/do/rate-limiter-binding";
-import { serverEnv } from "@/lib/env/server.env";
 import { rateLimitKeyFromIp } from "@/lib/http/rate-limit-key";
-import { turnstileGate, verifyTurnstileToken } from "@/lib/turnstile";
+import { captchaGate, verifyCapToken, verifySlideToken } from "@/lib/captcha";
+import { headersAreDatacenter } from "@/lib/http/request-network";
 import type { ApiContext, AuthedApiContext } from "./context";
 
 /**
@@ -50,7 +50,7 @@ async function readSession(context: ApiContext, authoritative = false) {
 }
 
 /**
- * Only an operation that runs `withRateLimit` or `turnstileMiddleware` can
+ * Only an operation that runs `withRateLimit` or `captchaMiddleware` can
  * answer these, so it declares them itself with `.errors(...)` before `.use`;
  * the middleware is typed to need the declaration.
  */
@@ -62,10 +62,10 @@ export const rateLimitErrors = {
   },
 } as const;
 
-export const turnstileErrors = {
-  TURNSTILE_FAILED: {
+export const captchaErrors = {
+  CAPTCHA_FAILED: {
     status: 400,
-    message: "Turnstile verification failed.",
+    message: "Captcha verification failed.",
     data: z.object({
       detail: z.enum(["MISSING_TOKEN", "VERIFY_FAILED"]).optional(),
     }),
@@ -205,17 +205,17 @@ export function withRateLimit(options: RateLimitOptions & { key?: string }) {
     });
 }
 
-function turnstile(options: { unlessAdmin?: boolean } = {}) {
+function captcha(scope: string, options: { unlessAdmin?: boolean } = {}) {
   return os
     .$context<ApiContext>()
-    .errors(turnstileErrors)
+    .errors(captchaErrors)
     .middleware(async ({ context, errors, next }) => {
-      const gate = turnstileGate(context.env);
+      const gate = captchaGate(context.env);
       if (gate.mode === "off") return next();
       if (gate.mode === "misconfigured") {
         // Production without a secret fails closed; the cause is logged
         // by the gate, the client only sees a failed check.
-        throw errors.TURNSTILE_FAILED({
+        throw errors.CAPTCHA_FAILED({
           data: { detail: "VERIFY_FAILED" },
         });
       }
@@ -227,37 +227,42 @@ function turnstile(options: { unlessAdmin?: boolean } = {}) {
         if (session?.user.role === "admin") return next();
       }
 
-      const token = context.headers.get("X-Turnstile-Token");
+      const token = context.headers.get("X-Captcha-Token");
       if (!token) {
-        throw errors.TURNSTILE_FAILED({
+        throw errors.CAPTCHA_FAILED({
           data: { detail: "MISSING_TOKEN" },
         });
       }
 
-      const result = await verifyTurnstileToken({
-        secretKey: gate.secretKey,
-        token,
-        remoteIp: context.headers.get("cf-connecting-ip"),
-        expectedHostnames: [
-          context.headers.get("host")?.split(":")[0],
-          serverEnv(context.env).DOMAIN,
-        ],
-      });
-      if (!result.success) {
-        throw errors.TURNSTILE_FAILED({
+      if (!(await verifyCapToken(context.env, token, scope))) {
+        throw errors.CAPTCHA_FAILED({
           data: { detail: "VERIFY_FAILED" },
         });
+      }
+
+      // Datacenter / proxy-exit networks also solve the slider.
+      if (headersAreDatacenter(context.headers)) {
+        const slideToken = context.headers.get("X-Slide-Token");
+        if (
+          !slideToken ||
+          !(await verifySlideToken(context.env, slideToken, scope))
+        ) {
+          throw errors.CAPTCHA_FAILED({
+            data: { detail: "VERIFY_FAILED" },
+          });
+        }
       }
 
       return next();
     });
 }
 
-/** The caller proves it is a person, wherever Turnstile is configured. */
-export const turnstileMiddleware = turnstile();
+/** The caller proves it is a person, wherever captcha is configured. */
+export const captchaMiddleware = (scope: string) => captcha(scope);
 
 /**
- * As `turnstileMiddleware`, for an operation Users and the Admin both call:
+ * As `captchaMiddleware`, for an operation Users and the Admin both call:
  * an Admin is signed in and runs the site, so they are not challenged.
  */
-export const turnstileUnlessAdmin = turnstile({ unlessAdmin: true });
+export const captchaUnlessAdmin = (scope: string) =>
+  captcha(scope, { unlessAdmin: true });

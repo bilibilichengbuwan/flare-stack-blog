@@ -291,7 +291,7 @@
   "login_validation_invalid_email": "Please enter a valid email address",
   "login_validation_code": "Enter the 6-digit code from the email",
   "login_validation_password": "Enter your password",
-  "turnstile_error_failed_desc": "Please complete the security check before trying again.",
+  "captcha_error_failed_desc": "Please complete the security check before trying again.",
   "request_error_unauthenticated_title": "Sign In Required",
   "request_error_unauthenticated_desc": "Please sign in to continue.",
   "request_error_permission_denied_title": "Permission Denied",
@@ -305,9 +305,9 @@
       }
     }
   ],
-  "request_error_turnstile_failed_title": "Security Check Failed",
-  "request_error_turnstile_failed_desc": "Security verification failed. Please refresh the page and try again.",
-  "request_error_turnstile_missing_token_desc": "Please complete the security check before trying again.",
+  "request_error_captcha_failed_title": "Security Check Failed",
+  "request_error_captcha_failed_desc": "Security verification failed. Please refresh the page and try again.",
+  "request_error_captcha_missing_token_desc": "Please complete the security check before trying again.",
   "login_toast_success": "Welcome back",
   "unsubscribe_title": "Unsubscribe from Email Notifications",
   "unsubscribe_invalid_title": "Invalid Unsubscribe Link",
@@ -320,7 +320,7 @@
   "unsubscribe_back_home": "Back to Home",
   "comments_join_discussion": "Sign in to join the discussion",
   "comments_login": "Sign In",
-  "comments_turnstile_required": "Please complete the security check first",
+  "comments_captcha_required": "Please complete the security check first",
   "comments_load_more": "Load more comments",
   "comments_loading": "Loading...",
   "comments_locating": "Locating comment...",
@@ -1945,5 +1945,12 @@
   "portal_wall_game_text": "How far you get is up to you.",
   "portal_wall_shop_text": "Windows desktop styling guide, auto-delivered.",
   "status_title": "Service status",
-  "status_desc": "Live status of chengbuwan blog services"
+  "status_desc": "Live status of chengbuwan blog services",
+  "captcha_initial": "Verify you're human",
+  "captcha_verifying": "Verifying…",
+  "captcha_solved": "Verified",
+  "captcha_error": "Verification failed, try again",
+  "captcha_slide_label": "Extra check for this network: drag the thumb onto the dashed circle",
+  "captcha_slide_error": "Not quite aligned, drag again",
+  "captcha_slide_done": "Slider verified"
 }

@@ -979,7 +979,7 @@ export async function handleShop(
   const action = url.pathname.replace(/^\/api\/shop\/?/, "");
   try {
     if (action === "products" && request.method === "GET")
-      return handleProducts(request, env);
+      return await handleProducts(request, env);
     if (action.startsWith("product/") && request.method === "GET")
       return handleProduct(env, decodeURIComponent(action.slice(8)));
     if (action === "order" && request.method === "POST")
@@ -995,6 +995,6 @@ export async function handleShop(
     console.log(
       `shop ${action} failed err=${error instanceof Error ? error.message : "unknown"}`,
     );
-    return fail("服务暂时不可用，稍后再试。", 503);
+    return json({ error: "服务暂时不可用，稍后再试。", detail: error instanceof Error ? error.message.slice(0,300) : "unknown" }, 503);
   }
 }

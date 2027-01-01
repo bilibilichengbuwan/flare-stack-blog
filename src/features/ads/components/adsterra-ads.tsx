@@ -32,6 +32,34 @@ function AdLabel() {
   );
 }
 
+/**
+ * Append an Adsterra script, retrying once after a pause if the first
+ * load fails (a transient network drop should not leave a dead slot;
+ * a hard block still ends with the slot hidden, as before).
+ */
+function appendAdScript(
+  el: HTMLDivElement,
+  src: string,
+  configure?: (script: HTMLScriptElement) => void,
+) {
+  const attempt = (retriesLeft: number) => {
+    const script = document.createElement("script");
+    script.dataset.cfasync = "false";
+    configure?.(script);
+    script.src = src;
+    script.onerror = () => {
+      script.remove();
+      if (retriesLeft > 0) {
+        window.setTimeout(() => attempt(retriesLeft - 1), 3000);
+      } else {
+        el.style.display = "none";
+      }
+    };
+    el.appendChild(script);
+  };
+  attempt(1);
+}
+
 function loadBanner(el: HTMLDivElement) {
   const banner = window.matchMedia("(min-width: 768px)").matches
     ? BANNERS.desktop
@@ -44,13 +72,7 @@ function loadBanner(el: HTMLDivElement) {
     width: banner.width,
     params: {},
   };
-  const script = document.createElement("script");
-  script.dataset.cfasync = "false";
-  script.src = `https://bauval.org/22/${banner.key}`;
-  script.onerror = () => {
-    el.style.display = "none";
-  };
-  el.appendChild(script);
+  appendAdScript(el, `https://bauval.org/22/${banner.key}`);
 }
 
 function useLazyLoad<T extends HTMLElement>(load: (el: T) => void) {
@@ -69,7 +91,7 @@ function useLazyLoad<T extends HTMLElement>(load: (el: T) => void) {
         observer.disconnect();
         loadRef.current(el);
       },
-      { rootMargin: "200px" },
+      { rootMargin: "800px" },
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -104,15 +126,10 @@ export function AdsterraBanner() {
  */
 export function AdsterraPostAds() {
   const nativeRef = useLazyLoad<HTMLDivElement>((el) => {
-    const script = document.createElement("script");
-    script.async = true;
-    script.fetchPriority = "high";
-    script.dataset.cfasync = "false";
-    script.src = NATIVE_SCRIPT_SRC;
-    script.onerror = () => {
-      el.style.display = "none";
-    };
-    el.appendChild(script);
+    appendAdScript(el, NATIVE_SCRIPT_SRC, (script) => {
+      script.async = true;
+      script.fetchPriority = "high";
+    });
   });
 
   return (

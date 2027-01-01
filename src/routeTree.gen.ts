@@ -116,8 +116,6 @@ import { Route as ApiOauthTokenRouteImport } from './routes/api.oauth.token'
 import { Route as ApiOauthUserinfoRouteImport } from './routes/api.oauth.userinfo'
 import { Route as ApiShopSplatRouteImport } from './routes/api.shop.$'
 import { Route as ApiSslSplatRouteImport } from './routes/api.ssl.$'
-import { Route as CapSlideChallengeRouteImport } from './routes/cap.slide.challenge'
-import { Route as CapSlideVerifyRouteImport } from './routes/cap.slide.verify'
 import { Route as PlayUSlugRouteImport } from './routes/play.u.$slug'
 import { Route as V1ChatCompletionsRouteImport } from './routes/v1.chat.completions'
 import { Route as AdminPostsEditIdRouteRouteImport } from './routes/admin/posts/edit.$id/route'
@@ -663,16 +661,6 @@ const ApiSslSplatRoute = ApiSslSplatRouteImport.update({
   path: '/api/ssl/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CapSlideChallengeRoute = CapSlideChallengeRouteImport.update({
-  id: '/cap/slide/challenge',
-  path: '/cap/slide/challenge',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CapSlideVerifyRoute = CapSlideVerifyRouteImport.update({
-  id: '/cap/slide/verify',
-  path: '/cap/slide/verify',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const PlayUSlugRoute = PlayUSlugRouteImport.update({
   id: '/play/u/$slug',
   path: '/play/u/$slug',
@@ -814,8 +802,6 @@ export interface FileRoutesByFullPath {
   '/api/oauth/userinfo': typeof ApiOauthUserinfoRoute
   '/api/shop/$': typeof ApiShopSplatRoute
   '/api/ssl/$': typeof ApiSslSplatRoute
-  '/cap/slide/challenge': typeof CapSlideChallengeRoute
-  '/cap/slide/verify': typeof CapSlideVerifyRoute
   '/play/u/$slug': typeof PlayUSlugRoute
   '/v1/chat/completions': typeof V1ChatCompletionsRoute
   '/moments/': typeof PublicMomentsIndexRoute
@@ -926,8 +912,6 @@ export interface FileRoutesByTo {
   '/api/oauth/userinfo': typeof ApiOauthUserinfoRoute
   '/api/shop/$': typeof ApiShopSplatRoute
   '/api/ssl/$': typeof ApiSslSplatRoute
-  '/cap/slide/challenge': typeof CapSlideChallengeRoute
-  '/cap/slide/verify': typeof CapSlideVerifyRoute
   '/play/u/$slug': typeof PlayUSlugRoute
   '/v1/chat/completions': typeof V1ChatCompletionsRoute
   '/moments': typeof PublicMomentsIndexRoute
@@ -1045,8 +1029,6 @@ export interface FileRoutesById {
   '/api/oauth/userinfo': typeof ApiOauthUserinfoRoute
   '/api/shop/$': typeof ApiShopSplatRoute
   '/api/ssl/$': typeof ApiSslSplatRoute
-  '/cap/slide/challenge': typeof CapSlideChallengeRoute
-  '/cap/slide/verify': typeof CapSlideVerifyRoute
   '/play/u/$slug': typeof PlayUSlugRoute
   '/v1/chat/completions': typeof V1ChatCompletionsRoute
   '/_public/moments/': typeof PublicMomentsIndexRoute
@@ -1163,8 +1145,6 @@ export interface FileRouteTypes {
     | '/api/oauth/userinfo'
     | '/api/shop/$'
     | '/api/ssl/$'
-    | '/cap/slide/challenge'
-    | '/cap/slide/verify'
     | '/play/u/$slug'
     | '/v1/chat/completions'
     | '/moments/'
@@ -1275,8 +1255,6 @@ export interface FileRouteTypes {
     | '/api/oauth/userinfo'
     | '/api/shop/$'
     | '/api/ssl/$'
-    | '/cap/slide/challenge'
-    | '/cap/slide/verify'
     | '/play/u/$slug'
     | '/v1/chat/completions'
     | '/moments'
@@ -1393,8 +1371,6 @@ export interface FileRouteTypes {
     | '/api/oauth/userinfo'
     | '/api/shop/$'
     | '/api/ssl/$'
-    | '/cap/slide/challenge'
-    | '/cap/slide/verify'
     | '/play/u/$slug'
     | '/v1/chat/completions'
     | '/_public/moments/'
@@ -1455,8 +1431,6 @@ export interface RootRouteChildren {
   ApiOauthUserinfoRoute: typeof ApiOauthUserinfoRoute
   ApiShopSplatRoute: typeof ApiShopSplatRoute
   ApiSslSplatRoute: typeof ApiSslSplatRoute
-  CapSlideChallengeRoute: typeof CapSlideChallengeRoute
-  CapSlideVerifyRoute: typeof CapSlideVerifyRoute
   PlayUSlugRoute: typeof PlayUSlugRoute
   V1ChatCompletionsRoute: typeof V1ChatCompletionsRoute
 }
@@ -2212,20 +2186,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSslSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/cap/slide/challenge': {
-      id: '/cap/slide/challenge'
-      path: '/cap/slide/challenge'
-      fullPath: '/cap/slide/challenge'
-      preLoaderRoute: typeof CapSlideChallengeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/cap/slide/verify': {
-      id: '/cap/slide/verify'
-      path: '/cap/slide/verify'
-      fullPath: '/cap/slide/verify'
-      preLoaderRoute: typeof CapSlideVerifyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/play/u/$slug': {
       id: '/play/u/$slug'
       path: '/play/u/$slug'
@@ -2578,8 +2538,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOauthUserinfoRoute: ApiOauthUserinfoRoute,
   ApiShopSplatRoute: ApiShopSplatRoute,
   ApiSslSplatRoute: ApiSslSplatRoute,
-  CapSlideChallengeRoute: CapSlideChallengeRoute,
-  CapSlideVerifyRoute: CapSlideVerifyRoute,
   PlayUSlugRoute: PlayUSlugRoute,
   V1ChatCompletionsRoute: V1ChatCompletionsRoute,
 }

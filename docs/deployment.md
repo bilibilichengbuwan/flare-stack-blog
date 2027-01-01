@@ -255,7 +255,7 @@ Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) =>
 
 | 功能 | 构建时变量 | 运行时变量 | 补充说明 |
 | --- | --- | --- | --- |
-| 人机验证（Cap 自托管） | 无 | `CAP_SECRET`（Secret，32 字节以上随机字符串） | 验证在 Worker 内完成，无第三方站点密钥；机房/代理 IP 额外出滑动验证。紧急开关 `CAP_ENFORCE=off`，上线顺序见 `src/lib/captcha.ts` |
+| 人机验证（Cap 自托管） | 无 | `CAP_SECRET`（Secret，32 字节以上随机字符串） | 验证在 Worker 内完成，无第三方站点密钥；一次通过可覆盖数次提交，不重复验证。紧急开关 `CAP_ENFORCE=off`，上线顺序见 `src/lib/captcha.ts` |
 | Umami 访问统计 | `VITE_UMAMI_WEBSITE_ID` | `UMAMI_WEBSITE_ID`、`UMAMI_SRC` | 两边 Website ID 填同一个，`UMAMI_SRC` 填服务地址，例如 `https://cloud.umami.is` |
 | Umami 文章热度同步 | 同上 | `UMAMI_API_KEY`；3.4.0 之前的自托管 Umami 使用 `UMAMI_USERNAME`、`UMAMI_PASSWORD` | Umami Cloud 和 3.4.0 及以上的自托管 Umami 都使用 API Key，自托管的在 Umami 的 **Settings → API keys** 中创建。API 地址按 `UMAMI_SRC` 判断：Umami Cloud 的地址使用 `https://api.umami.is/v1`，其他地址使用它下面的 `/api`，需要别的地址时再配置 `UMAMI_API_URL`。API Key 和密码设为 Secret，两种认证方式二选一；使用账号密码时，该账号不能开启两步验证，修改密码后这里要同步修改 |
 | 后台更新检查 | 无 | 无 | 无需配置：后台读取上游仓库的 `upgrades.json` 检查更新，取不到时读取 GitHub 发布页的跳转。旧版本使用的 `GITHUB_TOKEN` 已不再读取，留着没有影响，也可以从 Worker 的变量中删除 |

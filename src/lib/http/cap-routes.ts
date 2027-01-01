@@ -2,21 +2,15 @@ import {
   CAPTCHA_SCOPES,
   captchaGate,
   consumeCapNonce,
-  issueSlideChallenge,
   saveCapToken,
-  verifySlideSolution,
-  type SlideTrajectoryPoint,
 } from "@/lib/captcha";
 import { enforceIpRateLimit } from "./rate-limit";
-import { requestIsDatacenter } from "./request-network";
 
 /**
  * Same-origin Cap endpoints the widget talks to:
  * - POST /cap/challenge?action=<scope>[&wasm=0]
  * - POST /cap/redeem
- * - GET  /cap/risk?action=<scope>   (does this network need the slider?)
- * - POST /cap/slide/challenge       { action }
- * - POST /cap/slide/verify          { action, challenge, finalX, points }
+ * - GET  /cap/risk?action=<scope>   (is the check enabled?)
  *
  * Protocol choice: format 2 with SHA-256 proof-of-work plus
  * instrumentation. HashWX would be stronger against GPUs, but its
@@ -178,84 +172,14 @@ export async function handleCapRedeem(
   );
 }
 
-export function handleCapRisk(request: Request, env: Env): Response {
+export function handleCapRisk(_request: Request, env: Env): Response {
   const gate = captchaGate(env);
   return Response.json(
     {
       enabled: gate.mode === "enforce",
-      slideRequired: gate.mode === "enforce" && requestIsDatacenter(request),
+      // Kept for already-loaded pages: no network gets an extra slider.
+      slideRequired: false,
     },
-    { headers: { "Cache-Control": "no-store" } },
-  );
-}
-
-async function readJson(
-  request: Request,
-): Promise<Record<string, unknown> | null> {
-  try {
-    const body = (await request.json()) as unknown;
-    return body && typeof body === "object"
-      ? (body as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-export async function handleSlideChallenge(
-  request: Request,
-  env: Env,
-): Promise<Response> {
-  const limited = await rateLimited(request, "slide-challenge");
-  if (limited) return limited;
-  const gate = gateOrError(env);
-  if (gate instanceof Response) return gate;
-  const body = await readJson(request);
-  const scope = scopeOf(typeof body?.action === "string" ? body.action : null);
-  if (!scope) {
-    return Response.json({ error: "unknown_action" }, { status: 400 });
-  }
-  const issued = await issueSlideChallenge(gate.secret, scope);
-  return Response.json(issued, {
-    headers: { "Cache-Control": "no-store" },
-  });
-}
-
-export async function handleSlideVerify(
-  request: Request,
-  env: Env,
-): Promise<Response> {
-  const limited = await rateLimited(request, "slide-verify");
-  if (limited) return limited;
-  const gate = gateOrError(env);
-  if (gate instanceof Response) return gate;
-  const body = await readJson(request);
-  const scope = scopeOf(typeof body?.action === "string" ? body.action : null);
-  if (
-    !scope ||
-    typeof body?.challenge !== "string" ||
-    typeof body?.finalX !== "number" ||
-    !Array.isArray(body?.points)
-  ) {
-    return Response.json(
-      { success: false, reason: "invalid_body" },
-      { status: 400 },
-    );
-  }
-  const token = await verifySlideSolution(env, gate.secret, {
-    challenge: body.challenge,
-    scope,
-    finalX: body.finalX,
-    points: body.points as Array<SlideTrajectoryPoint>,
-  });
-  if (!token) {
-    return Response.json(
-      { success: false, reason: "slide_failed" },
-      { status: 403, headers: { "Cache-Control": "no-store" } },
-    );
-  }
-  return Response.json(
-    { success: true, token },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

@@ -1920,8 +1920,5 @@
   "captcha_initial": "验证你是真人",
   "captcha_verifying": "验证中…",
   "captcha_solved": "验证通过",
-  "captcha_error": "验证失败，请重试",
-  "captcha_slide_label": "当前网络需要额外验证：拖动滑块到虚线圈处",
-  "captcha_slide_error": "没对准，再拖一次",
-  "captcha_slide_done": "滑动验证通过"
+  "captcha_error": "验证失败，请重试"
 }

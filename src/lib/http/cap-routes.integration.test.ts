@@ -5,8 +5,6 @@ import {
   handleCapChallenge,
   handleCapRedeem,
   handleCapRisk,
-  handleSlideChallenge,
-  handleSlideVerify,
 } from "./cap-routes";
 
 function envWithSecret(): Env {
@@ -71,56 +69,18 @@ describe("Cap routes in the Worker", () => {
     expect(unknown.status).toBe(400);
   });
 
-  it("reports slider requirement only for stamped datacenter networks", async () => {
+  it("never requires a slider, whatever the network", async () => {
     const env = envWithSecret();
-    const residential = handleCapRisk(
-      new Request("http://localhost:3000/cap/risk"),
-      env,
-    );
-    await expect(residential.json()).resolves.toEqual({
-      enabled: true,
-      slideRequired: false,
-    });
-    const datacenter = handleCapRisk(
-      new Request("http://localhost:3000/cap/risk", {
-        headers: { "x-request-datacenter": "1" },
-      }),
-      env,
-    );
-    await expect(datacenter.json()).resolves.toEqual({
-      enabled: true,
-      slideRequired: true,
-    });
-  });
-
-  it("runs the slider challenge end to end, single-use", async () => {
-    const env = envWithSecret();
-    const issuedRes = await handleSlideChallenge(
-      post("/cap/slide/challenge", { action: "login" }),
-      env,
-    );
-    expect(issuedRes.status).toBe(200);
-    const issued = (await issuedRes.json()) as {
-      challenge: string;
-      target: number;
-    };
-    const points = Array.from({ length: 12 }, (_, i) => ({
-      x: (issued.target * i) / 11,
-      t: i * 60,
-    }));
-    const verifyRes = await handleSlideVerify(
-      post("/cap/slide/verify", {
-        action: "login",
-        challenge: issued.challenge,
-        finalX: issued.target,
-        points,
-      }),
-      env,
-    );
-    expect(verifyRes.status).toBe(200);
-    const verified = (await verifyRes.json()) as { token: string };
-    expect(verified.token).toBeTruthy();
-
+    for (const headers of [undefined, { "x-request-datacenter": "1" }]) {
+      const res = handleCapRisk(
+        new Request("http://localhost:3000/cap/risk", { headers }),
+        env,
+      );
+      await expect(res.json()).resolves.toEqual({
+        enabled: true,
+        slideRequired: false,
+      });
+    }
     // Cap token store sanity in the same KV the routes use.
     await expect(verifyCapToken(env, "nope:nope", "login")).resolves.toBe(
       false,

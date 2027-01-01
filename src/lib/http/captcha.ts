@@ -1,11 +1,10 @@
-import { captchaGate, verifyCapToken, verifySlideToken } from "@/lib/captcha";
-import { requestIsDatacenter } from "./request-network";
+import { captchaGate, verifyCapToken } from "@/lib/captcha";
 
 /**
- * Enforce the human check on an auth POST: a single-use Cap token in
- * `X-Captcha-Token`, plus — only when the visitor's network looks like
- * a datacenter / proxy exit — a single-use slider token in
- * `X-Slide-Token`. Returns null when the request may proceed.
+ * Enforce the human check on an auth POST: a Cap token in
+ * `X-Captcha-Token`, valid for a few submissions within its short
+ * lifetime (see `verifyCapToken`). Returns null when the request may
+ * proceed.
  */
 export async function enforceCaptcha(
   env: Env,
@@ -39,20 +38,6 @@ export async function enforceCaptcha(
       },
       { status: 403 },
     );
-  }
-
-  if (requestIsDatacenter(request)) {
-    const slideToken = request.headers.get("X-Slide-Token");
-    if (!slideToken || !(await verifySlideToken(env, slideToken, scope))) {
-      return Response.json(
-        {
-          code: "CAPTCHA_VERIFICATION_FAILED",
-          message: "Slider verification required",
-          detail: "SLIDE_REQUIRED",
-        },
-        { status: 403 },
-      );
-    }
   }
 
   return null;

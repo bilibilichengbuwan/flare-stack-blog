@@ -1,7 +1,7 @@
 import { call, os } from "@orpc/server";
 import { createTestContext } from "tests/test-utils";
 import { describe, expect, it, vi } from "vitest";
-import { verifyCapToken, verifySlideToken } from "@/lib/captcha";
+import { verifyCapToken } from "@/lib/captcha";
 import type { ApiContext } from "./context";
 import {
   captchaErrors,
@@ -16,7 +16,6 @@ vi.mock("@/lib/captcha", async (importOriginal) => ({
     secret: "test-secret-at-least-16-bytes",
   }),
   verifyCapToken: vi.fn(() => Promise.resolve(true)),
-  verifySlideToken: vi.fn(() => Promise.resolve(true)),
 }));
 
 const base = os.$context<ApiContext>().errors(captchaErrors);
@@ -71,22 +70,10 @@ describe("the captcha check", () => {
     ).resolves.toBe("done");
   });
 
-  it("requires the slider from datacenter networks", async () => {
+  it("does not require a slider from datacenter networks", async () => {
     const context = contextOf("user", "token");
     context.headers.set("x-request-datacenter", "1");
-    // No slide token at all: refused.
-    await expect(call(always, undefined, { context })).rejects.toMatchObject({
-      code: "CAPTCHA_FAILED",
-    });
-    context.headers.set("X-Slide-Token", "bad-slide-token");
-    vi.mocked(verifySlideToken).mockResolvedValueOnce(false);
-    await expect(call(always, undefined, { context })).rejects.toMatchObject({
-      code: "CAPTCHA_FAILED",
-    });
-    context.headers.set("X-Slide-Token", "slide-token");
-    vi.mocked(verifySlideToken).mockResolvedValue(true);
     vi.mocked(verifyCapToken).mockResolvedValue(true);
     await expect(call(always, undefined, { context })).resolves.toBe("done");
-    expect(verifySlideToken).toHaveBeenCalled();
   });
 });

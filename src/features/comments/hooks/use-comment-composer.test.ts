@@ -10,7 +10,7 @@ function options() {
     userId: "reader",
     isCreating: false,
     createComment: vi.fn(async (_input: CreateCommentInput) => ({ id: 50 })),
-    challenge: { requireReady: vi.fn(), reset: vi.fn() },
+    challenge: { requireReady: vi.fn() },
     onCreated: vi.fn(),
   };
 }
@@ -57,7 +57,6 @@ it.each(["root", "reply"] as const)(
     });
     expect(result.current[kind].value).toBe("Keep until verified");
     expect(input.createComment).not.toHaveBeenCalled();
-    expect(input.challenge.reset).not.toHaveBeenCalled();
     expect(input.onCreated).not.toHaveBeenCalled();
   },
 );
@@ -82,7 +81,6 @@ it("keeps a failed root draft for retry, then clears only the root and reveals i
   expect(result.current.root.isOpen).toBe(true);
   expect(result.current.root.value).toBe("Root draft");
   expect(input.onCreated).not.toHaveBeenCalled();
-  expect(input.challenge.reset).toHaveBeenCalledOnce();
 
   await act(async () => {
     await result.current.root.onSubmit("Root draft");
@@ -97,12 +95,11 @@ it("keeps a failed root draft for retry, then clears only the root and reveals i
   });
   expect(result.current.root.isOpen).toBe(false);
   expect(result.current.root.value).toBe("");
-  expect(input.challenge.reset).toHaveBeenCalledTimes(2);
   act(() => result.current.startReply(alice));
   expect(result.current.reply.value).toBe("Keep reply");
 });
 
-it("retains a failed Reply draft and resets its challenge without announcing a new Comment", async () => {
+it("retains a failed Reply draft without announcing a new Comment", async () => {
   const input = options();
   const failure = new Error("Network unavailable");
   input.createComment.mockRejectedValue(failure);
@@ -118,7 +115,6 @@ it("retains a failed Reply draft and resets its challenge without announcing a n
   expect(result.current.reply.value).toBe("Retry this reply");
   expect(result.current.reply.target).toEqual(alice);
   expect(input.onCreated).not.toHaveBeenCalled();
-  expect(input.challenge.reset).toHaveBeenCalledOnce();
 });
 
 it("finishes a Reply only after creation completes and clears only that target's draft", async () => {
@@ -145,7 +141,6 @@ it("finishes a Reply only after creation completes and clears only that target's
   expect(result.current.reply.value).toBe("Send Alice");
   expect(result.current.reply.target).toEqual(alice);
   expect(input.onCreated).not.toHaveBeenCalled();
-  expect(input.challenge.reset).not.toHaveBeenCalled();
   await act(async () => {
     pending.resolve({ id: 50 });
     await submitted;
@@ -157,7 +152,6 @@ it("finishes a Reply only after creation completes and clears only that target's
     content: "Send Alice",
   });
   expect(input.onCreated).toHaveBeenCalledWith({ rootId: 10, commentId: 50 });
-  expect(input.challenge.reset).toHaveBeenCalledOnce();
   expect(result.current.reply.target).toBeNull();
   expect(document.activeElement).toBe(trigger);
   act(() => result.current.startReply(alice));

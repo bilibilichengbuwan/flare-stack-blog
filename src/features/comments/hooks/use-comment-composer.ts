@@ -26,7 +26,7 @@ export function useCommentComposer({
   createComment: (
     input: CreateCommentInput,
   ) => Promise<{ id: number } | null | undefined>;
-  challenge: { requireReady: () => void; reset: () => void };
+  challenge: { requireReady: () => void };
   onCreated: (target: { rootId: number; commentId: number }) => void;
 }) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -64,36 +64,30 @@ export function useCommentComposer({
   };
   const submitRoot = async (content: string) => {
     challenge.requireReady();
-    try {
-      const created = await createComment(
-        createCommentInput(target, { content }),
-      );
-      updateDraft("root", "");
-      setRootOpen(false);
-      if (created?.id) onCreated({ rootId: created.id, commentId: created.id });
-    } finally {
-      challenge.reset();
-    }
+    // No captcha reset afterwards: one solve covers posting and a
+    // corrected retry, so a failure keeps the solved token.
+    const created = await createComment(
+      createCommentInput(target, { content }),
+    );
+    updateDraft("root", "");
+    setRootOpen(false);
+    if (created?.id) onCreated({ rootId: created.id, commentId: created.id });
   };
   const submitReply = async (content: string) => {
     if (!replyTarget) return;
     challenge.requireReady();
-    try {
-      const created = await createComment(
-        createCommentInput(target, {
-          content,
-          rootId: replyTarget.rootId,
-          replyToCommentId: replyTarget.commentId,
-        }),
-      );
-      if (created?.id)
-        onCreated({ rootId: replyTarget.rootId, commentId: created.id });
-      updateDraft(`reply:${replyTarget.commentId}`, "");
-      focusReplyButton(replyTarget.commentId);
-      setReplyTarget(null);
-    } finally {
-      challenge.reset();
-    }
+    const created = await createComment(
+      createCommentInput(target, {
+        content,
+        rootId: replyTarget.rootId,
+        replyToCommentId: replyTarget.commentId,
+      }),
+    );
+    if (created?.id)
+      onCreated({ rootId: replyTarget.rootId, commentId: created.id });
+    updateDraft(`reply:${replyTarget.commentId}`, "");
+    focusReplyButton(replyTarget.commentId);
+    setReplyTarget(null);
   };
 
   return {

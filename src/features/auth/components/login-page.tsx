@@ -196,7 +196,9 @@ export function LoginPage({
                 {error}
               </Callout>
             )}
-            <div className="auth-verification">{captchaElement}</div>
+            {step === "email" && (
+              <div className="auth-verification">{captchaElement}</div>
+            )}
             {step === "email" ? (
               <>
                 <Button

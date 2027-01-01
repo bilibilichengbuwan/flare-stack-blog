@@ -23,8 +23,6 @@ function RouteComponent() {
   const {
     isPending: captchaPending,
     token: captchaToken,
-    slideToken,
-    reset: resetCaptcha,
     captchaProps,
   } = useCaptcha("login");
 
@@ -32,8 +30,6 @@ function RouteComponent() {
 
   const loginForm = useLoginForm({
     captchaToken,
-    slideToken,
-    resetCaptcha,
     redirectTo: resolvedRedirectTo,
   });
 

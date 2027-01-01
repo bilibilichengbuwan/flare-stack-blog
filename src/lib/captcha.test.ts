@@ -1,14 +1,10 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
+  CAP_TOKEN_MAX_USES,
   captchaGate,
-  isDatacenterNetwork,
-  issueSlideChallenge,
   saveCapToken,
-  slideTrajectoryPlausible,
   verifyCapToken,
-  verifySlideSolution,
-  verifySlideToken,
 } from "./captcha";
 
 const SECRET = "test-secret-at-least-16-bytes";
@@ -77,116 +73,24 @@ describe("captchaGate", () => {
   });
 });
 
-describe("isDatacenterNetwork", () => {
-  it("flags known hosting/cloud ASNs and organizations", () => {
-    expect(isDatacenterNetwork(24940, "Hetzner Online GmbH")).toBe(true);
-    expect(isDatacenterNetwork(16509, "AMAZON-02")).toBe(true);
-    expect(isDatacenterNetwork(99999, "Some VPS Hosting Ltd")).toBe(true);
-    expect(isDatacenterNetwork(45102, "Alibaba (US) Technology")).toBe(true);
-  });
-
-  it("does not flag residential/mobile carriers or unknowns", () => {
-    expect(isDatacenterNetwork(4134, "CHINANET-BACKBONE")).toBe(false);
-    expect(isDatacenterNetwork(9808, "China Mobile")).toBe(false);
-    expect(isDatacenterNetwork(4837, "China Unicom")).toBe(false);
-    expect(isDatacenterNetwork(null, null)).toBe(false);
-    expect(isDatacenterNetwork(undefined, "")).toBe(false);
-  });
-});
-
 describe("cap tokens", () => {
-  it("verifies once for its scope and then is spent", async () => {
+  it("covers a few submissions for its scope, then is spent", async () => {
     const env = fakeKvEnv();
     const tokenKey = `abc:${createHash("sha256").update("s3cret").digest("hex")}`;
     await saveCapToken(env, "login", tokenKey, Date.now() + 60_000);
+    // Wrong scope never counts against the token.
     await expect(verifyCapToken(env, "abc:s3cret", "comment")).resolves.toBe(
       false,
     );
-    await expect(verifyCapToken(env, "abc:s3cret", "login")).resolves.toBe(
-      true,
-    );
+    // One solve covers the submit, a correction and a resend...
+    for (let i = 0; i < CAP_TOKEN_MAX_USES; i++) {
+      await expect(verifyCapToken(env, "abc:s3cret", "login")).resolves.toBe(
+        true,
+      );
+    }
+    // ...but not an open-ended pass.
     await expect(verifyCapToken(env, "abc:s3cret", "login")).resolves.toBe(
       false,
     );
-  });
-});
-
-describe("slider challenge", () => {
-  const dragTo = (target: number) =>
-    Array.from({ length: 12 }, (_, i) => ({
-      x: (target * i) / 11 + (i % 3) * 0.004,
-      t: i * 60,
-    }));
-
-  it("issues a token for an aligned, plausible drag; single-use", async () => {
-    const env = fakeKvEnv();
-    const issued = await issueSlideChallenge(SECRET, "login");
-    const token = await verifySlideSolution(env, SECRET, {
-      challenge: issued.challenge,
-      scope: "login",
-      finalX: issued.target,
-      points: dragTo(issued.target),
-    });
-    expect(token).toBeTruthy();
-    await expect(verifySlideToken(env, token ?? "", "login")).resolves.toBe(
-      true,
-    );
-    await expect(verifySlideToken(env, token ?? "", "login")).resolves.toBe(
-      false,
-    );
-    await expect(
-      verifySlideSolution(env, SECRET, {
-        challenge: issued.challenge,
-        scope: "login",
-        finalX: issued.target,
-        points: dragTo(issued.target),
-      }),
-    ).resolves.toBeNull();
-  });
-
-  it("rejects misaligned, wrong-scope and teleported drags", async () => {
-    const env = fakeKvEnv();
-    const issued = await issueSlideChallenge(SECRET, "login");
-    await expect(
-      verifySlideSolution(env, SECRET, {
-        challenge: issued.challenge,
-        scope: "login",
-        finalX: issued.target + 0.3,
-        points: dragTo(issued.target + 0.3),
-      }),
-    ).resolves.toBeNull();
-    await expect(
-      verifySlideSolution(env, SECRET, {
-        challenge: issued.challenge,
-        scope: "comment",
-        finalX: issued.target,
-        points: dragTo(issued.target),
-      }),
-    ).resolves.toBeNull();
-    await expect(
-      verifySlideSolution(env, SECRET, {
-        challenge: issued.challenge,
-        scope: "login",
-        finalX: issued.target,
-        points: [
-          { x: 0, t: 0 },
-          { x: issued.target, t: 10 },
-        ],
-      }),
-    ).resolves.toBeNull();
-  });
-
-  it("trajectory check rejects instant and single-jump drags", () => {
-    expect(
-      slideTrajectoryPlausible([
-        { x: 0, t: 0 },
-        { x: 0.7, t: 500 },
-      ]),
-    ).toBe(false);
-    expect(
-      slideTrajectoryPlausible(
-        Array.from({ length: 8 }, (_, i) => ({ x: i / 10, t: i * 50 })),
-      ),
-    ).toBe(true);
   });
 });

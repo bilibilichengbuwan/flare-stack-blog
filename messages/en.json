@@ -1949,8 +1949,5 @@
   "captcha_initial": "Verify you're human",
   "captcha_verifying": "Verifying…",
   "captcha_solved": "Verified",
-  "captcha_error": "Verification failed, try again",
-  "captcha_slide_label": "Extra check for this network: drag the thumb onto the dashed circle",
-  "captcha_slide_error": "Not quite aligned, drag again",
-  "captcha_slide_done": "Slider verified"
+  "captcha_error": "Verification failed, try again"
 }

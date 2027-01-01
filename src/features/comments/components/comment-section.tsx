@@ -101,11 +101,7 @@ export function CommentSection({ target }: CommentSectionProps) {
     userName: string;
   } | null>(null);
   const captchaRef = useRef<HTMLDivElement>(null);
-  const {
-    isPending: captchaPending,
-    reset: resetCaptcha,
-    captchaProps,
-  } = useCaptcha("comment");
+  const { isPending: captchaPending, captchaProps } = useCaptcha("comment");
 
   useScrollToComment(
     localReveal?.commentId ?? (threadQuery.isSuccess ? commentId : undefined),
@@ -153,7 +149,7 @@ export function CommentSection({ target }: CommentSectionProps) {
     userId: session?.user.id,
     isCreating,
     createComment,
-    challenge: { requireReady: requireCaptcha, reset: resetCaptcha },
+    challenge: { requireReady: requireCaptcha },
     onCreated: setLocalReveal,
   });
   const replyTarget = replyComposer.target;

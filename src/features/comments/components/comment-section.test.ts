@@ -76,7 +76,6 @@ vi.mock("@/components/common/captcha", async () => {
       return {
         isPending: !token,
         token,
-        slideToken: null,
         reset: () => {
           boundary.captchaResets++;
           setToken(null);
@@ -85,10 +84,8 @@ vi.mock("@/components/common/captcha", async () => {
         captchaProps: {
           action,
           enabled: true,
-          slideRequired: false,
           resetSignal,
           onVerify: (next: string) => setToken(next),
-          onSlideVerify: () => undefined,
           onExpire: () => setToken(null),
         },
       };
@@ -116,7 +113,6 @@ vi.mock("@/components/common/captcha", async () => {
       return createElement("div", { "data-captcha": true });
     },
     getCaptchaToken: () => null,
-    getSlideToken: () => null,
   };
 });
 
@@ -393,7 +389,7 @@ it("preserves drafts when the same User refreshes their profile and clears them 
   await expectDraft("");
 });
 
-it("keeps a failed reply editable with its original draft and requires fresh verification", async () => {
+it("keeps a failed reply editable with its original draft and keeps its verification", async () => {
   boundary.client.comments.create.mockRejectedValue(
     new Error("Network unavailable"),
   );
@@ -415,12 +411,13 @@ it("keeps a failed reply editable with its original draft and requires fresh ver
   );
   await expectDraft("  Reply with spacing  ");
   expect(screen.getByRole<HTMLTextAreaElement>("textbox").disabled).toBe(false);
+  // One solve covers the retry: no fresh verification is demanded.
   expect(
     screen.getByRole<HTMLButtonElement>("button", {
       name: m.comments_editor_submit_reply(),
     }).disabled,
-  ).toBe(true);
-  expect(boundary.captchaResets).toBe(1);
+  ).toBe(false);
+  expect(boundary.captchaResets).toBe(0);
   expect(boundary.client.comments.create).toHaveBeenCalledExactlyOnceWith({
     postId: 1,
     content: "Reply with spacing",

@@ -48,13 +48,11 @@ type PasswordSchema = z.infer<ReturnType<typeof createPasswordSchema>>;
 
 interface UseLoginFormOptions {
   captchaToken: string | null;
-  slideToken: string | null;
-  resetCaptcha: () => void;
   redirectTo?: string;
 }
 
 export function useLoginForm(options: UseLoginFormOptions) {
-  const { captchaToken, slideToken, resetCaptcha, redirectTo } = options;
+  const { captchaToken, redirectTo } = options;
 
   const [step, setStep] = useState<LoginStep>("email");
   const [method, setMethod] = useState<LoginMethod>("code");
@@ -118,7 +116,6 @@ export function useLoginForm(options: UseLoginFormOptions) {
           fetchOptions: {
             headers: {
               "X-Captcha-Token": captchaToken || "",
-              ...(slideToken ? { "X-Slide-Token": slideToken } : {}),
             },
           },
         });
@@ -136,9 +133,9 @@ export function useLoginForm(options: UseLoginFormOptions) {
     } catch {
       setError(m.auth_error_default_desc());
       return false;
-    } finally {
-      resetCaptcha();
     }
+    // No captcha reset: one solve covers sending the code, resending
+    // it and correcting the email (token is multi-use, short-lived).
 
     setEmail(address);
     cooldown.start(getResendCooldownMs());
@@ -195,7 +192,6 @@ export function useLoginForm(options: UseLoginFormOptions) {
           fetchOptions: {
             headers: {
               "X-Captcha-Token": captchaToken || "",
-              ...(slideToken ? { "X-Slide-Token": slideToken } : {}),
             },
           },
         });
@@ -214,9 +210,9 @@ export function useLoginForm(options: UseLoginFormOptions) {
     } catch {
       setError(m.auth_error_default_desc());
       return;
-    } finally {
-      resetCaptcha();
     }
+    // No captcha reset on a wrong password either: the solved token
+    // covers the retry, so the visitor is not asked to verify again.
 
     finish();
   };

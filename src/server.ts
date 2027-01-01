@@ -13,7 +13,6 @@ import {
   isLegacyWebView,
 } from "@/lib/http/legacy-webview";
 import { stampRequestCountry } from "@/lib/http/request-country";
-import { stampRequestNetwork } from "@/lib/http/request-network";
 import { applySecurityHeaders } from "@/lib/http/security-headers";
 import { isRoutedPath, probeNotFoundResponse } from "@/lib/probe-404";
 import { handleQueueBatch } from "@/lib/queue/queue.handler";
@@ -134,10 +133,7 @@ export default {
     // here, where the edge geography is still attached. Geo-dependent
     // responses (/pricing, /api/billing/*) are private/no-store, so
     // this never mixes mainland and overseas cache entries.
-    const forwarded = stampRequestNetwork(
-      stampRequestCountry(route.request, request),
-      request,
-    );
+    const forwarded = stampRequestCountry(route.request, request);
     if (legacy || route.cache === "bypass") {
       // A Theme preview: neither read from the cache nor stored in it.
       return app.fetch(forwarded, { cache: "no-store" });

@@ -15,7 +15,6 @@ vi.mock("@/lib/captcha", async (importOriginal) => ({
     secret: "test-secret-at-least-16-bytes",
   }),
   verifyCapToken: vi.fn(() => Promise.resolve(true)),
-  verifySlideToken: vi.fn(() => Promise.resolve(true)),
 }));
 
 function sendCodeRequest(email: string, ip: string) {

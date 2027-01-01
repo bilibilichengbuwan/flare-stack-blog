@@ -13,11 +13,7 @@ export function useFriendLinkSubmitForm(
 ) {
   const { submit, isSubmitting } = useFriendLinks();
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const {
-    isPending: captchaPending,
-    reset: resetCaptcha,
-    captchaProps,
-  } = useCaptcha("friend-link");
+  const { isPending: captchaPending, captchaProps } = useCaptcha("friend-link");
   const form = useForm<SubmitFriendLinkInput>({
     resolver: standardSchemaResolver(createSubmitFriendLinkSchema()),
     defaultValues: initial ?? {
@@ -46,9 +42,8 @@ export function useFriendLinkSubmitForm(
               ? m.friend_apply_conflict()
               : m.friend_apply_failed(),
       );
-    } finally {
-      resetCaptcha();
     }
+    // No captcha reset: the solved token covers a corrected retry.
   };
   return {
     register: form.register,

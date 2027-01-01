@@ -5,8 +5,7 @@ import { sendsApiKey } from "@/lib/auth/api-key-guard";
 import type { RateLimitOptions } from "@/lib/do/rate-limiter";
 import { getRateLimiter } from "@/lib/do/rate-limiter-binding";
 import { rateLimitKeyFromIp } from "@/lib/http/rate-limit-key";
-import { captchaGate, verifyCapToken, verifySlideToken } from "@/lib/captcha";
-import { headersAreDatacenter } from "@/lib/http/request-network";
+import { captchaGate, verifyCapToken } from "@/lib/captcha";
 import type { ApiContext, AuthedApiContext } from "./context";
 
 /**
@@ -238,19 +237,6 @@ function captcha(scope: string, options: { unlessAdmin?: boolean } = {}) {
         throw errors.CAPTCHA_FAILED({
           data: { detail: "VERIFY_FAILED" },
         });
-      }
-
-      // Datacenter / proxy-exit networks also solve the slider.
-      if (headersAreDatacenter(context.headers)) {
-        const slideToken = context.headers.get("X-Slide-Token");
-        if (
-          !slideToken ||
-          !(await verifySlideToken(context.env, slideToken, scope))
-        ) {
-          throw errors.CAPTCHA_FAILED({
-            data: { detail: "VERIFY_FAILED" },
-          });
-        }
       }
 
       return next();

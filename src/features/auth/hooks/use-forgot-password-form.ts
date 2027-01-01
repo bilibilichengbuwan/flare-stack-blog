@@ -15,8 +15,6 @@ type Schema = z.infer<ReturnType<typeof createSchema>>;
 
 export function useForgotPasswordForm(options: {
   captchaToken: string | null;
-  slideToken: string | null;
-  resetCaptcha: () => void;
 }) {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,9 +32,6 @@ export function useForgotPasswordForm(options: {
           fetchOptions: {
             headers: {
               "X-Captcha-Token": options.captchaToken || "",
-              ...(options.slideToken
-                ? { "X-Slide-Token": options.slideToken }
-                : {}),
             },
           },
         });
@@ -52,9 +47,8 @@ export function useForgotPasswordForm(options: {
       setSent(true);
     } catch {
       setError(m.auth_error_default_desc());
-    } finally {
-      options.resetCaptcha();
     }
+    // No captcha reset: the solved token covers a corrected retry.
   };
 
   return {

@@ -4,7 +4,7 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { sessionQuery } from "@/features/auth/queries";
 import { getLocale } from "@/paraglide/runtime";
 import { hostingCopy, type HostingCopy } from "../hosting-copy";
-import { isEditablePath } from "../hosting-edit";
+import { isEditablePath, parseRenamePath } from "../hosting-edit";
 import { CodeEditor } from "./hosting-editor";
 import { QrCode } from "./qr-code";
 import "./hosting.css";
@@ -370,6 +370,7 @@ export function HostingPage() {
   const [extDraft, setExtDraft] = useState<Record<string, string[]>>({});
   const [settingsMsg, setSettingsMsg] = useState<Record<string, string>>({});
   const fileInput = useRef<HTMLInputElement>(null);
+  const uploadInput = useRef<HTMLInputElement>(null);
 
   // Debounced suffix availability check.
   useEffect(() => {
@@ -570,6 +571,61 @@ export function HostingPage() {
     const res = await api<{ verdict: string; reason?: string }>("file-save", {
       method: "POST",
       body: JSON.stringify({ slug: filesSite.slug, path, renameTo }),
+    });
+    setEditorBusy(false);
+    if (!res.ok) {
+      setEditorMsg({ kind: "error", text: res.data.error ?? copy.loadError });
+      return;
+    }
+    const verdict = res.data.verdict;
+    setEditorMsg({
+      kind:
+        verdict === "pass" ? "ok" : verdict === "pending" ? "warn" : "error",
+      text:
+        (verdict === "pass"
+          ? copy.editorPass
+          : verdict === "pending"
+            ? copy.editorPending
+            : copy.editorReject) +
+        (res.data.reason ? ` ${res.data.reason}` : ""),
+    });
+    void refresh();
+    if (verdict === "pass") void loadFiles(filesSite.slug);
+  }
+
+  // Upload one local file into the site (same-name overwrites), so
+  // updating a single file needs no zip re-publish. Bytes go as
+  // base64 through file-save, which republishes the whole tree
+  // through the same review chain as every other save.
+  async function uploadFile(picked: File) {
+    if (!filesSite) return;
+    const input = window.prompt(copy.fileUploadPrompt, picked.name);
+    if (input === null) return;
+    const path = parseRenamePath(input);
+    if (!path) {
+      setEditorMsg({ kind: "error", text: copy.fileUploadBadPath });
+      return;
+    }
+    const exists = (siteFiles ?? []).some(
+      (f) => f.path.toLowerCase() === path.toLowerCase(),
+    );
+    if (exists && !window.confirm(`${copy.fileUploadOverwrite}\n${path}`)) {
+      return;
+    }
+    setEditorBusy(true);
+    setEditorMsg(null);
+    const buf = new Uint8Array(await picked.arrayBuffer());
+    let bin = "";
+    for (let i = 0; i < buf.length; i += 0x8000) {
+      bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+    }
+    const res = await api<{ verdict: string; reason?: string }>("file-save", {
+      method: "POST",
+      body: JSON.stringify({
+        slug: filesSite.slug,
+        path,
+        contentB64: btoa(bin),
+      }),
     });
     setEditorBusy(false);
     if (!res.ok) {
@@ -1792,6 +1848,24 @@ export function HostingPage() {
                             {primaryAddress(filesSite)}
                           </strong>
                         )}
+                        <button
+                          type="button"
+                          className="hosting-ghost-btn"
+                          disabled={editorBusy}
+                          onClick={() => uploadInput.current?.click()}
+                        >
+                          {editorBusy ? copy.editorSaving : copy.fileUpload}
+                        </button>
+                        <input
+                          ref={uploadInput}
+                          type="file"
+                          hidden
+                          onChange={(e) => {
+                            const picked = e.target.files?.[0];
+                            e.target.value = "";
+                            if (picked) void uploadFile(picked);
+                          }}
+                        />
                         <button
                           type="button"
                           className="hosting-ghost-btn"

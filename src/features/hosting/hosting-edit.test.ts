@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyFileEdit,
   applyFileRename,
+  applyFileUpload,
   isEditablePath,
   parseEditablePath,
   parseRenamePath,
@@ -138,5 +139,32 @@ describe("applyFileRename", () => {
     expect(typeof applyFileRename(files, "index.html", "LOGO.PNG")).toBe(
       "string",
     );
+  });
+});
+
+describe("applyFileUpload", () => {
+  const files = [
+    { path: "index.php", data: enc("<?php old") },
+    { path: "logo.png", data: new Uint8Array([0x89, 0x50]) },
+  ];
+
+  it("overwrites a same-name file, bytes untouched, rest kept", () => {
+    const next = applyFileUpload(files, "index.php", enc("<?php new"));
+    expect(next.length).toBe(2);
+    expect(dec(next[0].data)).toBe("<?php new");
+    expect(next[1].data).toEqual(files[1].data);
+  });
+
+  it("matches case-insensitively and keeps the existing path casing", () => {
+    const next = applyFileUpload(files, "INDEX.PHP", enc("<?php new"));
+    expect(next.length).toBe(2);
+    expect(next[0].path).toBe("index.php");
+  });
+
+  it("adds a new binary file at a nested path", () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    const next = applyFileUpload(files, "img/hero.png", png);
+    expect(next.length).toBe(3);
+    expect(next[2]).toEqual({ path: "img/hero.png", data: png });
   });
 });

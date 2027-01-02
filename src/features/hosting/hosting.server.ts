@@ -21,6 +21,7 @@ import { edgeOnePurgeHost } from "./hosting-edgeone.server";
 import {
   applyFileEdit,
   applyFileRename,
+  applyFileUpload,
   parseEditablePath,
   parseRenamePath,
 } from "./hosting-edit";
@@ -2106,7 +2107,8 @@ async function handleFileEdit(
 }
 
 /**
- * Online editor save (edit / create / delete / rename one file). The live
+ * Online editor save (edit / create / delete / rename / upload one
+ * local file, the upload arriving as contentB64 so binaries work). The live
  * tree is exported from the origin, the single edit applied, and
  * the result republished through publishLocked — the exact upload
  * chain: same rate charge, quota reservation, keyword prescreen,
@@ -2157,32 +2159,55 @@ async function handleFileSave(
   if (!row) return fail("站点不存在。", 404);
   const deleting = body.delete === true;
   const renaming = typeof body.renameTo === "string";
-  if (deleting && renaming) return fail("操作不明确，刷新后再试。");
-  // Deleting/renaming may target any published file; editing/creating
-  // only editable text paths.
+  const uploading = typeof body.contentB64 === "string";
+  if ([deleting, renaming, uploading].filter(Boolean).length > 1) {
+    return fail("操作不明确，刷新后再试。");
+  }
+  // Deleting/renaming may target any published file and an upload may
+  // land at any path (binaries included); editing/creating only
+  // editable text paths.
   const path =
     deleting || renaming
       ? parsePreviewPath(body.path)
-      : parseEditablePath(body.path);
+      : uploading
+        ? parseRenamePath(body.path)
+        : parseEditablePath(body.path);
   if (!path) {
     return fail(
-      deleting || renaming ? "文件路径不合法。" : "这个文件不支持在线编辑。",
+      deleting || renaming || uploading
+        ? "文件路径不合法。"
+        : "这个文件不支持在线编辑。",
     );
   }
   const renameTo = renaming ? parseRenamePath(body.renameTo) : null;
   if (renaming && !renameTo) return fail("新文件名不合法。");
   const content =
-    deleting || renaming
+    deleting || renaming || uploading
       ? null
       : typeof body.content === "string"
         ? body.content
         : null;
-  if (!deleting && !renaming && content === null) return fail("内容为空。");
+  if (!deleting && !renaming && !uploading && content === null) {
+    return fail("内容为空。");
+  }
   if (
     content !== null &&
     new TextEncoder().encode(content).length > benefits.hosting.fileBytes
   ) {
     return fail(`文件超过套餐上限（${mb(benefits.hosting.fileBytes)}）。`);
+  }
+  // Refuse before atob allocates: one uploaded file never exceeds
+  // the whole file quota.
+  const uploadB64 = uploading ? (body.contentB64 as string) : "";
+  if (
+    uploadB64.length >
+    Math.ceil(((benefits.hosting.fileBytes + 3) * 4) / 3) + 4
+  ) {
+    return fail(`文件超过套餐上限（${mb(benefits.hosting.fileBytes)}）。`);
+  }
+  const uploadData = uploading ? base64ToBytes(uploadB64) : null;
+  if (uploading && (!uploadData || uploadData.length === 0)) {
+    return fail("文件内容为空或损坏。");
   }
 
   const publishId = crypto.randomUUID();
@@ -2222,7 +2247,9 @@ async function handleFileSave(
       }
       const edited = renameTo
         ? applyFileRename(current, path, renameTo)
-        : applyFileEdit(current, path, content);
+        : uploadData
+          ? applyFileUpload(current, path, uploadData)
+          : applyFileEdit(current, path, content);
       if (typeof edited === "string") {
         return fail(
           edited,

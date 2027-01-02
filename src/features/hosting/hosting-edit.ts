@@ -139,6 +139,28 @@ export function applyFileEdit(
 }
 
 /**
+ * Drop one locally uploaded file into the exported live tree,
+ * bytes untouched (images and other binaries included — unlike the
+ * editor, which only saves UTF-8 text). A same-name file (matched
+ * case-insensitively, keeping its existing path casing) is
+ * overwritten, so updating one file needs no zip re-publish. The
+ * result still goes through validateFiles + moderation.
+ */
+export function applyFileUpload(
+  files: EditFile[],
+  path: string,
+  data: Uint8Array,
+): EditFile[] {
+  const key = path.toLowerCase();
+  if (!files.some((f) => f.path.toLowerCase() === key)) {
+    return [...files, { path, data }];
+  }
+  return files.map((f) =>
+    f.path.toLowerCase() === key ? { path: f.path, data } : f,
+  );
+}
+
+/**
  * Rename one file in the exported live tree, bytes untouched.
  * Refuses a missing source and a target that already exists (a
  * case-only rename of the same file is allowed). The result still

@@ -227,7 +227,7 @@ const ZH = {
   mysqlCurrent: "数据库",
   filesTitle: "站点文件",
   filesHint:
-    "点文件名预览，点「编辑」在线改代码。保存后走审核，通过自动上线，审核中旧版保持在线。",
+    "点文件名预览，点「编辑」在线改代码，更新单个文件点「上传本地文件」不用打包 zip。保存/上传后走审核，通过自动上线，审核中旧版保持在线。",
   filesEmpty: "还没有站点，先发布一个站点再看文件。",
   filesNoFiles: "这个站点还没有文件。",
   filesLoading: "正在读取文件列表…",
@@ -259,6 +259,11 @@ const ZH = {
   fileRename: "重命名",
   fileRenamePrompt:
     "输入新路径（可改目录和后缀，如 index.php）。重命名同样走审核，通过后生效。",
+  fileUpload: "上传本地文件",
+  fileUploadPrompt:
+    "上传到站点里的路径（同名文件会被覆盖，如 index.php 或 img/logo.png）。上传同样走审核，通过后生效。",
+  fileUploadOverwrite: "站点里已有同名文件，覆盖它？",
+  fileUploadBadPath: "文件路径不合法。",
 };
 
 const EN: typeof ZH = {
@@ -494,7 +499,7 @@ const EN: typeof ZH = {
   mysqlCurrent: "Database",
   filesTitle: "Site files",
   filesHint:
-    "Click a name to preview, Edit to change code online. Saving goes through review; the old version stays live until it passes.",
+    "Click a name to preview, Edit to change code online, or Upload local file to update one file without re-zipping. Saving/uploading goes through review; the old version stays live until it passes.",
   filesEmpty: "No sites yet — publish one first, then browse its files.",
   filesNoFiles: "This site has no files yet.",
   filesLoading: "Loading file list…",
@@ -526,6 +531,11 @@ const EN: typeof ZH = {
   fileRename: "Rename",
   fileRenamePrompt:
     "New path (folder and extension can change, e.g. index.php). Renames are reviewed too.",
+  fileUpload: "Upload local file",
+  fileUploadPrompt:
+    "Path inside the site (a same-name file is overwritten, e.g. index.php or img/logo.png). Uploads are reviewed too.",
+  fileUploadOverwrite: "A file with this name already exists. Overwrite it?",
+  fileUploadBadPath: "That file path is not valid.",
 };
 
 export type HostingCopy = typeof ZH;

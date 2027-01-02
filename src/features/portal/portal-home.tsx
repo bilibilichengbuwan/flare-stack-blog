@@ -6,6 +6,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
 import type { PostItem } from "@/features/posts/schema/posts.schema";
@@ -14,12 +15,13 @@ import { m } from "@/paraglide/messages";
 import "./portal.css";
 
 /**
- * The portal home at `/` (2026-12-26): the site is more than a blog, so
- * the front page is a doorway — floating feature cards over a warm
- * peach-to-lilac glow, three big entries, an explore grid, the latest
- * posts and a browser band. The blog itself lives at `/blog`. Liquid
- * glass stays on controls (entry pills, buttons); content faces are
- * solid, and without backdrop-filter everything falls back opaque.
+ * The portal home at `/`: product-site layout (2027-01-02) — big
+ * left-aligned headline, a real search-box hero, quick-entry chips,
+ * a product/service card grid, showcase tiles, latest posts and a
+ * dark browser band, over the warm peach-to-lilac glow. The blog
+ * itself lives at `/blog`. Liquid glass stays on controls; content
+ * faces are solid, and without backdrop-filter everything falls
+ * back opaque.
  */
 
 interface ExploreCard {
@@ -73,6 +75,20 @@ const EXPLORE: Array<ExploreCard> = [
     title: () => m.nav_ssl(),
     text: () => m.portal_card_ssl(),
   },
+  {
+    to: "/tools",
+    icon: Wrench,
+    tone: "sky",
+    title: () => m.nav_tools(),
+    text: () => m.portal_card_tools(),
+  },
+  {
+    to: "/chengbuwan-ui",
+    icon: Sparkles,
+    tone: "peach",
+    title: () => m.nav_ui_skill(),
+    text: () => m.portal_news_ui(),
+  },
 ];
 
 const ENTRIES: Array<ExploreCard> = [
@@ -125,70 +141,37 @@ export function PortalHome({ posts }: { posts: Array<PostItem> }) {
   return (
     <div className="portal">
       <div className="portal-hero-wrap">
-        <div className="portal-float portal-f-blog" aria-hidden="true">
-          <span className="portal-ft">{m.portal_float_blog()}</span>
-          <b>{latest?.title ?? m.portal_latest()}</b>
-        </div>
-        <div className="portal-float portal-f-ai" aria-hidden="true">
-          <span className="portal-ft">{m.portal_float_ai()}</span>
-          <b>{m.portal_entry_ai()}</b>
-          {m.portal_wall_ai_text()}
-        </div>
-        <div className="portal-float portal-f-game" aria-hidden="true">
-          <span className="portal-ft">{m.portal_float_game()}</span>
-          <b>{m.portal_wall_game_title()}</b>
-          ★★★★☆ {m.portal_wall_game_text()}
-        </div>
-        <div className="portal-float portal-f-browser" aria-hidden="true">
-          <span className="portal-ft">{m.portal_float_browser()}</span>
-          <b>{m.portal_browser_title()}</b>
-        </div>
-        <div className="portal-float portal-f-ssl" aria-hidden="true">
-          <span className="portal-ft">{m.portal_float_ssl()}</span>
-          <b>{m.portal_wall_ssl_text()}</b>
-        </div>
-        <div className="portal-float portal-f-shop" aria-hidden="true">
-          <span className="portal-ft">{m.portal_float_shop()}</span>
-          <b>¥0.20</b>
-          {m.portal_wall_shop_text()}
-        </div>
-
         <header className="portal-hero portal-wrap">
           <div className="portal-eyebrow">
-            <span className="portal-sp">✦</span> {m.portal_eyebrow()}{" "}
-            <span className="portal-sp">✦</span>
+            chengbuwan<span className="portal-dot">.</span> {m.portal_eyebrow()}
           </div>
-          <h1>
-            chengbuwan<span className="portal-dot">.</span>
-          </h1>
+          <h1>{m.portal_hero_title()}</h1>
           <p className="portal-sub">{m.portal_sub()}</p>
-          <div className="portal-entries">
+          <form className="portal-search" action="/search" method="get" role="search">
+            <input
+              type="search"
+              name="q"
+              placeholder={m.portal_search_placeholder()}
+              aria-label={m.portal_search_placeholder()}
+            />
+            <button type="submit">{m.portal_search_button()}</button>
+          </form>
+          <div className="portal-chips">
             {ENTRIES.map((entry) => {
               const Icon = entry.icon;
               return (
-                <Link key={entry.to} to={entry.to} className="portal-entry">
+                <Link key={entry.to} to={entry.to} className="portal-chip">
                   <span className={`portal-ic portal-ic-${entry.tone}`}>
-                    <Icon size={26} strokeWidth={1.8} aria-hidden />
+                    <Icon size={18} strokeWidth={1.8} aria-hidden />
                   </span>
                   {entry.title()}
-                  <span className="portal-arr" aria-hidden="true">
-                    ↗
-                  </span>
                 </Link>
               );
             })}
-          </div>
-          <div>
             <span className="portal-freebar">
               <span className="portal-free-tag">{m.portal_free_tag()}</span>
               {m.portal_free_text()}
-              <span aria-hidden="true">›</span>
             </span>
-          </div>
-          <div>
-            <a className="portal-morepill" href="#portal-explore">
-              {m.portal_more()} <span aria-hidden="true">⌄</span>
-            </a>
           </div>
 
           <div className="portal-wall">

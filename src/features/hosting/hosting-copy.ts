@@ -94,6 +94,17 @@ const ZH = {
   dbName: "库名",
   dbUser: "用户名",
   dbPassword: "密码",
+  dbGuideTitle: "怎么连接",
+  dbGuideIntro:
+    "地址填 127.0.0.1，端口填 3307。不要填 localhost，也不要填 3306：localhost 会去找本机 socket 文件，这里没有，就会报连接失败。数据库只能从你站点的 PHP 里连，本地电脑和 Navicat 这类工具连不上。",
+  dbGuideCreds:
+    "库名、用户名、密码点上面的「查看连接信息」就能看到（没创建先点「创建数据库」）。把下面代码里的占位换成面板里显示的值，密码别写进公开仓库。",
+  dbPdoTitle: "PHP PDO 示例",
+  dbMysqliTitle: "PHP mysqli 示例",
+  dbCopyCode: "复制代码",
+  dbErrorTitle: "报 SQLSTATE[HY000] [2002] 怎么办",
+  dbErrorBody:
+    "这个错基本就是地址填错了：把 host=localhost 改成 host=127.0.0.1，端口补上 3307（PDO 写在 DSN 里，mysqli 是最后一个参数）。还报错就核对库名、用户名、密码是不是面板里那一组，密码重置后旧密码立刻失效。",
   domainTitle: "绑定自己的域名",
   domainHint:
     "先加 TXT 记录验证所有权，再把域名 CNAME 到 cl-gl47eb973f.gcorecdn.com，系统自动开通 CDN 并签发免费 HTTPS 证书（约 15 分钟生效）。",
@@ -362,6 +373,17 @@ const EN: typeof ZH = {
   dbName: "Database",
   dbUser: "Username",
   dbPassword: "Password",
+  dbGuideTitle: "How to connect",
+  dbGuideIntro:
+    "Use host 127.0.0.1 and port 3307. Do not use localhost or 3306: localhost makes PHP look for a local socket file that does not exist here, and the connection fails. The database is reachable only from your site's PHP — not from your computer or tools like Navicat.",
+  dbGuideCreds:
+    "Database name, username and password are under \"Show connection info\" above (create the database first if you have not). Replace the placeholders below with the values shown in the panel, and keep the password out of public repositories.",
+  dbPdoTitle: "PHP PDO example",
+  dbMysqliTitle: "PHP mysqli example",
+  dbCopyCode: "Copy code",
+  dbErrorTitle: "Seeing SQLSTATE[HY000] [2002]?",
+  dbErrorBody:
+    "That error almost always means the host is wrong: change host=localhost to host=127.0.0.1 and add port 3307 (in the PDO DSN, or as the last mysqli argument). If it still fails, check the database name, username and password against the panel — resetting the password invalidates the old one immediately.",
   domainTitle: "Custom domain",
   domainHint:
     "First add the TXT record to verify ownership, then CNAME your domain to cl-gl47eb973f.gcorecdn.com. We provision the CDN and a free HTTPS certificate automatically (about 15 minutes).",

@@ -338,6 +338,50 @@
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
+.hosting-db-guide {
+  margin-top: 22px;
+  border-top: 1px solid
+    var(--theme-rule, color-mix(in srgb, var(--fuwari-fg-50) 20%, transparent));
+  padding-top: 18px;
+}
+.hosting-db-guide h3 {
+  color: var(--fuwari-fg);
+  font-size: 16px;
+  margin: 0;
+}
+.hosting-db-guide h4 {
+  color: var(--fuwari-fg);
+  font-size: 14.5px;
+  margin: 18px 0 0;
+}
+.hosting-db-code-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hosting-db-code-head button {
+  background: none;
+  border: none;
+  padding: 6px 4px;
+  min-height: 40px;
+  color: var(--theme-accent);
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.hosting-db-code {
+  margin: 10px 0 0;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--fuwari-fg) 6%, transparent);
+  color: var(--fuwari-fg);
+  font-family: ui-monospace, "SF Mono", Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
 .hosting-field {
   display: block;
   margin-bottom: 16px;

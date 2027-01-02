@@ -1111,6 +1111,23 @@ export function HostingPage() {
     </article>
   );
 
+  const dbZh = locale.startsWith("zh");
+  const dbGuideName =
+    dbInfo?.name ?? me?.database?.name ?? (dbZh ? "你的库名" : "your-db-name");
+  const dbGuideUser =
+    dbInfo?.user ?? me?.database?.user ?? (dbZh ? "你的用户名" : "your-username");
+  const dbGuidePassword = dbZh ? "你的密码" : "your-password";
+  const dbPdoCode = `<?php
+$pdo = new PDO(
+    'mysql:host=127.0.0.1;port=3307;dbname=${dbGuideName};charset=utf8mb4',
+    '${dbGuideUser}',
+    '${dbGuidePassword}',
+    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+);`;
+  const dbMysqliCode = `<?php
+$db = new mysqli('127.0.0.1', '${dbGuideUser}', '${dbGuidePassword}', '${dbGuideName}', 3307);
+$db->set_charset('utf8mb4');`;
+
   return (
     <div className="hosting-page">
       <header className="hosting-heading">
@@ -2280,6 +2297,39 @@ export function HostingPage() {
                         {copy.dbReset}
                       </button>
                     ) : null}
+                  </div>
+                  <div className="hosting-db-guide">
+                    <h3>{copy.dbGuideTitle}</h3>
+                    <p className="hosting-hint">{copy.dbGuideIntro}</p>
+                    <p className="hosting-hint">{copy.dbGuideCreds}</p>
+                    <div className="hosting-db-code-head">
+                      <h4>{copy.dbPdoTitle}</h4>
+                      <button
+                        type="button"
+                        onClick={() => void copyText(dbPdoCode, "dbpdo")}
+                      >
+                        {copied === "dbpdo" ? copy.copied : copy.dbCopyCode}
+                      </button>
+                    </div>
+                    <pre className="hosting-db-code">
+                      <code>{dbPdoCode}</code>
+                    </pre>
+                    <div className="hosting-db-code-head">
+                      <h4>{copy.dbMysqliTitle}</h4>
+                      <button
+                        type="button"
+                        onClick={() => void copyText(dbMysqliCode, "dbmysqli")}
+                      >
+                        {copied === "dbmysqli"
+                          ? copy.copied
+                          : copy.dbCopyCode}
+                      </button>
+                    </div>
+                    <pre className="hosting-db-code">
+                      <code>{dbMysqliCode}</code>
+                    </pre>
+                    <h4>{copy.dbErrorTitle}</h4>
+                    <p className="hosting-hint">{copy.dbErrorBody}</p>
                   </div>
                 </section>
               ) : null}

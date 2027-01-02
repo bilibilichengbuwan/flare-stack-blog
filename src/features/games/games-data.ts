@@ -34,6 +34,21 @@ export const GAMES: Array<GameEntry> = [
       controls: "WASD / arrow keys, or the touch joystick on phones.",
     },
   },
+  {
+    slug: "starlane",
+    file: "/play/starlane",
+    art: { from: "#07080a", to: "#16303a", mark: "星澜" },
+    zh: {
+      name: "星澜突击",
+      line: "驾驶战机穿过星流，击破一波波无人机，拾取多重、护盾与加速。",
+      controls: "WASD / 方向键或鼠标移动，手机拖动飞船，自动瞄准射击。",
+    },
+    en: {
+      name: "Starlane Assault",
+      line: "Pilot through the starflow, break waves of drones, grab multishot, shield and boost.",
+      controls: "WASD / arrows or mouse; drag the ship on phones. Auto-aim fires for you.",
+    },
+  },
 ];
 
 export function gameBySlug(slug: string): GameEntry | undefined {

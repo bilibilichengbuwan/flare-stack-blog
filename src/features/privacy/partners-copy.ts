@@ -26,8 +26,8 @@ const ZH: PrivacyCopy = {
     {
       heading: "极云方程式合作条款",
       paragraphs: [
-        "第一条 chengbuwan blog 与极云方程式仅做友商互推与流量引流，不涉及其他经营合作。",
-        "第二条 双方各自独立运营，各自负责自身服务、售后与合规。",
+        "第一条 chengbuwan blog 与极云方程式仅做友商互推与流量引流，并在 QQ 群内提供部分咨询；除此之外不涉及其他经营合作。",
+        "第二条 QQ 群咨询仅为一般性答疑，不构成服务承诺；双方各自独立运营，各自负责自身服务、售后与合规。",
         "第三条 chengbuwan blog 不参与极云方程式的经营，不承担其经营责任。",
         "第四条 本合作不具排他性，任一方可随时终止合作。",
         "第五条 极云方程式不代表欲海星辰、欲蓝云或 chengbuwan blog，也不代办其任何业务；极云方程式的观点与行为不代表上述各方立场。",
@@ -56,8 +56,8 @@ const EN: PrivacyCopy = {
     {
       heading: "极云方程式 (Jiyun Fangchengshi) — Partnership Terms",
       paragraphs: [
-        "Article 1. chengbuwan blog and 极云方程式 only cross-promote each other as friendly services and refer traffic; no other business cooperation is involved.",
-        "Article 2. Each side operates independently and is responsible for its own services, after-sales support and compliance.",
+        "Article 1. chengbuwan blog and 极云方程式 only cross-promote each other as friendly services, refer traffic, and provide limited consultation in the QQ group; no other business cooperation is involved.",
+        "Article 2. QQ group consultation is general Q&A only and is not a service commitment; each side operates independently and is responsible for its own services, after-sales support and compliance.",
         "Article 3. chengbuwan blog does not take part in the operation of 极云方程式 and bears no responsibility for its business.",
         "Article 4. This arrangement is non-exclusive, and either side may end it at any time.",
         "Article 5. 极云方程式 does not represent 欲海星辰, 欲蓝云 or chengbuwan blog, and does not handle any business on their behalf; its views and actions do not represent any of them.",

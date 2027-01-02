@@ -286,6 +286,35 @@ describe("workersCachePolicy", () => {
     // Search results depend on `q`, which is not in the cache key.
     expect(workersCachePolicy("/search")).toEqual({ cache: "private" });
     expect(workersCachePolicy("/profile")).toEqual({ cache: "private" });
+    // SSR reads the session on these, or the answer depends on geography.
+    for (const path of ["/ai", "/hosting", "/ssl", "/shop", "/pricing"]) {
+      expect(workersCachePolicy(path), path).toEqual({ cache: "private" });
+    }
+  });
+
+  it("edge-caches public shell pages", () => {
+    expect(workersCachePolicy("/blog")).toEqual({
+      cache: "public",
+      tags: ["html", "posts", "popularity", "moments"],
+    });
+    for (const path of [
+      "/games",
+      "/games/starlane",
+      "/tools",
+      "/tools/qr",
+      "/announcements",
+      "/chengbuwan-ui",
+      "/terms",
+      "/privacy",
+      "/status",
+      "/aigc",
+      "/draw",
+    ]) {
+      expect(workersCachePolicy(path), path).toEqual({
+        cache: "public",
+        tags: ["html"],
+      });
+    }
   });
 });
 

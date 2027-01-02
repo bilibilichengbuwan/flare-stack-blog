@@ -45,22 +45,36 @@ export function AnnouncementBar() {
 
   useEffect(() => {
     let alive = true;
-    fetch("/api/announcements")
-      .then(async (res) => {
-        if (!res.ok) return;
-        const data = (await res.json().catch(() => ({}))) as {
-          items?: Array<PublicAnnouncementItem>;
-        };
-        if (!alive) return;
-        const dismissed = readDismissed();
-        const next = (data.items ?? []).find(
-          (i) => dismissed[String(i.id)] !== i.updatedAt,
-        );
-        setItem(next ?? null);
-      })
-      .catch(() => {});
+    // Wait for idle so the announcement lookup never competes with
+    // first paint or hydration on slow connections.
+    const idle =
+      typeof window.requestIdleCallback === "function"
+        ? window.requestIdleCallback(() => load(), { timeout: 2000 })
+        : window.setTimeout(load, 600);
+    function load() {
+      if (!alive) return;
+      fetch("/api/announcements")
+        .then(async (res) => {
+          if (!res.ok) return;
+          const data = (await res.json().catch(() => ({}))) as {
+            items?: Array<PublicAnnouncementItem>;
+          };
+          if (!alive) return;
+          const dismissed = readDismissed();
+          const next = (data.items ?? []).find(
+            (i) => dismissed[String(i.id)] !== i.updatedAt,
+          );
+          setItem(next ?? null);
+        })
+        .catch(() => {});
+    }
     return () => {
       alive = false;
+      if (typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(idle as number);
+      } else {
+        window.clearTimeout(idle as number);
+      }
     };
   }, []);
 

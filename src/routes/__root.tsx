@@ -128,11 +128,9 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
           title: "JSON Feed",
           href: "/feed.json",
         },
-        // Adsterra serves its ad scripts from bauval.org; warming the
-        // connection up front shaves the lazy slot's load time, which
-        // matters on slow cross-border routes.
-        { rel: "preconnect", href: "https://bauval.org" },
-        { rel: "dns-prefetch", href: "https://bauval.org" },
+        // No preconnect to the ad domain: slots load lazily near the
+        // viewport, and the domain is unreachable for some visitors, so
+        // warming it up on every page only competes with first paint.
       ],
     };
   },

@@ -45,6 +45,8 @@ function appendAdScript(
   const attempt = (retriesLeft: number) => {
     const script = document.createElement("script");
     script.dataset.cfasync = "false";
+    script.async = true;
+    script.fetchPriority = "low";
     configure?.(script);
     script.src = src;
     script.onerror = () => {
@@ -91,7 +93,7 @@ function useLazyLoad<T extends HTMLElement>(load: (el: T) => void) {
         observer.disconnect();
         loadRef.current(el);
       },
-      { rootMargin: "800px" },
+      { rootMargin: "300px" },
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -128,7 +130,7 @@ export function AdsterraPostAds() {
   const nativeRef = useLazyLoad<HTMLDivElement>((el) => {
     appendAdScript(el, NATIVE_SCRIPT_SRC, (script) => {
       script.async = true;
-      script.fetchPriority = "high";
+      script.fetchPriority = "low";
     });
   });
 

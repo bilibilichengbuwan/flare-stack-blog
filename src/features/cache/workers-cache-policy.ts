@@ -66,7 +66,11 @@ export function workersCacheKey(
 ): string {
   const parsed = typeof url === "string" ? new URL(url) : url;
   const pathname = parsed.pathname;
-  if (pathname === "/" || normalizePathname(pathname) === "/moments") {
+  if (
+    pathname === "/" ||
+    normalizePathname(pathname) === "/moments" ||
+    normalizePathname(pathname) === "/blog"
+  ) {
     const page = parsed.searchParams.get("page");
     return page && page !== "1"
       ? `${pathname}?${new URLSearchParams({ page })}`
@@ -188,6 +192,33 @@ export function workersCachePolicy(pathname: string): WorkersCachePolicy {
   if (path === "/friend-links") {
     return { cache: "public", tags: [HTML_TAG, FRIEND_LINKS_TAG] };
   }
+  if (path === "/blog") {
+    return {
+      cache: "public",
+      tags: [HTML_TAG, POSTS_TAG, POPULARITY_TAG, MOMENTS_TAG],
+    };
+  }
+  // Public shell pages: no loader reads the session (the header looks it
+  // up in the browser), and their data arrives by client fetch, so the
+  // server-rendered copy is the same for every visitor. Caching them at
+  // the edge skips a full SSR + D1 round trip per visit. Pages whose
+  // components read `sessionQuery` during SSR (/ai, /hosting, /ssl,
+  // /shop) and geo-dependent /pricing stay private below.
+  if (
+    path === "/games" ||
+    path.startsWith("/games/") ||
+    path === "/tools" ||
+    path.startsWith("/tools/") ||
+    path === "/announcements" ||
+    path === "/chengbuwan-ui" ||
+    path === "/terms" ||
+    path === "/privacy" ||
+    path === "/status" ||
+    path === "/aigc" ||
+    path === "/draw"
+  ) {
+    return { cache: "public", tags: [HTML_TAG] };
+  }
   // /search stays private: its results depend on `q`, which the cache key
   // deliberately does not carry (unbounded keys), so a cached copy would
   // answer one visitor's query to the next.
@@ -205,6 +236,12 @@ export function workersCachePolicy(pathname: string): WorkersCachePolicy {
   }
   if (SITE_DOCUMENTS_HTML_ONLY.has(path)) {
     return { cache: "public", tags: [HTML_TAG] };
+  }
+  if (path === "/api/announcements") {
+    // Public, identical for every visitor; the handler sets its own
+    // short s-maxage. Forcing private here made every page view hit
+    // the Worker for the announcement lookup.
+    return { cache: "public", tags: [] };
   }
   if (path === "/stats.js") {
     return { cache: "public", tags: [] };

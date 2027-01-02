@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import "./announcements.css";
 
 interface Item {
@@ -51,6 +51,7 @@ export function AnnouncementsAdminPage() {
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+  const scrollerRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(() => {
     fetch("/api/admin/announcements")
@@ -125,13 +126,13 @@ export function AnnouncementsAdminPage() {
       startsAt: toLocalInput(item.startsAt),
       endsAt: toLocalInput(item.endsAt),
     });
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    scrollerRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const activeCount = items.filter((i) => i.active).length;
 
   return (
-    <div className="ann-admin">
+    <div className="ann-admin" ref={scrollerRef}>
       <header>
         <h1>公告</h1>
         <p>

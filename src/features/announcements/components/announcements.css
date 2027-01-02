@@ -112,11 +112,19 @@
   font-size: 15px;
 }
 
-/* 管理员后台 */
+/* 管理员后台：外层工作区固定高度不滚动，本页自己做滚动容器 */
 .ann-admin {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
   max-width: 860px;
   margin: 0 auto;
   padding: 20px 16px 48px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   color: var(--foreground, #26221c);
 }
 .ann-admin h1 {

@@ -2287,6 +2287,7 @@ export function HostingPage() {
           </div>
         )
       ) : null}
+      <p className="hosting-powered-by">{copy.poweredBy}</p>
     </div>
   );
 }

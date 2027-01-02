@@ -212,6 +212,7 @@ export function workersCachePolicy(pathname: string): WorkersCachePolicy {
     path === "/announcements" ||
     path === "/chengbuwan-ui" ||
     path === "/terms" ||
+    path === "/partners" ||
     path === "/privacy" ||
     path === "/status" ||
     path === "/aigc" ||

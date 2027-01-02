@@ -8,6 +8,7 @@ const STATIC_HREF = {
   "/posts": "/posts",
   "/moments": "/moments",
   "/friend-links": "/friend-links",
+  "/partners": "/partners",
 } as const;
 
 function postSlugFromHref(href: string): string | null {

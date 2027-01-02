@@ -33,6 +33,7 @@ import { Route as PublicDrawRouteImport } from './routes/_public/draw'
 import { Route as PublicFriendLinksRouteImport } from './routes/_public/friend-links'
 import { Route as PublicGamesRouteImport } from './routes/_public/games'
 import { Route as PublicHostingRouteImport } from './routes/_public/hosting'
+import { Route as PublicPartnersRouteImport } from './routes/_public/partners'
 import { Route as PublicPostsRouteImport } from './routes/_public/posts'
 import { Route as PublicPricingRouteImport } from './routes/_public/pricing'
 import { Route as PublicPrivacyRouteImport } from './routes/_public/privacy'
@@ -246,6 +247,11 @@ const PublicGamesRoute = PublicGamesRouteImport.update({
 const PublicHostingRoute = PublicHostingRouteImport.update({
   id: '/hosting',
   path: '/hosting',
+  getParentRoute: () => PublicRouteRoute,
+} as any)
+const PublicPartnersRoute = PublicPartnersRouteImport.update({
+  id: '/partners',
+  path: '/partners',
   getParentRoute: () => PublicRouteRoute,
 } as any)
 const PublicPostsRoute = PublicPostsRouteImport.update({
@@ -764,6 +770,7 @@ export interface FileRoutesByFullPath {
   '/friend-links': typeof PublicFriendLinksRoute
   '/games': typeof PublicGamesRoute
   '/hosting': typeof PublicHostingRoute
+  '/partners': typeof PublicPartnersRoute
   '/posts': typeof PublicPostsRoute
   '/pricing': typeof PublicPricingRoute
   '/privacy': typeof PublicPrivacyRoute
@@ -880,6 +887,7 @@ export interface FileRoutesByTo {
   '/friend-links': typeof PublicFriendLinksRoute
   '/games': typeof PublicGamesRoute
   '/hosting': typeof PublicHostingRoute
+  '/partners': typeof PublicPartnersRoute
   '/posts': typeof PublicPostsRoute
   '/pricing': typeof PublicPricingRoute
   '/privacy': typeof PublicPrivacyRoute
@@ -1002,6 +1010,7 @@ export interface FileRoutesById {
   '/_public/friend-links': typeof PublicFriendLinksRoute
   '/_public/games': typeof PublicGamesRoute
   '/_public/hosting': typeof PublicHostingRoute
+  '/_public/partners': typeof PublicPartnersRoute
   '/_public/posts': typeof PublicPostsRoute
   '/_public/pricing': typeof PublicPricingRoute
   '/_public/privacy': typeof PublicPrivacyRoute
@@ -1125,6 +1134,7 @@ export interface FileRouteTypes {
     | '/friend-links'
     | '/games'
     | '/hosting'
+    | '/partners'
     | '/posts'
     | '/pricing'
     | '/privacy'
@@ -1241,6 +1251,7 @@ export interface FileRouteTypes {
     | '/friend-links'
     | '/games'
     | '/hosting'
+    | '/partners'
     | '/posts'
     | '/pricing'
     | '/privacy'
@@ -1362,6 +1373,7 @@ export interface FileRouteTypes {
     | '/_public/friend-links'
     | '/_public/games'
     | '/_public/hosting'
+    | '/_public/partners'
     | '/_public/posts'
     | '/_public/pricing'
     | '/_public/privacy'
@@ -1678,6 +1690,13 @@ declare module '@tanstack/react-router' {
       path: '/hosting'
       fullPath: '/hosting'
       preLoaderRoute: typeof PublicHostingRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
+    '/_public/partners': {
+      id: '/_public/partners'
+      path: '/partners'
+      fullPath: '/partners'
+      preLoaderRoute: typeof PublicPartnersRouteImport
       parentRoute: typeof PublicRouteRoute
     }
     '/_public/posts': {
@@ -2411,6 +2430,7 @@ interface PublicRouteRouteChildren {
   PublicFriendLinksRoute: typeof PublicFriendLinksRoute
   PublicGamesRoute: typeof PublicGamesRoute
   PublicHostingRoute: typeof PublicHostingRoute
+  PublicPartnersRoute: typeof PublicPartnersRoute
   PublicPostsRoute: typeof PublicPostsRoute
   PublicPricingRoute: typeof PublicPricingRoute
   PublicPrivacyRoute: typeof PublicPrivacyRoute
@@ -2445,6 +2465,7 @@ const PublicRouteRouteChildren: PublicRouteRouteChildren = {
   PublicFriendLinksRoute: PublicFriendLinksRoute,
   PublicGamesRoute: PublicGamesRoute,
   PublicHostingRoute: PublicHostingRoute,
+  PublicPartnersRoute: PublicPartnersRoute,
   PublicPostsRoute: PublicPostsRoute,
   PublicPricingRoute: PublicPricingRoute,
   PublicPrivacyRoute: PublicPrivacyRoute,

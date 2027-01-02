@@ -4,6 +4,7 @@ import {
   FileText,
   Folder,
   Globe,
+  Handshake,
   Home,
   Link2,
   MessageCircle,
@@ -176,6 +177,7 @@ const BUILT_IN_ICONS: Record<string, LucideIcon> = {
   posts: BookOpen,
   moments: MessageCircle,
   "friend-links": Link2,
+  partners: Handshake,
 };
 
 /**

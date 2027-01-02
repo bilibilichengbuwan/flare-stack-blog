@@ -214,6 +214,12 @@ function PublicLayout() {
         href: "/friend-links",
         external: false,
       },
+      {
+        id: "partners",
+        label: m.nav_partners(),
+        href: "/partners",
+        external: false,
+      },
       ...customNavOptions(siteConfig.navLinks),
     ],
     [showMoments, siteConfig.navLinks],

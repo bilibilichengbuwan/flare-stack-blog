@@ -1,8 +1,16 @@
 /* 风控后台：珍珠玻璃面板语言，克制暖色，窄屏不溢出 */
 .risk-page {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
   max-width: 860px;
   margin: 0 auto;
   padding: 20px 16px 48px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   color: var(--foreground, #26221c);
 }
 .risk-page h1 {

@@ -126,6 +126,17 @@ export async function checkIpBan(
   }
 }
 
+export async function getUserBan(env: Env, userId: string) {
+  try { return await activeBan(env, "user", userId); } catch { return null; }
+}
+
+async function syncFreeze(env: Env, userId: string, until: number | null) {
+  try {
+    const { syncFreezeForUser } = await import("@/features/hosting/hosting.server");
+    await syncFreezeForUser(env, userId, until);
+  } catch { /* freeze sync best-effort; blog-side guard still blocks */ }
+}
+
 export async function checkUserBan(
   env: Env,
   userId: string,
@@ -225,6 +236,7 @@ export async function recordRiskSignal(
       reason,
       checkedAt: now,
     });
+    if (rule.subject === "user") await syncFreeze(env, subject, expiresAt);
     await limiter.clearWindow();
   } catch {
     // 风控自身故障只记录不扩散
@@ -364,6 +376,10 @@ export async function handleAdminRisk(
       createdAt: new Date(now),
     });
     banCache.delete(`${ban.subjectType}:${ban.subject}`);
+    if (ban.subjectType === "user") {
+      const still = await activeBan(env, "user", ban.subject).catch(() => null);
+      await syncFreeze(env, ban.subject, still?.expiresAt ?? null);
+    }
     return json({ ok: true });
   }
 
@@ -436,6 +452,7 @@ export async function handleAdminRisk(
       reason,
       checkedAt: now,
     });
+    if (subjectType === "user") await syncFreeze(env, subject, expiresAt);
     return json({ ok: true });
   }
 

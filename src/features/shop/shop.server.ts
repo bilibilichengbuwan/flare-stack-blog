@@ -16,6 +16,7 @@ import {
   waffoConfigWithProducts,
 } from "@/features/billing/billing.server";
 import { parseDisplayAmountToCents } from "@/features/billing/billing-core";
+import { getUserBan } from "@/features/risk/risk.server";
 import { getRateLimiter } from "@/lib/do/rate-limiter-binding";
 import {
   couponDiscount,
@@ -325,6 +326,8 @@ async function handleCreateOrder(request: Request, env: Env) {
   if (!originOk(request)) return fail("请求来源不正确。", 403);
   const user = await requireUser(request, env);
   if (user instanceof Response) return user;
+  const ban = await getUserBan(env, user.id);
+  if (ban) return fail("账号已被风控封禁，资产已冻结，暂时不能下单。如有误封请联系站长申诉。", 403);
   const limiter = await getRateLimiter(`shop-order:${user.id}`);
   const limit = await limiter.checkLimit({ capacity: 10, interval: "1h" });
   if (!limit.allowed) return fail("操作太频繁，稍后再试。", 429);

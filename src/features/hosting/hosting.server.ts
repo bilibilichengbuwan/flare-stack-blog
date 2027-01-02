@@ -16,6 +16,7 @@ import {
   sslPayload,
   startSslIssuance,
 } from "./hosting-ssl.server";
+import { getUserBan } from "@/features/risk/risk.server";
 import { serverEnv } from "@/lib/env/server.env";
 import { edgeOnePurgeHost } from "./hosting-edgeone.server";
 import {
@@ -391,6 +392,17 @@ export async function disableSitesForBannedUser(
     disabled += 1;
   }
   return disabled;
+}
+
+/** 风控账号封禁 -> 资产冻结：源站站点显示封禁页；解封传 null。到期源站自动恢复。 */
+export async function syncFreezeForUser(env: Env, ownerId: string, until: number | null): Promise<number> {
+  const db = getDb(env);
+  const rows = await db.query.hostedSite.findMany({ where: eq(hostedSite.ownerId, ownerId) });
+  for (const row of rows) {
+    await originCall(env, "set-frozen", { slug: row.slug, ownerId, frozenUntil: until });
+    await purgeDistribution(env, row.slug);
+  }
+  return rows.length;
 }
 
 function slugError(slug: string, allowUnderscore = false): string | null {
@@ -2541,6 +2553,13 @@ export async function handleHosting(
 
   const user = await requireUser(request, env);
   if (user instanceof Response) return user;
+
+  // 资产冻结：账号风控封禁期间禁止发布/修改/删除/域名/SSL/文件/数据库变更，只读放行
+  const MUTATING = ["publish","install-wordpress","delete","domain","domain-verify","domain-remove","ssl-enable","ssl-disable","ssl-force","site-settings","file-edit","file-save","db-ensure","db-reset-password"];
+  if (MUTATING.includes(action) && user.role !== "admin") {
+    const ban = await getUserBan(env, user.id);
+    if (ban) return fail(`账号已被风控封禁，资产已冻结，${new Date(ban.expiresAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})} 后自动恢复。如有误封请联系站长申诉。`, 403);
+  }
 
   if (action === "me" && request.method === "GET") return handleMe(user, env);
   if (action === "check-slug" && request.method === "GET") {

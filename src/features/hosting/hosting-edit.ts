@@ -74,6 +74,36 @@ export function parseEditablePath(value: unknown): string | null {
   return isEditablePath(path) ? path : null;
 }
 
+/**
+ * A path a file may be renamed to: same shape rules as an editable
+ * path, but any suffix is allowed (publishing has no extension
+ * restrictions, so index.html -> index.php and logo.png -> hero.png
+ * both work). Runtime names stay refused at any depth.
+ */
+export function parseRenamePath(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const path = value.trim().replace(/\\/g, "/");
+  if (!path || path.length > 240 || path.startsWith("/")) return null;
+  // eslint-disable-next-line no-control-regex
+  if (/[\x00-\x1f\x7f:]/.test(path)) return null;
+  const parts = path.split("/");
+  if (parts.length > 10) return null;
+  if (
+    parts.some(
+      (p) =>
+        p === "" ||
+        p === "." ||
+        p === ".." ||
+        p.endsWith(" ") ||
+        p.length > 100 ||
+        INTERNAL_NAMES.has(p.toLowerCase()),
+    )
+  ) {
+    return null;
+  }
+  return path;
+}
+
 export function isEditablePath(path: string): boolean {
   const name = path.split("/").pop()?.toLowerCase() ?? "";
   if (name.startsWith(".") && EDITABLE_EXTS.has(name.slice(1))) return true;
@@ -105,5 +135,30 @@ export function applyFileEdit(
   if (!exists) return [...files, { path, data }];
   return files.map((f) =>
     f.path.toLowerCase() === key ? { path: f.path, data } : f,
+  );
+}
+
+/**
+ * Rename one file in the exported live tree, bytes untouched.
+ * Refuses a missing source and a target that already exists (a
+ * case-only rename of the same file is allowed). The result still
+ * goes through validateFiles + moderation, so renaming away the
+ * only entry file is refused there.
+ */
+export function applyFileRename(
+  files: EditFile[],
+  from: string,
+  to: string,
+): EditFile[] | string {
+  const fromKey = from.toLowerCase();
+  const toKey = to.toLowerCase();
+  const source = files.find((f) => f.path.toLowerCase() === fromKey);
+  if (!source) return "文件不存在。";
+  if (source.path === to) return "新文件名和原来一样。";
+  if (toKey !== fromKey && files.some((f) => f.path.toLowerCase() === toKey)) {
+    return `已经有同名文件了：${to}`;
+  }
+  return files.map((f) =>
+    f.path.toLowerCase() === fromKey ? { path: to, data: f.data } : f,
   );
 }

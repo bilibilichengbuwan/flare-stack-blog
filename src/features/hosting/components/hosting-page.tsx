@@ -559,6 +559,39 @@ export function HostingPage() {
     if (verdict === "pass") void loadFiles(filesSite.slug);
   }
 
+  async function renameFile(path: string) {
+    if (!filesSite) return;
+    const input = window.prompt(`${copy.fileRenamePrompt}\n${path}`, path);
+    if (input === null) return;
+    const renameTo = input.trim().replace(/\\/g, "/");
+    if (!renameTo || renameTo === path) return;
+    setEditorBusy(true);
+    setEditorMsg(null);
+    const res = await api<{ verdict: string; reason?: string }>("file-save", {
+      method: "POST",
+      body: JSON.stringify({ slug: filesSite.slug, path, renameTo }),
+    });
+    setEditorBusy(false);
+    if (!res.ok) {
+      setEditorMsg({ kind: "error", text: res.data.error ?? copy.loadError });
+      return;
+    }
+    const verdict = res.data.verdict;
+    setEditorMsg({
+      kind:
+        verdict === "pass" ? "ok" : verdict === "pending" ? "warn" : "error",
+      text:
+        (verdict === "pass"
+          ? copy.editorPass
+          : verdict === "pending"
+            ? copy.editorPending
+            : copy.editorReject) +
+        (res.data.reason ? ` ${res.data.reason}` : ""),
+    });
+    void refresh();
+    if (verdict === "pass") void loadFiles(filesSite.slug);
+  }
+
   async function copyText(text: string, key: string) {
     try {
       await navigator.clipboard.writeText(text);
@@ -1834,6 +1867,14 @@ export function HostingPage() {
                                     : copy.fileEdit}
                                 </button>
                               ) : null}
+                              <button
+                                type="button"
+                                className="hosting-file-act"
+                                disabled={editorBusy}
+                                onClick={() => void renameFile(file.path)}
+                              >
+                                {copy.fileRename}
+                              </button>
                               <button
                                 type="button"
                                 className="hosting-file-act"

@@ -256,6 +256,9 @@ const ZH = {
   editorPending: "已提交审核，旧版保持在线，通过后自动上线。",
   editorReject: "审核未通过，旧版保持在线。",
   fileDeleteConfirm: "删除这个文件？删除同样走审核，通过后生效。",
+  fileRename: "重命名",
+  fileRenamePrompt:
+    "输入新路径（可改目录和后缀，如 index.php）。重命名同样走审核，通过后生效。",
 };
 
 const EN: typeof ZH = {
@@ -520,6 +523,9 @@ const EN: typeof ZH = {
   editorPending: "In review — old version stays live, goes live on pass.",
   editorReject: "Review rejected — old version stays live.",
   fileDeleteConfirm: "Delete this file? Deletion is reviewed too.",
+  fileRename: "Rename",
+  fileRenamePrompt:
+    "New path (folder and extension can change, e.g. index.php). Renames are reviewed too.",
 };
 
 export type HostingCopy = typeof ZH;

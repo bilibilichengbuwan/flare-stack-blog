@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   applyFileEdit,
+  applyFileRename,
   isEditablePath,
   parseEditablePath,
+  parseRenamePath,
 } from "./hosting-edit";
 
 const enc = (s: string) => new TextEncoder().encode(s);
@@ -82,5 +84,59 @@ describe("applyFileEdit", () => {
     const next = applyFileEdit(files, "logo.png", null);
     expect(Array.isArray(next) && next.length).toBe(1);
     expect(typeof applyFileEdit(files, "nope.html", null)).toBe("string");
+  });
+});
+
+describe("parseRenamePath", () => {
+  it("accepts any suffix, including binary files", () => {
+    for (const p of ["index.php", "css/site.css", "hero.png", "data.bin"]) {
+      expect(parseRenamePath(p)).toBe(p);
+    }
+    expect(parseRenamePath("css\\site.css")).toBe("css/site.css");
+  });
+
+  it("refuses traversal, absolute and runtime paths", () => {
+    for (const p of [
+      "../index.php",
+      "/index.php",
+      "a/../../b.php",
+      ".tmp/x.php",
+      "a/.sessions/x.php",
+      "a//b.php",
+      "a:b.php",
+      "",
+    ]) {
+      expect(parseRenamePath(p)).toBeNull();
+    }
+  });
+});
+
+describe("applyFileRename", () => {
+  const files = [
+    { path: "index.html", data: enc("<h1>hi</h1>") },
+    { path: "logo.png", data: new Uint8Array([0x89, 0x50]) },
+  ];
+
+  it("renames index.html to index.php, bytes untouched", () => {
+    const next = applyFileRename(files, "index.html", "index.php");
+    expect(Array.isArray(next)).toBe(true);
+    if (!Array.isArray(next)) return;
+    expect(next.map((f) => f.path)).toEqual(["index.php", "logo.png"]);
+    expect(next[0].data).toEqual(files[0].data);
+  });
+
+  it("allows a case-only rename", () => {
+    const next = applyFileRename(files, "index.html", "Index.html");
+    expect(Array.isArray(next) && next[0].path).toBe("Index.html");
+  });
+
+  it("refuses missing source, same name and existing target", () => {
+    expect(typeof applyFileRename(files, "nope.html", "x.php")).toBe("string");
+    expect(typeof applyFileRename(files, "index.html", "index.html")).toBe(
+      "string",
+    );
+    expect(typeof applyFileRename(files, "index.html", "LOGO.PNG")).toBe(
+      "string",
+    );
   });
 });

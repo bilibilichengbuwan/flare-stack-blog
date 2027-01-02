@@ -16,3 +16,4 @@ export * from "./shop.table";
 export * from "./ssl.table";
 export * from "./games.table";
 export * from "./ai-api-keys.table";
+export * from "./risk.table";

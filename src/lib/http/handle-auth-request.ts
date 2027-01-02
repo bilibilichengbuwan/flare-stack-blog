@@ -2,6 +2,7 @@ import { getAuth } from "@/lib/auth/auth.server";
 import { getDb } from "@/lib/db";
 import { enforceIpRateLimit } from "./rate-limit";
 import { enforceCaptcha } from "./captcha";
+import { checkIpBan, recordIpSignal } from "@/features/risk/risk.server";
 
 // Sending a Sign-in Code or a reset link emails anyone, and a password
 // guess is the cheapest attack there is, so all three need a human.
@@ -28,6 +29,9 @@ export async function handleAuthRequest(
   const pathname = new URL(request.url).pathname;
 
   if (request.method === "POST") {
+    // 风控：IP 已被自动封禁的，登录相关写接口直接拒绝。
+    const banned = await checkIpBan(request, env);
+    if (banned) return banned;
     // The legacy sign-in page cannot run the captcha widget; its handler verifies
     // its own captcha first and only then passes this internal flag. It is
     // never read from the request, so visitors cannot set it themselves.
@@ -43,7 +47,10 @@ export async function handleAuthRequest(
         request,
         CAPTCHA_PROTECTED_PATHS.get(pathname) ?? "login",
       );
-      if (captchaResponse) return captchaResponse;
+      if (captchaResponse) {
+        await recordIpSignal(env, request, "captcha-failure");
+        return captchaResponse;
+      }
     }
 
     if (HOURLY_LIMITED_PATHS.has(pathname)) {
@@ -52,7 +59,10 @@ export async function handleAuthRequest(
         interval: "1m",
         key: `auth:${pathname}:1m`,
       });
-      if (minuteLimit) return minuteLimit;
+      if (minuteLimit) {
+        await recordIpSignal(env, request, "rate-limit-hit");
+        return minuteLimit;
+      }
 
       const hourlyLimit = await enforceIpRateLimit(request, {
         // Password sign-in is a daily path, not a mail send; a shared
@@ -63,18 +73,34 @@ export async function handleAuthRequest(
         interval: "1h",
         key: `auth:${pathname}:1h`,
       });
-      if (hourlyLimit) return hourlyLimit;
+      if (hourlyLimit) {
+        await recordIpSignal(env, request, "rate-limit-hit");
+        return hourlyLimit;
+      }
     } else {
       const minuteLimit = await enforceIpRateLimit(request, {
         capacity: 5,
         interval: "1m",
         key: `auth:${pathname}:1m`,
       });
-      if (minuteLimit) return minuteLimit;
+      if (minuteLimit) {
+        await recordIpSignal(env, request, "rate-limit-hit");
+        return minuteLimit;
+      }
     }
   }
 
   const db = getDb(env);
   const auth = getAuth({ db, env });
-  return auth.handler(request);
+  const response = await auth.handler(request);
+  // 风控：密码/验证码登录失败计数，1 小时 20 次自动封 IP。
+  if (
+    request.method === "POST" &&
+    (pathname === "/api/auth/sign-in/email" ||
+      pathname === "/api/auth/sign-in/email-otp") &&
+    (response.status === 401 || response.status === 400)
+  ) {
+    await recordIpSignal(env, request, "login-failure");
+  }
+  return response;
 }

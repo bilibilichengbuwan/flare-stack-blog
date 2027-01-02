@@ -1,0 +1,85 @@
+/* 风控后台：珍珠玻璃面板语言，克制暖色，窄屏不溢出 */
+.risk-page {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 20px 16px 48px;
+  color: var(--foreground, #26221c);
+}
+.risk-page h1 {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.risk-page header p {
+  color: var(--muted-foreground, #6f675c);
+  font-size: 14px;
+  margin-top: 4px;
+}
+.risk-card {
+  margin-top: 18px;
+  padding: 16px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--card, #fffdf8) 88%, transparent);
+  box-shadow:
+    inset 0 0 0 1px rgba(38, 34, 28, 0.08),
+    0 1px 2px rgba(18, 22, 28, 0.04),
+    0 6px 16px -12px rgba(18, 22, 28, 0.16);
+}
+.risk-card h2 {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.risk-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid rgba(38, 34, 28, 0.07);
+  font-size: 14px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.risk-row:first-of-type {
+  border-top: none;
+}
+.risk-muted {
+  color: var(--muted-foreground, #6f675c);
+  font-size: 13px;
+}
+.risk-error {
+  color: #b3402e;
+  font-size: 14px;
+  margin-top: 12px;
+}
+.risk-btn {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: none;
+  background: #2f5d8a;
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.risk-btn:active {
+  transform: scale(0.97);
+}
+.risk-btn-ghost {
+  background: transparent;
+  color: var(--muted-foreground, #6f675c);
+  box-shadow: inset 0 0 0 1px rgba(38, 34, 28, 0.16);
+}
+.risk-input {
+  flex: 1;
+  min-width: 180px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(38, 34, 28, 0.16);
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+}

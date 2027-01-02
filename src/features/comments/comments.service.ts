@@ -293,6 +293,11 @@ export async function createComment(
     if (isMuted(actor?.mutedAt)) {
       return err({ reason: "USER_MUTED" });
     }
+    // 风控自动封禁（评论刷屏等）：封禁期内按禁言处理。
+    const { checkUserBan } = await import("@/features/risk/risk.server");
+    if (await checkUserBan(context.env, context.session.user.id)) {
+      return err({ reason: "USER_MUTED" });
+    }
   }
 
   let rootId: number | null = null;
@@ -356,6 +361,14 @@ export async function createComment(
   }
 
   await commentsChanged(context, target);
+
+  // 风控：记一次评论信号，10 分钟 20 条触发自动封禁（管理员豁免在风控内）。
+  if (!isAdmin) {
+    const { recordRiskSignal } = await import("@/features/risk/risk.server");
+    context.executionCtx.waitUntil(
+      recordRiskSignal(context.env, "comment-flood", context.session.user.id),
+    );
+  }
 
   if (replyToCommentId) {
     await sendReplyNotification(context, {

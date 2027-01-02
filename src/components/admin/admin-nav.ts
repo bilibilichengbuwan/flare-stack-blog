@@ -11,6 +11,7 @@ import {
   MessageSquare,
   Palette,
   Settings,
+  ShieldAlert,
   Store,
   Tags,
   Users,
@@ -142,6 +143,13 @@ export const ADMIN_NAV: ReadonlyArray<AdminNavGroup> = [
         prefix: "/admin/oauth-apps",
         label: () => m.admin_sidebar_oauth_apps(),
         icon: AppWindow,
+      },
+      {
+        id: "risk",
+        to: "/admin/risk",
+        prefix: "/admin/risk",
+        label: () => "风控",
+        icon: ShieldAlert,
       },
       {
         id: "muted-users",

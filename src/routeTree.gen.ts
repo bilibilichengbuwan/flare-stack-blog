@@ -54,6 +54,7 @@ import { Route as AdminMutedUsersRouteImport } from './routes/admin/muted-users'
 import { Route as AdminOauthAppsRouteImport } from './routes/admin/oauth-apps'
 import { Route as AdminPersonalizeRouteImport } from './routes/admin/personalize'
 import { Route as AdminPostsRouteRouteImport } from './routes/admin/posts/route'
+import { Route as AdminRiskRouteImport } from './routes/admin/risk'
 import { Route as AdminSettingsRouteRouteImport } from './routes/admin/settings/route'
 import { Route as AdminShopRouteImport } from './routes/admin/shop'
 import { Route as AdminTaxonomyRouteImport } from './routes/admin/taxonomy'
@@ -97,6 +98,7 @@ import { Route as AdminSettingsMaintenanceRouteImport } from './routes/admin/set
 import { Route as AdminSettingsNotificationsRouteImport } from './routes/admin/settings/notifications'
 import { Route as AdminSettingsSiteRouteImport } from './routes/admin/settings/site'
 import { Route as ApiAdminOauthAppsRouteImport } from './routes/api.admin.oauth-apps'
+import { Route as ApiAdminRiskRouteImport } from './routes/api.admin.risk'
 import { Route as ApiAiChatRouteImport } from './routes/api.ai.chat'
 import { Route as ApiAiChatsRouteImport } from './routes/api.ai.chats'
 import { Route as ApiAiFilesRouteImport } from './routes/api.ai.files'
@@ -347,6 +349,11 @@ const AdminPostsRouteRoute = AdminPostsRouteRouteImport.update({
   path: '/posts',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminRiskRoute = AdminRiskRouteImport.update({
+  id: '/risk',
+  path: '/risk',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const AdminSettingsRouteRoute = AdminSettingsRouteRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -566,6 +573,11 @@ const ApiAdminOauthAppsRoute = ApiAdminOauthAppsRouteImport.update({
   path: '/api/admin/oauth-apps',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminRiskRoute = ApiAdminRiskRouteImport.update({
+  id: '/api/admin/risk',
+  path: '/api/admin/risk',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAiChatRoute = ApiAiChatRouteImport.update({
   id: '/api/ai/chat',
   path: '/api/ai/chat',
@@ -746,6 +758,7 @@ export interface FileRoutesByFullPath {
   '/admin/muted-users': typeof AdminMutedUsersRoute
   '/admin/oauth-apps': typeof AdminOauthAppsRoute
   '/admin/personalize': typeof AdminPersonalizeRoute
+  '/admin/risk': typeof AdminRiskRoute
   '/admin/shop': typeof AdminShopRoute
   '/admin/taxonomy': typeof AdminTaxonomyRoute
   '/api/$': typeof ApiSplatRoute
@@ -783,6 +796,7 @@ export interface FileRoutesByFullPath {
   '/admin/settings/notifications': typeof AdminSettingsNotificationsRoute
   '/admin/settings/site': typeof AdminSettingsSiteRoute
   '/api/admin/oauth-apps': typeof ApiAdminOauthAppsRoute
+  '/api/admin/risk': typeof ApiAdminRiskRoute
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/ai/chats': typeof ApiAiChatsRouteWithChildren
   '/api/ai/files': typeof ApiAiFilesRouteWithChildren
@@ -856,6 +870,7 @@ export interface FileRoutesByTo {
   '/admin/muted-users': typeof AdminMutedUsersRoute
   '/admin/oauth-apps': typeof AdminOauthAppsRoute
   '/admin/personalize': typeof AdminPersonalizeRoute
+  '/admin/risk': typeof AdminRiskRoute
   '/admin/shop': typeof AdminShopRoute
   '/admin/taxonomy': typeof AdminTaxonomyRoute
   '/api/$': typeof ApiSplatRoute
@@ -893,6 +908,7 @@ export interface FileRoutesByTo {
   '/admin/settings/notifications': typeof AdminSettingsNotificationsRoute
   '/admin/settings/site': typeof AdminSettingsSiteRoute
   '/api/admin/oauth-apps': typeof ApiAdminOauthAppsRoute
+  '/api/admin/risk': typeof ApiAdminRiskRoute
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/ai/chats': typeof ApiAiChatsRouteWithChildren
   '/api/ai/files': typeof ApiAiFilesRouteWithChildren
@@ -972,6 +988,7 @@ export interface FileRoutesById {
   '/admin/muted-users': typeof AdminMutedUsersRoute
   '/admin/oauth-apps': typeof AdminOauthAppsRoute
   '/admin/personalize': typeof AdminPersonalizeRoute
+  '/admin/risk': typeof AdminRiskRoute
   '/admin/shop': typeof AdminShopRoute
   '/admin/taxonomy': typeof AdminTaxonomyRoute
   '/api/$': typeof ApiSplatRoute
@@ -1010,6 +1027,7 @@ export interface FileRoutesById {
   '/admin/settings/notifications': typeof AdminSettingsNotificationsRoute
   '/admin/settings/site': typeof AdminSettingsSiteRoute
   '/api/admin/oauth-apps': typeof ApiAdminOauthAppsRoute
+  '/api/admin/risk': typeof ApiAdminRiskRoute
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/ai/chats': typeof ApiAiChatsRouteWithChildren
   '/api/ai/files': typeof ApiAiFilesRouteWithChildren
@@ -1089,6 +1107,7 @@ export interface FileRouteTypes {
     | '/admin/muted-users'
     | '/admin/oauth-apps'
     | '/admin/personalize'
+    | '/admin/risk'
     | '/admin/shop'
     | '/admin/taxonomy'
     | '/api/$'
@@ -1126,6 +1145,7 @@ export interface FileRouteTypes {
     | '/admin/settings/notifications'
     | '/admin/settings/site'
     | '/api/admin/oauth-apps'
+    | '/api/admin/risk'
     | '/api/ai/chat'
     | '/api/ai/chats'
     | '/api/ai/files'
@@ -1199,6 +1219,7 @@ export interface FileRouteTypes {
     | '/admin/muted-users'
     | '/admin/oauth-apps'
     | '/admin/personalize'
+    | '/admin/risk'
     | '/admin/shop'
     | '/admin/taxonomy'
     | '/api/$'
@@ -1236,6 +1257,7 @@ export interface FileRouteTypes {
     | '/admin/settings/notifications'
     | '/admin/settings/site'
     | '/api/admin/oauth-apps'
+    | '/api/admin/risk'
     | '/api/ai/chat'
     | '/api/ai/chats'
     | '/api/ai/files'
@@ -1314,6 +1336,7 @@ export interface FileRouteTypes {
     | '/admin/muted-users'
     | '/admin/oauth-apps'
     | '/admin/personalize'
+    | '/admin/risk'
     | '/admin/shop'
     | '/admin/taxonomy'
     | '/api/$'
@@ -1352,6 +1375,7 @@ export interface FileRouteTypes {
     | '/admin/settings/notifications'
     | '/admin/settings/site'
     | '/api/admin/oauth-apps'
+    | '/api/admin/risk'
     | '/api/ai/chat'
     | '/api/ai/chats'
     | '/api/ai/files'
@@ -1413,6 +1437,7 @@ export interface RootRouteChildren {
   OauthAuthorizeRoute: typeof OauthAuthorizeRoute
   V1ModelsRoute: typeof V1ModelsRoute
   ApiAdminOauthAppsRoute: typeof ApiAdminOauthAppsRoute
+  ApiAdminRiskRoute: typeof ApiAdminRiskRoute
   ApiAiChatRoute: typeof ApiAiChatRoute
   ApiAiChatsRoute: typeof ApiAiChatsRouteWithChildren
   ApiAiFilesRoute: typeof ApiAiFilesRouteWithChildren
@@ -1752,6 +1777,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPostsRouteRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/risk': {
+      id: '/admin/risk'
+      path: '/risk'
+      fullPath: '/admin/risk'
+      preLoaderRoute: typeof AdminRiskRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/admin/settings': {
       id: '/admin/settings'
       path: '/settings'
@@ -2051,6 +2083,13 @@ declare module '@tanstack/react-router' {
       path: '/api/admin/oauth-apps'
       fullPath: '/api/admin/oauth-apps'
       preLoaderRoute: typeof ApiAdminOauthAppsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/risk': {
+      id: '/api/admin/risk'
+      path: '/api/admin/risk'
+      fullPath: '/api/admin/risk'
+      preLoaderRoute: typeof ApiAdminRiskRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/ai/chat': {
@@ -2428,6 +2467,7 @@ interface AdminRouteRouteChildren {
   AdminMutedUsersRoute: typeof AdminMutedUsersRoute
   AdminOauthAppsRoute: typeof AdminOauthAppsRoute
   AdminPersonalizeRoute: typeof AdminPersonalizeRoute
+  AdminRiskRoute: typeof AdminRiskRoute
   AdminShopRoute: typeof AdminShopRoute
   AdminTaxonomyRoute: typeof AdminTaxonomyRoute
   AdminIndexRoute: typeof AdminIndexRoute
@@ -2448,6 +2488,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminMutedUsersRoute: AdminMutedUsersRoute,
   AdminOauthAppsRoute: AdminOauthAppsRoute,
   AdminPersonalizeRoute: AdminPersonalizeRoute,
+  AdminRiskRoute: AdminRiskRoute,
   AdminShopRoute: AdminShopRoute,
   AdminTaxonomyRoute: AdminTaxonomyRoute,
   AdminIndexRoute: AdminIndexRoute,
@@ -2520,6 +2561,7 @@ const rootRouteChildren: RootRouteChildren = {
   OauthAuthorizeRoute: OauthAuthorizeRoute,
   V1ModelsRoute: V1ModelsRoute,
   ApiAdminOauthAppsRoute: ApiAdminOauthAppsRoute,
+  ApiAdminRiskRoute: ApiAdminRiskRoute,
   ApiAiChatRoute: ApiAiChatRoute,
   ApiAiChatsRoute: ApiAiChatsRouteWithChildren,
   ApiAiFilesRoute: ApiAiFilesRouteWithChildren,

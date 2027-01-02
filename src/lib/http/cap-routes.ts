@@ -5,6 +5,7 @@ import {
   saveCapToken,
 } from "@/lib/captcha";
 import { enforceIpRateLimit } from "./rate-limit";
+import { checkIpBan, recordIpSignal } from "@/features/risk/risk.server";
 
 /**
  * Same-origin Cap endpoints the widget talks to:
@@ -60,8 +61,13 @@ export async function handleCapChallenge(
   if (!scope) {
     return Response.json({ error: "unknown_action" }, { status: 400 });
   }
+  const banned = await checkIpBan(request, env);
+  if (banned) return banned;
   const limited = await rateLimited(request, "challenge");
-  if (limited) return limited;
+  if (limited) {
+    await recordIpSignal(env, request, "rate-limit-hit");
+    return limited;
+  }
   const gate = gateOrError(env);
   if (gate instanceof Response) return gate;
 
@@ -103,8 +109,13 @@ export async function handleCapRedeem(
   request: Request,
   env: Env,
 ): Promise<Response> {
+  const banned = await checkIpBan(request, env);
+  if (banned) return banned;
   const limited = await rateLimited(request, "redeem");
-  if (limited) return limited;
+  if (limited) {
+    await recordIpSignal(env, request, "rate-limit-hit");
+    return limited;
+  }
   const gate = gateOrError(env);
   if (gate instanceof Response) return gate;
 
@@ -152,6 +163,7 @@ export async function handleCapRedeem(
     console.warn(
       JSON.stringify({ message: "Cap solve failed", reason: result.reason }),
     );
+    await recordIpSignal(env, request, "captcha-failure");
     return Response.json(
       { success: false, reason: result.reason },
       { status: 403, headers: { "Cache-Control": "no-store" } },

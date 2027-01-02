@@ -294,6 +294,38 @@ export class RateLimiter extends DurableObject {
     await this.persistQuota(Date.now());
   }
 
+  private riskHits: number[] = [];
+
+  /**
+   * 风控滑动窗口计数：记一次失败/滥用信号，返回窗口内次数。
+   * 只在信号发生时调用（登录失败、验证失败、撞限流、刷评论），
+   * 普通请求不碰。数组封顶 200，防单个主体把存储撑大。
+   */
+  async hitWindow({ windowMs }: { windowMs: number }): Promise<number> {
+    const now = Date.now();
+    if (this.riskHits.length === 0) {
+      const stored = await this.ctx.storage.get<number[]>("risk-hits");
+      if (Array.isArray(stored)) this.riskHits = stored;
+    }
+    this.riskHits = this.riskHits
+      .filter((at) => now - at < windowMs)
+      .slice(-199);
+    this.riskHits.push(now);
+    this.touch(now);
+    await Promise.all([
+      this.ctx.storage.put("risk-hits", this.riskHits),
+      this.ctx.storage.put("last-activity", this.lastActivity),
+      this.ctx.storage.setAlarm(now + this.CLEANUP_INTERVAL),
+    ]);
+    return this.riskHits.length;
+  }
+
+  /** 封禁触发后清掉窗口，避免解封后旧信号立刻再触发。 */
+  async clearWindow(): Promise<void> {
+    this.riskHits = [];
+    await this.ctx.storage.delete("risk-hits");
+  }
+
   /** All-time charged total for this bucket (admin usage view). */
   async quotaTotal(): Promise<number> {
     return this.quotaTotalValue;

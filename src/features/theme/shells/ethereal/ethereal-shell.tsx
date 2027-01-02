@@ -36,22 +36,11 @@ import {
   isTocPlace,
   isWallpaper,
 } from "./options";
-import {
-  isFireworksSeason,
-  isNewYearMusicSeason,
-  isNewYearSeason,
-} from "./new-year";
 import { etherealStyleScript, useEtherealStyle } from "./style-panel";
 import { Announcement, CategoryChips, SiteStats } from "./widgets";
 
-const Fireworks = lazy(() =>
-  import("./fireworks").then((mod) => ({ default: mod.Fireworks })),
-);
 const Sakura = lazy(() =>
   import("./sakura").then((mod) => ({ default: mod.Sakura })),
-);
-const NewYearMusicPlayer = lazy(() =>
-  import("./new-year").then((mod) => ({ default: mod.NewYearMusicPlayer })),
 );
 
 /** The ticker comes in first; the cards after it, 50ms apart. */
@@ -107,60 +96,11 @@ function EtherealShell({
     [hostRecipe, style.grid],
   );
 
-  // The New Year dressing (new-year.tsx), kept year to year: on the
-  // home page only, the hue turns vermilion in season and fireworks
-  // run 1 Dec – 1 Jan and stop on 2 Jan; the floating China-E player
-  // rides every page in the same window (`?newyear=1` previews it). The
-  // clock is re-read every half minute so an open page switches itself
-  // off at midnight on 2 Jan; set after mount so the server markup
-  // never disagrees with the visitor's clock.
-  // The clock is re-read every half minute so an open page switches itself
-  // off at midnight on 2 Jan; only state changes trigger a re-render instead
-  // of re-rendering the whole shell tree every 30 seconds.
-  const [season, setSeason] = useState<{
-    preview: boolean;
-    newYear: boolean;
-    fireworks: boolean;
-    music: boolean;
-  } | null>(null);
-  useEffect(() => {
-    const readSeason = () => {
-      const now = new Date();
-      const next = {
-        preview:
-          new URLSearchParams(window.location.search).get("newyear") === "1",
-        newYear: isNewYearSeason(now),
-        fireworks: isFireworksSeason(now),
-        music: isNewYearMusicSeason(now),
-      };
-      setSeason((prev) =>
-        prev &&
-        prev.preview === next.preview &&
-        prev.newYear === next.newYear &&
-        prev.fireworks === next.fireworks &&
-        prev.music === next.music
-          ? prev
-          : next,
-      );
-    };
-    readSeason();
-    const timer = window.setInterval(readSeason, 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
-  const preview = season?.preview === true;
-  const newYearHome =
-    season !== null && (pageKind === "home" || isPortal) && season.newYear;
-  const fireworksHome =
-    season !== null && (pageKind === "home" || isPortal) && season.fireworks;
-  const musicPlayer = season !== null && (preview || season.music);
-
   // The visitor's hue and card switches, on <html> where the stylesheet
   // reads them; put back when the shell goes.
   useEffect(() => {
     const root = document.documentElement;
-    if (newYearHome) {
-      root.style.setProperty("--fuwari-hue", "24");
-    } else if (style.hue !== null) {
+    if (style.hue !== null) {
       root.style.setProperty("--fuwari-hue", String(style.hue));
     }
     root.dataset.etherealCards = style.cardBorder ? "bordered" : "flat";
@@ -171,7 +111,6 @@ function EtherealShell({
       delete root.dataset.etherealFollow;
     };
   }, [
-    newYearHome,
     style.hue,
     style.cardBorder,
     style.cardFollow,
@@ -227,7 +166,6 @@ function EtherealShell({
         data-layout={layout}
         data-toc={tocPlace}
         data-home={pageKind === "home"}
-        data-new-year={newYearHome || undefined}
         data-focused={pageKind === "focused" || undefined}
         data-portal={isPortal || undefined}
         data-instant={traversing}
@@ -312,16 +250,6 @@ function EtherealShell({
         {style.sakura ? (
           <Suspense fallback={null}>
             <Sakura />
-          </Suspense>
-        ) : null}
-        {musicPlayer ? (
-          <Suspense fallback={null}>
-            <NewYearMusicPlayer preview={preview} />
-          </Suspense>
-        ) : null}
-        {fireworksHome || (preview && (pageKind === "home" || isPortal)) ? (
-          <Suspense fallback={null}>
-            <Fireworks />
           </Suspense>
         ) : null}
       </div>

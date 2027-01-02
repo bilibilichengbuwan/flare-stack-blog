@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo } from "react";
 import type { NavOption } from "@/components/layout/layout-props";
 import { customNavOptions } from "@/components/layout/nav-options";
 import { LazyToaster } from "@/components/layout/lazy-toaster";
+import { AnnouncementBar } from "@/features/announcements/components/announcement-bar";
 import { NameGate } from "@/features/auth/components/name-gate";
 import { categoriesQueryOptions } from "@/features/categories/queries";
 import { useLogout } from "@/features/auth/hooks/use-logout";
@@ -239,6 +240,7 @@ function PublicLayout() {
 
   return (
     <>
+      <AnnouncementBar />
       <PublicShell
         theme={theme}
         options={options}

@@ -26,6 +26,7 @@ import { Route as PublicAuthRouteRouteImport } from './routes/_public/_auth/rout
 import { Route as PublicUserRouteRouteImport } from './routes/_public/_user/route'
 import { Route as PublicAiRouteImport } from './routes/_public/ai'
 import { Route as PublicAigcRouteImport } from './routes/_public/aigc'
+import { Route as PublicAnnouncementsRouteImport } from './routes/_public/announcements'
 import { Route as PublicBlogRouteImport } from './routes/_public/blog'
 import { Route as PublicChengbuwanUiRouteImport } from './routes/_public/chengbuwan-ui'
 import { Route as PublicDrawRouteImport } from './routes/_public/draw'
@@ -46,6 +47,7 @@ import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminSplatRouteImport } from './routes/admin/$'
 import { Route as AdminAccessRouteRouteImport } from './routes/admin/access/route'
 import { Route as AdminAiUsersRouteImport } from './routes/admin/ai-users'
+import { Route as AdminAnnouncementsRouteImport } from './routes/admin/announcements'
 import { Route as AdminBillingRouteImport } from './routes/admin/billing'
 import { Route as AdminCommentsRouteImport } from './routes/admin/comments'
 import { Route as AdminGamesRouteImport } from './routes/admin/games'
@@ -59,6 +61,7 @@ import { Route as AdminSettingsRouteRouteImport } from './routes/admin/settings/
 import { Route as AdminShopRouteImport } from './routes/admin/shop'
 import { Route as AdminTaxonomyRouteImport } from './routes/admin/taxonomy'
 import { Route as ApiSplatRouteImport } from './routes/api.$'
+import { Route as ApiAnnouncementsRouteImport } from './routes/api.announcements'
 import { Route as ApiAuthRouteImport } from './routes/api.auth'
 import { Route as ApiSendRouteImport } from './routes/api.send'
 import { Route as ApiStatusRouteImport } from './routes/api.status'
@@ -97,6 +100,7 @@ import { Route as AdminSettingsIndexRouteImport } from './routes/admin/settings/
 import { Route as AdminSettingsMaintenanceRouteImport } from './routes/admin/settings/maintenance'
 import { Route as AdminSettingsNotificationsRouteImport } from './routes/admin/settings/notifications'
 import { Route as AdminSettingsSiteRouteImport } from './routes/admin/settings/site'
+import { Route as ApiAdminAnnouncementsRouteImport } from './routes/api.admin.announcements'
 import { Route as ApiAdminOauthAppsRouteImport } from './routes/api.admin.oauth-apps'
 import { Route as ApiAdminRiskRouteImport } from './routes/api.admin.risk'
 import { Route as ApiAiChatRouteImport } from './routes/api.ai.chat'
@@ -209,6 +213,11 @@ const PublicAigcRoute = PublicAigcRouteImport.update({
   path: '/aigc',
   getParentRoute: () => PublicRouteRoute,
 } as any)
+const PublicAnnouncementsRoute = PublicAnnouncementsRouteImport.update({
+  id: '/announcements',
+  path: '/announcements',
+  getParentRoute: () => PublicRouteRoute,
+} as any)
 const PublicBlogRoute = PublicBlogRouteImport.update({
   id: '/blog',
   path: '/blog',
@@ -309,6 +318,11 @@ const AdminAiUsersRoute = AdminAiUsersRouteImport.update({
   path: '/ai-users',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminAnnouncementsRoute = AdminAnnouncementsRouteImport.update({
+  id: '/announcements',
+  path: '/announcements',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const AdminBillingRoute = AdminBillingRouteImport.update({
   id: '/billing',
   path: '/billing',
@@ -372,6 +386,11 @@ const AdminTaxonomyRoute = AdminTaxonomyRouteImport.update({
 const ApiSplatRoute = ApiSplatRouteImport.update({
   id: '/api/$',
   path: '/api/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAnnouncementsRoute = ApiAnnouncementsRouteImport.update({
+  id: '/api/announcements',
+  path: '/api/announcements',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthRoute = ApiAuthRouteImport.update({
@@ -568,6 +587,11 @@ const AdminSettingsSiteRoute = AdminSettingsSiteRouteImport.update({
   path: '/site',
   getParentRoute: () => AdminSettingsRouteRoute,
 } as any)
+const ApiAdminAnnouncementsRoute = ApiAdminAnnouncementsRouteImport.update({
+  id: '/api/admin/announcements',
+  path: '/api/admin/announcements',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAdminOauthAppsRoute = ApiAdminOauthAppsRouteImport.update({
   id: '/api/admin/oauth-apps',
   path: '/api/admin/oauth-apps',
@@ -733,6 +757,7 @@ export interface FileRoutesByFullPath {
   '/$': typeof PublicSplatRoute
   '/ai': typeof PublicAiRoute
   '/aigc': typeof PublicAigcRoute
+  '/announcements': typeof PublicAnnouncementsRoute
   '/blog': typeof PublicBlogRoute
   '/chengbuwan-ui': typeof PublicChengbuwanUiRoute
   '/draw': typeof PublicDrawRoute
@@ -751,6 +776,7 @@ export interface FileRoutesByFullPath {
   '/unsubscribe': typeof PublicUnsubscribeRoute
   '/admin/$': typeof AdminSplatRoute
   '/admin/ai-users': typeof AdminAiUsersRoute
+  '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/billing': typeof AdminBillingRoute
   '/admin/comments': typeof AdminCommentsRoute
   '/admin/games': typeof AdminGamesRoute
@@ -762,6 +788,7 @@ export interface FileRoutesByFullPath {
   '/admin/shop': typeof AdminShopRoute
   '/admin/taxonomy': typeof AdminTaxonomyRoute
   '/api/$': typeof ApiSplatRoute
+  '/api/announcements': typeof ApiAnnouncementsRoute
   '/api/auth': typeof ApiAuthRouteWithChildren
   '/api/send': typeof ApiSendRoute
   '/api/status': typeof ApiStatusRoute
@@ -795,6 +822,7 @@ export interface FileRoutesByFullPath {
   '/admin/settings/maintenance': typeof AdminSettingsMaintenanceRoute
   '/admin/settings/notifications': typeof AdminSettingsNotificationsRoute
   '/admin/settings/site': typeof AdminSettingsSiteRoute
+  '/api/admin/announcements': typeof ApiAdminAnnouncementsRoute
   '/api/admin/oauth-apps': typeof ApiAdminOauthAppsRoute
   '/api/admin/risk': typeof ApiAdminRiskRoute
   '/api/ai/chat': typeof ApiAiChatRoute
@@ -845,6 +873,7 @@ export interface FileRoutesByTo {
   '/$': typeof PublicSplatRoute
   '/ai': typeof PublicAiRoute
   '/aigc': typeof PublicAigcRoute
+  '/announcements': typeof PublicAnnouncementsRoute
   '/blog': typeof PublicBlogRoute
   '/chengbuwan-ui': typeof PublicChengbuwanUiRoute
   '/draw': typeof PublicDrawRoute
@@ -863,6 +892,7 @@ export interface FileRoutesByTo {
   '/unsubscribe': typeof PublicUnsubscribeRoute
   '/admin/$': typeof AdminSplatRoute
   '/admin/ai-users': typeof AdminAiUsersRoute
+  '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/billing': typeof AdminBillingRoute
   '/admin/comments': typeof AdminCommentsRoute
   '/admin/games': typeof AdminGamesRoute
@@ -874,6 +904,7 @@ export interface FileRoutesByTo {
   '/admin/shop': typeof AdminShopRoute
   '/admin/taxonomy': typeof AdminTaxonomyRoute
   '/api/$': typeof ApiSplatRoute
+  '/api/announcements': typeof ApiAnnouncementsRoute
   '/api/auth': typeof ApiAuthRouteWithChildren
   '/api/send': typeof ApiSendRoute
   '/api/status': typeof ApiStatusRoute
@@ -907,6 +938,7 @@ export interface FileRoutesByTo {
   '/admin/settings/maintenance': typeof AdminSettingsMaintenanceRoute
   '/admin/settings/notifications': typeof AdminSettingsNotificationsRoute
   '/admin/settings/site': typeof AdminSettingsSiteRoute
+  '/api/admin/announcements': typeof ApiAdminAnnouncementsRoute
   '/api/admin/oauth-apps': typeof ApiAdminOauthAppsRoute
   '/api/admin/risk': typeof ApiAdminRiskRoute
   '/api/ai/chat': typeof ApiAiChatRoute
@@ -963,6 +995,7 @@ export interface FileRoutesById {
   '/_public/$': typeof PublicSplatRoute
   '/_public/ai': typeof PublicAiRoute
   '/_public/aigc': typeof PublicAigcRoute
+  '/_public/announcements': typeof PublicAnnouncementsRoute
   '/_public/blog': typeof PublicBlogRoute
   '/_public/chengbuwan-ui': typeof PublicChengbuwanUiRoute
   '/_public/draw': typeof PublicDrawRoute
@@ -981,6 +1014,7 @@ export interface FileRoutesById {
   '/_public/unsubscribe': typeof PublicUnsubscribeRoute
   '/admin/$': typeof AdminSplatRoute
   '/admin/ai-users': typeof AdminAiUsersRoute
+  '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/billing': typeof AdminBillingRoute
   '/admin/comments': typeof AdminCommentsRoute
   '/admin/games': typeof AdminGamesRoute
@@ -992,6 +1026,7 @@ export interface FileRoutesById {
   '/admin/shop': typeof AdminShopRoute
   '/admin/taxonomy': typeof AdminTaxonomyRoute
   '/api/$': typeof ApiSplatRoute
+  '/api/announcements': typeof ApiAnnouncementsRoute
   '/api/auth': typeof ApiAuthRouteWithChildren
   '/api/send': typeof ApiSendRoute
   '/api/status': typeof ApiStatusRoute
@@ -1026,6 +1061,7 @@ export interface FileRoutesById {
   '/admin/settings/maintenance': typeof AdminSettingsMaintenanceRoute
   '/admin/settings/notifications': typeof AdminSettingsNotificationsRoute
   '/admin/settings/site': typeof AdminSettingsSiteRoute
+  '/api/admin/announcements': typeof ApiAdminAnnouncementsRoute
   '/api/admin/oauth-apps': typeof ApiAdminOauthAppsRoute
   '/api/admin/risk': typeof ApiAdminRiskRoute
   '/api/ai/chat': typeof ApiAiChatRoute
@@ -1082,6 +1118,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/ai'
     | '/aigc'
+    | '/announcements'
     | '/blog'
     | '/chengbuwan-ui'
     | '/draw'
@@ -1100,6 +1137,7 @@ export interface FileRouteTypes {
     | '/unsubscribe'
     | '/admin/$'
     | '/admin/ai-users'
+    | '/admin/announcements'
     | '/admin/billing'
     | '/admin/comments'
     | '/admin/games'
@@ -1111,6 +1149,7 @@ export interface FileRouteTypes {
     | '/admin/shop'
     | '/admin/taxonomy'
     | '/api/$'
+    | '/api/announcements'
     | '/api/auth'
     | '/api/send'
     | '/api/status'
@@ -1144,6 +1183,7 @@ export interface FileRouteTypes {
     | '/admin/settings/maintenance'
     | '/admin/settings/notifications'
     | '/admin/settings/site'
+    | '/api/admin/announcements'
     | '/api/admin/oauth-apps'
     | '/api/admin/risk'
     | '/api/ai/chat'
@@ -1194,6 +1234,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/ai'
     | '/aigc'
+    | '/announcements'
     | '/blog'
     | '/chengbuwan-ui'
     | '/draw'
@@ -1212,6 +1253,7 @@ export interface FileRouteTypes {
     | '/unsubscribe'
     | '/admin/$'
     | '/admin/ai-users'
+    | '/admin/announcements'
     | '/admin/billing'
     | '/admin/comments'
     | '/admin/games'
@@ -1223,6 +1265,7 @@ export interface FileRouteTypes {
     | '/admin/shop'
     | '/admin/taxonomy'
     | '/api/$'
+    | '/api/announcements'
     | '/api/auth'
     | '/api/send'
     | '/api/status'
@@ -1256,6 +1299,7 @@ export interface FileRouteTypes {
     | '/admin/settings/maintenance'
     | '/admin/settings/notifications'
     | '/admin/settings/site'
+    | '/api/admin/announcements'
     | '/api/admin/oauth-apps'
     | '/api/admin/risk'
     | '/api/ai/chat'
@@ -1311,6 +1355,7 @@ export interface FileRouteTypes {
     | '/_public/$'
     | '/_public/ai'
     | '/_public/aigc'
+    | '/_public/announcements'
     | '/_public/blog'
     | '/_public/chengbuwan-ui'
     | '/_public/draw'
@@ -1329,6 +1374,7 @@ export interface FileRouteTypes {
     | '/_public/unsubscribe'
     | '/admin/$'
     | '/admin/ai-users'
+    | '/admin/announcements'
     | '/admin/billing'
     | '/admin/comments'
     | '/admin/games'
@@ -1340,6 +1386,7 @@ export interface FileRouteTypes {
     | '/admin/shop'
     | '/admin/taxonomy'
     | '/api/$'
+    | '/api/announcements'
     | '/api/auth'
     | '/api/send'
     | '/api/status'
@@ -1374,6 +1421,7 @@ export interface FileRouteTypes {
     | '/admin/settings/maintenance'
     | '/admin/settings/notifications'
     | '/admin/settings/site'
+    | '/api/admin/announcements'
     | '/api/admin/oauth-apps'
     | '/api/admin/risk'
     | '/api/ai/chat'
@@ -1424,6 +1472,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   StatsDotjsRoute: typeof StatsDotjsRoute
   ApiSplatRoute: typeof ApiSplatRoute
+  ApiAnnouncementsRoute: typeof ApiAnnouncementsRoute
   ApiAuthRoute: typeof ApiAuthRouteWithChildren
   ApiSendRoute: typeof ApiSendRoute
   ApiStatusRoute: typeof ApiStatusRoute
@@ -1436,6 +1485,7 @@ export interface RootRouteChildren {
   MomentsRssDotxmlRoute: typeof MomentsRssDotxmlRoute
   OauthAuthorizeRoute: typeof OauthAuthorizeRoute
   V1ModelsRoute: typeof V1ModelsRoute
+  ApiAdminAnnouncementsRoute: typeof ApiAdminAnnouncementsRoute
   ApiAdminOauthAppsRoute: typeof ApiAdminOauthAppsRoute
   ApiAdminRiskRoute: typeof ApiAdminRiskRoute
   ApiAiChatRoute: typeof ApiAiChatRoute
@@ -1581,6 +1631,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PublicAigcRouteImport
       parentRoute: typeof PublicRouteRoute
     }
+    '/_public/announcements': {
+      id: '/_public/announcements'
+      path: '/announcements'
+      fullPath: '/announcements'
+      preLoaderRoute: typeof PublicAnnouncementsRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
     '/_public/blog': {
       id: '/_public/blog'
       path: '/blog'
@@ -1721,6 +1778,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAiUsersRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/announcements': {
+      id: '/admin/announcements'
+      path: '/announcements'
+      fullPath: '/admin/announcements'
+      preLoaderRoute: typeof AdminAnnouncementsRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/admin/billing': {
       id: '/admin/billing'
       path: '/billing'
@@ -1810,6 +1874,13 @@ declare module '@tanstack/react-router' {
       path: '/api/$'
       fullPath: '/api/$'
       preLoaderRoute: typeof ApiSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/announcements': {
+      id: '/api/announcements'
+      path: '/api/announcements'
+      fullPath: '/api/announcements'
+      preLoaderRoute: typeof ApiAnnouncementsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth': {
@@ -2078,6 +2149,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSettingsSiteRouteImport
       parentRoute: typeof AdminSettingsRouteRoute
     }
+    '/api/admin/announcements': {
+      id: '/api/admin/announcements'
+      path: '/api/admin/announcements'
+      fullPath: '/api/admin/announcements'
+      preLoaderRoute: typeof ApiAdminAnnouncementsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/admin/oauth-apps': {
       id: '/api/admin/oauth-apps'
       path: '/api/admin/oauth-apps'
@@ -2326,6 +2404,7 @@ interface PublicRouteRouteChildren {
   PublicSplatRoute: typeof PublicSplatRoute
   PublicAiRoute: typeof PublicAiRoute
   PublicAigcRoute: typeof PublicAigcRoute
+  PublicAnnouncementsRoute: typeof PublicAnnouncementsRoute
   PublicBlogRoute: typeof PublicBlogRoute
   PublicChengbuwanUiRoute: typeof PublicChengbuwanUiRoute
   PublicDrawRoute: typeof PublicDrawRoute
@@ -2359,6 +2438,7 @@ const PublicRouteRouteChildren: PublicRouteRouteChildren = {
   PublicSplatRoute: PublicSplatRoute,
   PublicAiRoute: PublicAiRoute,
   PublicAigcRoute: PublicAigcRoute,
+  PublicAnnouncementsRoute: PublicAnnouncementsRoute,
   PublicBlogRoute: PublicBlogRoute,
   PublicChengbuwanUiRoute: PublicChengbuwanUiRoute,
   PublicDrawRoute: PublicDrawRoute,
@@ -2460,6 +2540,7 @@ interface AdminRouteRouteChildren {
   AdminSettingsRouteRoute: typeof AdminSettingsRouteRouteWithChildren
   AdminSplatRoute: typeof AdminSplatRoute
   AdminAiUsersRoute: typeof AdminAiUsersRoute
+  AdminAnnouncementsRoute: typeof AdminAnnouncementsRoute
   AdminBillingRoute: typeof AdminBillingRoute
   AdminCommentsRoute: typeof AdminCommentsRoute
   AdminGamesRoute: typeof AdminGamesRoute
@@ -2481,6 +2562,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminSettingsRouteRoute: AdminSettingsRouteRouteWithChildren,
   AdminSplatRoute: AdminSplatRoute,
   AdminAiUsersRoute: AdminAiUsersRoute,
+  AdminAnnouncementsRoute: AdminAnnouncementsRoute,
   AdminBillingRoute: AdminBillingRoute,
   AdminCommentsRoute: AdminCommentsRoute,
   AdminGamesRoute: AdminGamesRoute,
@@ -2548,6 +2630,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   StatsDotjsRoute: StatsDotjsRoute,
   ApiSplatRoute: ApiSplatRoute,
+  ApiAnnouncementsRoute: ApiAnnouncementsRoute,
   ApiAuthRoute: ApiAuthRouteWithChildren,
   ApiSendRoute: ApiSendRoute,
   ApiStatusRoute: ApiStatusRoute,
@@ -2560,6 +2643,7 @@ const rootRouteChildren: RootRouteChildren = {
   MomentsRssDotxmlRoute: MomentsRssDotxmlRoute,
   OauthAuthorizeRoute: OauthAuthorizeRoute,
   V1ModelsRoute: V1ModelsRoute,
+  ApiAdminAnnouncementsRoute: ApiAdminAnnouncementsRoute,
   ApiAdminOauthAppsRoute: ApiAdminOauthAppsRoute,
   ApiAdminRiskRoute: ApiAdminRiskRoute,
   ApiAiChatRoute: ApiAiChatRoute,

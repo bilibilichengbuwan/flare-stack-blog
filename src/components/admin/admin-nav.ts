@@ -8,6 +8,7 @@ import {
   KeyRound,
   LayoutDashboard,
   Link2,
+  Megaphone,
   MessageSquare,
   Palette,
   Settings,
@@ -65,6 +66,13 @@ export const ADMIN_NAV: ReadonlyArray<AdminNavGroup> = [
         prefix: "/admin/posts",
         label: () => m.admin_sidebar_posts(),
         icon: FileText,
+      },
+      {
+        id: "announcements",
+        to: "/admin/announcements",
+        prefix: "/admin/announcements",
+        label: () => "公告",
+        icon: Megaphone,
       },
       {
         id: "media",
